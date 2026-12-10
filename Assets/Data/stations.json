@@ -1,0 +1,10 @@
+[
+  { "id": "estes", "code": "RM—W01", "name": "Estes Park", "region": "Rocky Mountain NP · CO", "lat": 40.3772, "lon": -105.5217, "elevFt": 7522 },
+  { "id": "aspen", "code": "RM—W02", "name": "Aspen", "region": "Elk Mountains · CO", "lat": 39.1911, "lon": -106.8175, "elevFt": 7908, "subsite": "Aspen.html" },
+  { "id": "telluride", "code": "RM—W03", "name": "Telluride", "region": "San Juan Mountains · CO", "lat": 37.9375, "lon": -107.8123, "elevFt": 8750 },
+  { "id": "breck", "code": "RM—W04", "name": "Breckenridge", "region": "Tenmile Range · CO", "lat": 39.4817, "lon": -106.0384, "elevFt": 9600 },
+  { "id": "leadville", "code": "RM—W05", "name": "Leadville", "region": "Sawatch Range · CO", "lat": 39.2508, "lon": -106.2925, "elevFt": 10152 },
+  { "id": "cos", "code": "RM—W06", "name": "Colorado Springs", "region": "Pikes Peak region · CO", "lat": 38.8339, "lon": -104.8214, "elevFt": 6035, "subsite": "ColoradoSprings.html" },
+  { "id": "jackson", "code": "RM—W07", "name": "Jackson", "region": "Teton Range · WY", "lat": 43.4799, "lon": -110.7624, "elevFt": 6237 },
+  { "id": "glacier", "code": "RM—W08", "name": "West Glacier", "region": "Glacier NP · MT", "lat": 48.495, "lon": -113.9811, "elevFt": 3215 }
+]

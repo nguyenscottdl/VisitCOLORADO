@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" class="dn" data-theme="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Denver — The Mile High City, in Blocks</title>
+<meta name="description" content="Denver's sub-site: the City and County Building and the Capitol, parks and old restaurants on a street map, live weather and air quality, typical traffic for the hour, news and getting around, over a skyline drawn in characters.">
+<meta name="theme-color" content="#0c2148">
+<link rel="icon" type="image/x-icon" href="Assets/Icons/site_favicon/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="Assets/Icons/site_favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="Assets/Icons/site_favicon/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="Assets/Icons/site_favicon/apple-touch-icon.png">
+<link rel="manifest" href="Assets/Icons/site_favicon/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="preconnect" href="https://air-quality-api.open-meteo.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
+<link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  /* Theme and season before first paint, shared with the main site: stored
+     choice, else Colorado local time (06–18 = day) and the Colorado calendar. */
+  (function () {
+    var d = document.documentElement, t = null, s = null, now = new Date();
+    try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') {
+      var h = 12;
+      try { h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(now); } catch (e) {}
+      t = h >= 6 && h < 18 ? 'day' : 'night';
+    }
+    if (!/^(autumn|winter|spring|summer)$/.test(s || '')) {
+      var m = now.getMonth() + 1;
+      try { m = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', month: 'numeric' }).format(now); } catch (e) {}
+      s = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    }
+    d.setAttribute('data-theme', t);
+    d.setAttribute('data-season', s);
+    d.className += ' js';
+  })();
+</script>
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/sections.css">
+<link rel="stylesheet" href="src/styles/denver.css">
+<script type="module" src="src/denver.js"></script>
+</head>
+<body class="dn-page">
+
+<a class="skip" href="#places">Skip to the city blocks</a>
+
+<!-- The skyline, in characters, sliding past behind the page (src/denver/skyline.js) -->
+<canvas class="dn-skyline" id="skyline" aria-hidden="true"></canvas>
+
+<div class="cursor" id="cursor" aria-hidden="true">
+  <span class="cursor__ring"></span>
+  <span class="cursor__dot"></span>
+  <span class="cursor__label"></span>
+</div>
+
+<!-- ===================== NAV ===================== -->
+<header class="nav" id="nav">
+  <a class="nav__brand" href="#top" aria-label="Denver, the Mile High City: top of page">
+    <span class="nav__name">Denver</span>
+    <span class="nav__mark" aria-hidden="true">DN</span>
+    <span class="nav__loc">· Mile High City</span>
+  </a>
+  <div class="nav__actions">
+    <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button class="icon-btn theme-btn" id="themeToggle" type="button" aria-label="Switch to night">
+      <span class="theme-btn__glyph" aria-hidden="true">☼</span>
+    </button>
+    <button class="icon-btn season-btn" id="seasonToggle" type="button" aria-label="Season colours">
+      <span class="season-btn__glyph" aria-hidden="true">❄&#xFE0E;</span>
+      <span class="season-btn__name" aria-hidden="true"></span>
+    </button>
+    <a class="pill pill--dark nav__cta" href="./" data-zoom="in"><span class="arrow" aria-hidden="true">←</span> Rocky Mountains</a>
+    <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
+  </div>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Site menu">
+  <div class="menu__inner">
+    <div class="menu__top">
+      <span class="nav__brand"><span class="nav__name">Denver</span> <span class="nav__loc">· Mile High City</span></span>
+      <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
+    </div>
+    <nav class="menu__links" aria-label="Sections">
+      <a href="./" data-zoom="in"><span class="mono">DN—00</span><span class="menu__label">Rocky Mountains</span></a>
+      <a href="#places"><span class="mono">DN—01</span><span class="menu__label">Places</span></a>
+      <a href="#weather"><span class="mono">DN—02</span><span class="menu__label">Weather &amp; air</span></a>
+      <a href="#traffic"><span class="mono">DN—03</span><span class="menu__label">Traffic</span></a>
+      <a href="#news"><span class="mono">DN—04</span><span class="menu__label">News</span></a>
+      <a href="#around"><span class="mono">DN—05</span><span class="menu__label">Getting around</span></a>
+    </nav>
+    <div class="menu__aside">
+      <p class="kicker">/ main site</p>
+      <a class="menu__sub" href="./" data-zoom="in">
+        <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
+        <span>Rocky Mountains</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ sub-sites</p>
+      <a class="menu__sub" href="ColoradoSprings.html">
+        <img src="Assets/Icons/icon.png" alt="" width="28" height="28">
+        <span>Colorado Springs</span>
+        <span class="mono" aria-hidden="true">↗</span>
+      </a>
+      <a class="menu__sub" href="Aspen.html">
+        <img src="Assets/Icons/music.png" alt="" width="28" height="28">
+        <span>Aspen · Earth, Wind &amp; Fire</span>
+        <span class="mono" aria-hidden="true">↗</span>
+      </a>
+      <p class="kicker">/ local time · <span data-clock>--:--</span> MT</p>
+    </div>
+  </div>
+</dialog>
+
+<main id="main">
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero dn-hero" id="top" aria-labelledby="heroTitle">
+    <!-- an Art Deco invitation card: double gold frame, a sunburst, the city's name -->
+    <div class="dn-invite">
+      <svg class="dn-sunburst" viewBox="0 0 240 96" aria-hidden="true" focusable="false">
+        <path class="dn-sunburst__lines" d="M120 0 L125 6 L120 12 L115 6 Z M36 90 A84 84 0 0 1 204 90 M44 90 A76 76 0 0 1 196 90 M8 90 H232 M96 90 H48 M96.82 83.79 L63.98 74.99 M99.22 78 L57.65 54 M103.03 73.03 L78.99 48.99 M108 69.22 L84 27.65 M113.79 66.82 L104.99 33.98 M120 66 L120 18 M126.21 66.82 L135.01 33.98 M132 69.22 L156 27.65 M136.97 73.03 L161.01 48.99 M140.78 78 L182.35 54 M143.18 83.79 L176.02 74.99 M144 90 H192"/>
+        <path class="dn-sunburst__fill" d="M102 90 A18 18 0 0 1 138 90 Z M120 0 L125 6 L120 12 L115 6 Z M2 90 L8 85 L14 90 L8 95 Z M226 90 L232 85 L238 90 L232 95 Z"/>
+      </svg>
+      <p class="dn-invite__state" data-reveal>Colorado</p>
+      <h1 class="dn-invite__title" id="heroTitle" data-scramble>Denver</h1>
+      <p class="dn-invite__elev" data-reveal data-units>5,280 ft</p>
+      <p class="dn-invite__sub" data-reveal style="--d:1">The Mile High City</p>
+      <div class="dn-rule" aria-hidden="true"><i></i></div>
+      <p class="dn-invite__lead" data-reveal style="--d:2">Block by block: the main hall and the Capitol, parks and old restaurants on a street map, the weather and the air, how the roads usually run at this hour, and the news.</p>
+      <div class="hero__ctas dn-invite__ctas" data-reveal style="--d:3">
+        <a class="pill pill--dark" href="#places">Walk the blocks <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+        <a class="pill" href="#weather">Weather &amp; traffic <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+      </div>
+      <aside class="dn-board" aria-label="Denver right now" data-reveal style="--d:4">
+        <p class="dn-board__head"><span aria-hidden="true">◆</span> Right now <span aria-hidden="true">◆</span></p>
+        <dl class="dn-board__rows">
+          <div><dt>Local time</dt><dd><span data-clock>--:--</span> MT</dd></div>
+          <div><dt>Weather</dt><dd id="tkTemp">--</dd></div>
+          <div><dt>Air · US AQI</dt><dd id="tkAir">--</dd></div>
+          <div><dt id="tkSunLabel">Sunset</dt><dd id="tkSun">--:--</dd></div>
+          <div><dt>Roads · typical</dt><dd id="tkTraffic">--</dd></div>
+          <div><dt>Elevation</dt><dd data-units>5,280 ft</dd></div>
+        </dl>
+      </aside>
+    </div>
+    <div class="hero__foot">
+      <span class="hero__mark" aria-hidden="true">+</span>
+      <p class="mono hero__readout">Now · Denver · <span data-clock>--:--</span> MT</p>
+      <p class="mono hero__hint" aria-hidden="true"><span>+</span> The city slides past <span>+</span></p>
+      <p class="mono hero__coords">39°44′N · 104°59′W · Denver Co.</p>
+      <span class="hero__mark" aria-hidden="true">+</span>
+    </div>
+  </section>
+
+  <!-- ===================== THE BLOCKS =====================
+       A street grid: blocks of content, avenues between the rows and
+       street names down the gutters. -->
+  <div class="dn-city" id="blocks">
+
+    <div class="dn-ave" aria-hidden="true"><span>E 16TH AVE</span></div>
+
+    <!-- BLK—01 · Places -->
+    <section class="dn-block dn-block--places" id="places" aria-labelledby="placesTitle" data-street="BROADWAY" tabindex="-1">
+      <header class="dn-block__bar">
+        <span class="mono dn-code">BLK—01</span>
+        <h2 class="dn-block__title" id="placesTitle">Places</h2>
+        <p class="kicker dn-block__meta">/ the main hall · official buildings · parks · restaurants · neighbourhoods</p>
+      </header>
+      <div class="dn-chips" id="placeChips" role="group" aria-label="Show places by kind"></div>
+      <p class="mono dn-count" id="placeCount" aria-live="polite"></p>
+      <div class="dn-places">
+        <figure class="dn-map" id="placeMap" aria-labelledby="placeMapCap">
+          <div class="dn-map__bar">
+            <div class="dn-map__views" role="group" aria-label="Map view">
+              <button class="pill pill--sm dn-map__view" type="button" data-view="city" aria-pressed="true">Central Denver</button>
+              <button class="pill pill--sm dn-map__view" type="button" data-view="downtown" aria-pressed="false">Downtown close-up</button>
+            </div>
+            <span class="dn-map__north mono" aria-hidden="true">N <span>↑</span></span>
+          </div>
+          <!-- drawn by src/denver/places.js: a coloured character basemap, labels and pins -->
+          <div class="dn-map__stage" aria-hidden="true">
+            <canvas class="dn-map__art"></canvas>
+            <div class="dn-map__labels"></div>
+            <div class="dn-map__pins"></div>
+            <span class="dn-map__scale mono"><i></i><b></b></span>
+          </div>
+          <ul class="dn-map__legend mono" aria-hidden="true">
+            <li data-cat="civic"><i></i>Civic</li>
+            <li data-cat="park"><i></i>Parks</li>
+            <li data-cat="food"><i></i>Food</li>
+            <li data-cat="culture"><i></i>Sights</li>
+            <li data-cat="hood"><i></i>Districts</li>
+            <li class="dn-map__key dn-map__key--road"><i></i>Main street</li>
+            <li class="dn-map__key dn-map__key--water"><i></i>River &amp; creek</li>
+          </ul>
+          <figcaption class="mono dn-map__cap" id="placeMapCap">A schematic map of central Denver: the letters match the list, positions are approximate. Tap a pin to find its card; places beyond the edge point the way.</figcaption>
+        </figure>
+        <ol class="dn-places__list" id="placeList"><li class="mono dn-muted">Loading places…</li></ol>
+      </div>
+    </section>
+
+    <div class="dn-ave" aria-hidden="true"><span>E COLFAX AVE</span></div>
+
+    <!-- BLK—02 · Weather & air -->
+    <section class="dn-block dn-block--weather" id="weather" aria-labelledby="weatherTitle" data-street="LINCOLN ST" tabindex="-1">
+      <header class="dn-block__bar">
+        <span class="mono dn-code">BLK—02</span>
+        <h2 class="dn-block__title" id="weatherTitle">Weather &amp; air</h2>
+        <p class="kicker dn-block__meta">/ at the City and County Building</p>
+      </header>
+      <div class="dn-wx" id="weatherBody" aria-live="polite"><p class="mono dn-muted">Reading the sky…</p></div>
+    </section>
+
+    <!-- BLK—03 · Traffic -->
+    <section class="dn-block dn-block--traffic" id="traffic" aria-labelledby="trafficTitle" data-street="SPEER BLVD" tabindex="-1">
+      <header class="dn-block__bar">
+        <span class="mono dn-code">BLK—03</span>
+        <h2 class="dn-block__title" id="trafficTitle">Traffic</h2>
+        <p class="kicker dn-block__meta">/ the main roads</p>
+      </header>
+      <p class="dn-flag mono"><span aria-hidden="true">!</span> Typical for this hour — not live</p>
+      <p class="mono dn-muted dn-when" id="trafficWhen"></p>
+      <ol class="dn-roads" id="trafficBoard" aria-label="Typical traffic by road"></ol>
+      <p class="dn-note">A model of a usual day, worked out on this page: weekday rush hours around 7–9 a.m. and 4–6:30 p.m., calmer weekends, quiet nights. It knows nothing about crashes, closures, snow or game days.</p>
+      <div class="dn-live">
+        <button class="pill pill--dark" id="liveTraffic" type="button" aria-expanded="false" aria-controls="liveMap">Show live traffic · Waze <span aria-hidden="true">↯</span></button>
+        <p class="mono dn-muted">Loads a live map from Waze (embed.waze.com, which uses cookies) only when you press it.</p>
+      </div>
+      <div class="dn-live__map" id="liveMap" hidden></div>
+      <p class="dn-links mono">
+        <a href="https://www.cotrip.org/" target="_blank" rel="noopener noreferrer">COtrip road conditions <span aria-hidden="true">↗</span></a>
+        <a href="https://www.rtd-denver.com/" target="_blank" rel="noopener noreferrer">RTD buses &amp; trains <span aria-hidden="true">↗</span></a>
+      </p>
+    </section>
+
+    <div class="dn-ave" aria-hidden="true"><span>16TH ST</span></div>
+
+    <!-- BLK—04 · News -->
+    <section class="dn-block dn-block--news" id="news" aria-labelledby="newsTitle" data-street="WYNKOOP ST" tabindex="-1">
+      <header class="dn-block__bar">
+        <span class="mono dn-code">BLK—04</span>
+        <h2 class="dn-block__title" id="newsTitle">News</h2>
+        <p class="kicker dn-block__meta">/ city hall · the airport · the budget</p>
+      </header>
+      <ol class="dn-news" id="dnNewsList"><li class="mono dn-muted">Loading news…</li></ol>
+      <p class="mono dn-muted dn-news__note">Short notes written from the linked stories; the date is when each ran.</p>
+    </section>
+
+    <!-- BLK—05 · Getting around -->
+    <section class="dn-block dn-block--around" id="around" aria-labelledby="aroundTitle" data-street="BLAKE ST" tabindex="-1">
+      <header class="dn-block__bar">
+        <span class="mono dn-code">BLK—05</span>
+        <h2 class="dn-block__title" id="aroundTitle">Getting around</h2>
+        <p class="kicker dn-block__meta">/ and a mile up</p>
+      </header>
+      <ul class="dn-around">
+        <li>
+          <p class="mono dn-around__k">Train · A Line</p>
+          <p>Commuter rail between Union Station and Denver International Airport.</p>
+          <a class="mono" href="https://www.rtd-denver.com/" target="_blank" rel="noopener noreferrer">RTD <span aria-hidden="true">↗</span></a>
+        </li>
+        <li>
+          <p class="mono dn-around__k">Free shuttle · 16th Street FreeRide</p>
+          <p>RTD's free shuttle along 16th Street, from Union Station to Civic Center Station. Full service came back in October 2025 after the street's rebuild; RTD has discussed changes since, so check before you ride.</p>
+          <a class="mono" href="https://www.rtd-denver.com/services/free-mallride" target="_blank" rel="noopener noreferrer">RTD FreeRide <span aria-hidden="true">↗</span></a>
+        </li>
+        <li>
+          <p class="mono dn-around__k">A mile up · the Capitol</p>
+          <p>The 13th step of the Capitol's west entrance is exactly one mile above sea level, by a 2003 survey.</p>
+        </li>
+        <li>
+          <p class="mono dn-around__k">A mile up · Coors Field</p>
+          <p data-units>Row 20 of the upper deck is painted purple: it sits at 5,280 ft.</p>
+        </li>
+      </ul>
+    </section>
+
+    <div class="dn-ave" aria-hidden="true"><span>SPEER BLVD</span></div>
+
+  </div>
+
+</main>
+
+<!-- ===================== BAND / FOOTER ===================== -->
+<footer class="band dn-band" aria-labelledby="bandTitle">
+  <canvas class="band__art" id="bandArt" aria-hidden="true"></canvas>
+  <div class="band__inner">
+    <p class="kicker band__kicker" data-reveal>/ denver / the mile high city</p>
+    <h2 class="band__title" id="bandTitle" data-reveal>
+      <a href="./" data-zoom="in">Back to the <span class="nowrap">Rockies <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+    </h2>
+    <p class="band__lead" data-reveal>Zoom back into the forest: live conditions, trail news and routes across the range are on the main field guide.</p>
+    <ul class="band__links" data-reveal>
+      <li><a class="pill pill--band" href="./" data-zoom="in">Rocky Mountains home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="https://www.denvergov.org/" target="_blank" rel="noopener noreferrer">City of Denver <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://www.visitdenver.com/" target="_blank" rel="noopener noreferrer">VISIT DENVER <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather · Open-Meteo <span aria-hidden="true">↗</span></a></li>
+    </ul>
+    <div class="band__foot">
+      <div class="band__based">
+        <p class="kicker">Sub-site of</p>
+        <p>Rocky Mountains field guide</p>
+        <p>Local time · <span data-clock>--:--</span> MT</p>
+      </div>
+      <p class="mono band__copy">© 2026 · Denver</p>
+      <a class="mono band__back" href="#top">← Back to top <span>DN / 00</span></a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

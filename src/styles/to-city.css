@@ -1,0 +1,117 @@
+/* ==========================================================================
+   Main page → Denver: the "to the city" section at the very bottom, its
+   keep-scrolling meter and the menu's seventh item. Loaded by index.html
+   next to sections.css, so the shared styles stay untouched.
+   ========================================================================== */
+
+/* zoom hand-off: the last frame of the zoom crossfades into Denver */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* the menu staggers its links in (sections.css stops at six) */
+.menu[open] .menu__links a:nth-child(7) {
+  animation-delay: 0.38s;
+}
+
+/* ---------- To the city ---------- */
+
+.to-city {
+  --ink: var(--band-ink);
+  --ink-rgb: var(--band-ink-rgb);
+  --paper: var(--band);
+  --graphite: var(--band-graphite);
+  --line: var(--band-line);
+  --line-strong: rgba(var(--band-ink-rgb), 0.32);
+  --pine: var(--band-accent);
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  padding: 0 var(--sec-pad) clamp(48px, 9vh, 96px);
+  background: var(--band);
+  color: var(--band-ink);
+}
+
+.to-city__art {
+  display: block;
+  width: calc(100% + 2 * var(--sec-pad));
+  max-width: none;
+  height: clamp(180px, 28vw, 360px);
+  margin-inline: calc(-1 * var(--sec-pad));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 80%, transparent 100%);
+  transition: transform 0.6s var(--ease);
+}
+
+.to-city__inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 24px 40px;
+  margin-top: -24px;
+}
+
+.to-city__title {
+  margin: 8px 0 18px;
+  font-size: clamp(56px, 10vw, 160px);
+  font-weight: 700;
+  line-height: 0.9;
+}
+
+.to-city__title span {
+  display: inline-block;
+  font-weight: 400;
+  transition: transform 0.5s var(--ease);
+}
+
+.to-city.is-pulling .to-city__title span {
+  transform: translateY(0.12em);
+}
+
+.to-city__lead {
+  max-width: 48ch;
+  font-size: var(--fs-lead);
+  color: var(--band-graphite);
+}
+
+.to-city__go {
+  margin-bottom: 8px;
+}
+
+.to-city__meter {
+  --p: 0;
+  position: relative;
+  height: 8px;
+  margin-top: clamp(28px, 5vh, 48px);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.to-city__meter span {
+  position: absolute;
+  inset: 0;
+  background: var(--band-accent);
+  transform-origin: left;
+  transform: scaleX(var(--p));
+}
+
+.to-city__hint {
+  margin-top: 12px;
+  color: var(--band-graphite);
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .to-city__inner {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .to-city__go {
+    justify-self: start;
+  }
+}

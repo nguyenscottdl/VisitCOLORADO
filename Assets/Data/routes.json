@@ -1,0 +1,64 @@
+{
+  "_about": "Route lines for the 3D route panel. Geometry © OpenStreetMap contributors (ODbL), traced along the named trails and roads and simplified to ~12 m. Each line is an encoded polyline (precision 1e-5) in which '!' stands for '\\'.",
+  "routes": {
+    "trail-ridge-road": {
+      "from": "Estes Park side",
+      "to": "Grand Lake",
+      "lines": [
+        { "name": "Trail Ridge Road", "enc": "qfruFlymcSeObk@w@xGQfJb@bBrA`@~FkGxAChAnAdEtLvAlIHpW[bFqCvM_AbLqJ`m@cGfPApErA~DbMjOrCtA`DBxHcDjHQzAk@zLiQj@kGu@gJDoDrFoQvG}F|GiI|GaBhJ_HtJgCg@dN{Iz^}IlLgJnSi@lHuDdLuCbTuBjFmGfKyAzSeBdE{EjEyFb^x@vEvIlTfBfIpA@{@yPuGcPQsB`@{BrDcHnBoGvEkDtGaJbEuIh@iFdC{DlDgChQeD|AsAvAyF~@QfAp@TjCkAdCaItEkMjCuAhAiCbRgKfXu@pGhBfLdGjOnG|BzAhB|ArDzAhI`HbFfFtBzBzClC|MUnF}AjFAxAnDrFnAvEZ`HeAxIY`Ko@bBsElEs@~HeGvYmBvC_B!}JsFmCqEcCgH}@y@eAGaJrC_COyCcBwGyJkDmOc@gF_FmJ}AGeAbA{DnNPlIdBzHzAfCxGvGlEbC`BlCxJxa@|FhL~E|PvFtMZt!{ChNWfOiEtRnArKH`HlDdZOrGuFhLmCzBsVkCiL}B}LvAuBxCyBnN{B`G{GhHqOzGeB`BqAnFBlNeGvGuAjHDfEvC~MhAbOiBbHcHnHwAlEl@dOeAjH|DnJ^tKa@jC{FzHmNCsC~@sJhQmC`CaOj@cFi@A~AvB`ChHxNClAw@TyCiC}Bk@cCPkCrAgBrCEpKuBnEmIdG}HdKsClAwEf@wA`A_F~IaBdF_@tUaAvEgA^oCo@aFuDkJo]uEqJsG}HaHiRkCe@iF~BgFJqK_GoEeEo@DSp@Zt@fChAbLdR|JrGdGbNfF~X~@dc@zB~ICzUbDfMpFvf@pFrLvIdEr@lLlCzGdBtHtHlPtL~HbAbBr@|DJzKl@dBrA~@~CRfAbAxOfc@dEvExMzHzOjXjFfBpFnHhBz@hGkCfBwBtAAn@r@lBzJtHpEvBfDdM_@pAb@|DlJtGnFpBxD`GdC|IhItJ~Vh@fLsBbIs@x@kHsAcJ~AkBm@yCyDeAS_DxDYpGaHbFcA`@iLEcBx@wChFHlAd@Rr@m@PuC`CaBnF`B~BMrDv@bE[h@x@AlAw@t@}HoAiBh@]pB`AbGa@pBkGlGcK~C?lAx@!lMoFz@x@OrBqEP_D~CkFhBwLcBwAxDeI`CkCjD{BnA@zAv@JfCqDdE{A`HUtDTlFzCxCf@hFkBxEFjEiAjCVfG~CbJ{AnHjA|N^fEeBlPeOxEeAlCh@xWfNbNEfNrArDfArJfGdNpA|XjRrTrE~K_AlMdCjOJrXtF`OH|f@hKfYo@lIbB|MPnCm@dGeE`BGdJjCpEXxTqKvGsBhPi@jKmE|Hf@vTeG`OBhD{DrGw!`CgFdBmBrNqIdDcAhl@sH|BZ~F|ClJNnRjBrMaBl~@AvHgBhI}EnQgVbEqCnGeA`Q]|YuFzZiDze@kRzDj@rCnDdF|]`AxCfBpAhDLbCmAdEeKdDmC~Ju@fFn@" }
+      ]
+    },
+    "maroon-bells": {
+      "from": "Maroon Lake",
+      "to": "Crater Lake",
+      "lines": [
+        { "name": "Maroon Lake to Crater Lake", "enc": "wnsmFvavkSI`C}AfCjBNfBrCRtJhA`GbB^~AdC`@bF|@v@|@zC`ElHn@rBHxBfCzDFjB`BdEdAr@z@nBdC|AzBtETo@^nDbC|FhCbCh@|A?tGfAvCa@rIt@vDhBvA" }
+      ]
+    },
+    "sky-pond": {
+      "from": "Glacier Gorge Trailhead",
+      "to": "Sky Pond",
+      "lines": [
+        { "name": "Glacier Gorge and Sky Pond trails", "enc": "uc`uF|zwcSfA~@hAGfBrAz@~BzDtBfArFlAyCzAq@b@gE_@wE`CAVoCYwCz@p@Vu@jBL|FqCFhBqAbBj@|CtDM|@_EhC{@jE|@dAiAIzBi@DkAjDRrAjA!PjBdCWIs@lBi@NaF`FdAjGdQ[fKo@?UxBh@~CjA~BzGnE~EfOH~@kAiB`AbJl@lAiAa@PfBf@Vy@zCbCnDhA|KMvBeA`@vA~D|C!z@r@jCKzBbCfAlHdCnHbErC|@jBzK~GdB~CfGp@jB{AnC^vAiChCA?d@jAXXbC`AVr@xA`I~DtE^" }
+      ]
+    },
+    "pikes-peak": {
+      "from": "Cascade · Manitou Springs",
+      "to": "the summit",
+      "lines": [
+        { "name": "Pikes Peak Highway", "enc": "ukmlFnvu_SwFpG}EvReIfL_ClJaAd@cD[iA~AXfBlGhAdFc@~DcExEo@~IkEnLqCrA}BfFmAlBNz@rCnCxApC~GbEpAX`As@lEEzFmC~AsFfGoE~B}BjEP|HyBpP!`]aD|RgExOcIrs@o@tAqBz@wMkAyFxCoA~JyInReC~AyA~B{ArKhAlKu@fIb@xFa@hFsAbDk@pHm@tAcCYiHaXuEaHwDoIgCoByEQkAb@qSrSgAjCUjCT~BvDtIMtOeBnJbDbPnAbAjFIjIpFfAxHW|KlDxHfAr@lFn@jB|Ab@lBQzGThAbBpFzBlC`AnEjHdDhCdDtCIdAj@|@hB~@lF~AfAnC_@z@j@xBnK`GLzCrCjDpKHjIf@zCp@Bd@}An@UbDrAl@|A!zJtAbDjCtBbOzEjDiF|EoAzFqGZ_F`@MbA|KfGzDlDvFYhBeCfBc@jAtAfEjBF`BaD|By@lB{Cb@CkAvGBlB^x@|HbE`MxRd@Y}A{Fb@cAtInAhBg@jA{A|Dz@dIu@rAr@d@nC{DrBJrB`Cy@lOoATv@sDnBYrBb@fAvFsCxEQhCeAhNVp@!hFhMRo@kAoCQgEv@uHdCgEPiBoBcBcHu@sEoG{@yGnA{Id@T[bCVhCxCpErMiAhG{ArBZ`AfAwB_EaC_ADo@~@MhEzAlC|Cg@oD!sBbEeI|F}FLt@yCrGu@lH`@PP{B~@oB`E}CgB`EUtBvCxDxAjIvA|DSgKzCpCrLqCpMnBjCQnCsBdC{DpCwPdAcAtHQxLx@rH}IzA_@bHrCjCS~DsJNyBc@mDcFgNrC{Rj@J`AjDjElCl@i@t@eDtC{BcBsGrCkDxFw@hGcD~V}@xByBzFc`@g@AeDnEaFxJeDdBiHoBR]xDZ~A_Ah@oBU}H" },
+        { "name": "Barr Trail", "enc": "{_dlFd|m_SjA!iAbBv@e@pATh@~@eAc@m@XzCpAjAvA^bCrBzAJfCdCvEcEiBuAeC}@b@aBxDtBMxArBeBc@sCjBt@d@tASgBzBwChAfBR_Af@VNxEiAkGhGcAFnAl@gKtAd@j@fFPlBv@hGeAm@tFr@t@}AHc@u@In@fAdBL~D_AlA]eD_A`E}AfCc@vCnEBXlD[fEcE|Hg@lIb@|Ec@p@[qAUtBXx@[pK!nB{@lBxB`Fm@?z@nBTnDvAjB{C_@dAlAAvA|A~DjG|IpCjVU~Vk@dFkB`Hh@|Gl@dB!zJ~AbEbE~DpCvEr@hDC`DxBbBlBCzAsAj@dBV~BM`Jg@|Ew@rBa@nGdC|BHlEtA|@ItBdAfDOzIvAn@VhPxAvStBtH?Z]Wf@lElAjAj@`CcFpHa@nCRrBbBzB`Cr@nC|Fa@~@tAxBSr@hA~@cCpF_A]qA^gAdHmC~@nEhFcE|@oF|CkHnGlJC`JlBfFpClGtGzKpFiA^cFObI~IyHkArG`J_A_@P`A{CgAjEfHNzAgBi@n@bCEh@i@o@j@jCwCoC^xDoGkFcD`ApBh@zBjDsAo@n@pAyAi@v@hBoBs@sAVfAdAe@EVRUb@t@bBV~IsBc@bAtBiIqAkA|@zEjFiAn@dB^lHpFVV]NrCjCzDtBxDvEfCtAfEhA`IaDsAtDbCoAmBnCV@g@pAVAm@|@`@K_CjEyBp@qFLtIxCdBa@aApAoAILn@g@Ff@fAgAe@aEDn@dAY@dAf@iA?|B~Ay@J" }
+      ]
+    },
+    "mount-elbert": {
+      "from": "North Mt Elbert Trailhead",
+      "to": "the summit",
+      "lines": [
+        { "name": "Colorado Trail and North Mount Elbert Trail", "enc": "uw}mFfvnhStE`H~@_CfBj@JeBb@!By@nBbAs@{CbBiHh@GpBbCnAmAt@cCHkF`@WbBbI!_IdAxEz@hAnBqJdBuD|ANxEnDjGk@nIhCr@jAKpBkCDqAfAzCvCtM|HpFxHtAjDyBx@s@`C}EpA}AvBQl@t@`An@dFnP~Sd@rCdE|G~EjA~FhKdGdGfAyC~@o@jBvHn@{BZpBlA`AtC}AvBhHpBxApAfCMlArAnGvCbFSx@r@vEbDzDOxFvAk@a@dEjB{ACbD^dAhAr@vA]fCtBfCtHrAx@tF~JpALdCjC" }
+      ]
+    },
+    "san-juan-skyway": {
+      "from": "Red Mountain Pass",
+      "to": "Telluride",
+      "lines": [
+        { "name": "US 550 and CO 62 · Red Mountain Pass, Ouray, Ridgway, Dallas Divide", "enc": "y_ifFzplpSgQkL{ScFaKkOoS}AuHmCmAsBBmAj@?pAbCv@OHoA{@qDoCoDgEZkBvA{E{@_GpAOgAnDg@p@wA_AeH{BsBqAPOjFcA|@}Aq@GoDgAkEo@k@eBr@sDfHc@rCw@h@kBi@uDeFeDrAgDi@q@{IyBqHd@S|A`C|Bn@l@SEy@qCsDiD_JuI}CF_At@]xEn@!wAyEeCiOiMcF_CyA_BaEsJaK}MiFaNmRw[}Ton@{CeFcDyCwHyCab@mFsfAk`@iDY_KXaEu@wMkKmCmFg@?[t@jArCIr@sACmA}Dq@e@q@h@p@vCm@t@wHgE_GeGeCaA{Gr@yE|AoEmAgCr@s@g@_BuE{CuCqHeAaF_DeJQiJmLkFyLmFy@_Gr@wHqA}C~C_@jJy@pAmG|DaNpO_OfGqLlHcFx@_AvAGzDk@hAaTrBaP`@kH`DeBbCqDgBiKnAiMdReGvFcInQcAAk@eA^gI_@{BmDkDqAaDaBGY|B~DrFt@nDiA`]|@fGk@rAcAIc@_AFqQiAaCmu@O_Jh@qFdN}BbA}LL_EbAoCpC}DtI{CjC{o@tVaEv@}I?_JdDqUnWkHpEeGfLmCt@sTzAgi@hSoHzEqKtAq[~Jaj@bWg^jSyu@tZsDdC{R`U_N|KcItEiu@pTiO~HqQ|Csd@hZs[jW}c@tVeE!yJe@wDf@aD~BiqAzsA|@|HXbwAgA`DaO|O{LbFcBzAgI|MkB`JMb~Ak@pYd@pu@XvFfBrItE~I`HzFfXbH|JjApOfFz`@vS~HrFjD~DlO`[fF~HpYtY~LlHlOjUvQtMbCzCtCdH~@bFN|U`AbIpNxj@|LrXxAfGMrKaLvd@T~ItB|E~DlCrFP`Cy@pKaKlDiB~DOpEvAzg@|!bSxIfEfIbD`SpApEpBpCvPlN|BxENnFmBzOoA|ZkOdaAuG|R_DpWq@hKP|Qa@zH}F|]iEp_@g@h^iHbh@{I`PeApE!tk@}@pMzDvQfArSdFvNxE|!`P`g@jLrYHpFiA~I!fg@r@jDbHhOh@`FJjK`CpJvBpFxZla@lBxD`CbM`JrJjQt[vHbIlGvKjJvGvJjQjJbIdI|ExGpMxCpIhD`EbNbK|FvC|QlExL~@bRdFrPtLtWjNbXjJb]vNvWnP`WhI" },
+        { "name": "CO 145 · San Miguel valley to Telluride", "enc": "wr{fFzhdrSxGcR`LgJxIyBfRyJ~K}ClLoGjKeB`FyCxFsG`FyK|IaLpDgIpPoVhF}JlFiQbDyH^{IrA_Il@sVdCcLIgMfDgWlGoMtCiNrAcDdJ{MtGkD|A}BfCwMbC_[tEy[pNmZxQgTlJsQdBkMfAmfAbE{p@yDei@QoSvAuJAyC_CoUuKwn@o@cHYyQ!sDdBk@~OjBjDpA~XkjCrN_|BbLsmB" }
+      ]
+    },
+    "cascade-canyon": {
+      "from": "South Jenny Lake",
+      "to": "the Forks",
+      "lines": [
+        { "name": "Boat across Jenny Lake", "enc": "_s`jGvlxbTsv@jeC" },
+        { "name": "Hidden Falls, Inspiration Point and Cascade Canyon trails", "enc": "sjbjGbs|bTcTh^FrBm@hBoAyDc@lBw@kFmAVOn@n@hCy@bOdAvN`BtCdEnBtBhI|EpKh@~DhBlFuApJNtFa@~BpAdFm@bJpBhDhApEG~GkBhIApKu@bMh@xG[jANzCm@rFKxReAhFVbIqA~GFzS_Bh]x@pLo@hTp@rOkD~YA|B~BjFr@dGe@`C@nV" }
+      ]
+    },
+    "going-to-the-sun": {
+      "from": "West Glacier",
+      "to": "St. Mary",
+      "lines": [
+        { "name": "Going-to-the-Sun Road", "enc": "_|cgH~kvvT~BeMLqLkAoJ_DgIuDcEew@ac@mSeUgAeBsE{O_GcHuDaAyBmB_DcKuKgR_E_E_D_HcEiB{C_EmCiMiF}KsGuSuI}NwIsSkBgA_KoAaBiBoE}JqMsD}IaLsC}GuBuImByNSiJuBkH}AiCeHiGkNm^}FcF{CeHyFwEoHsWsIyKcFy@kC_CiCwNcIeM}EwCmXgX_c@w^yEuJoD{EoVsMaPiBeJaGwKaCcOoKaKqBmHqDeGcGwGaCkH_A_LcQuf@qe@aQoKsSoUcHqLqBiAaIg@kGcKwD{@aP`IuN~CmDJgFyB}B_DmBiIg@uTwCyM^{YeBgF_KwBcCaBoMwYoDiFwFcFoWaLmOQ_E_AkFqDmIsKaOwEcLsG{GsGy`@uf@yOiL_GqLcDgD{!yMqCByK|FiE!qRaJqIyK{QMcGiAeIzDuDgD_J{B}L{WsKcJcGuM_KmGgDoF{CmSuEaSWsFZmOgCqRLoPkE{M{KgSiBoAwHy@}CwC{Zeu@{`@ml@oHo`@sBsDcDNuKdKkFtBmSa@uFaCsBTaChE_@hNwFtMmJtIcGnCmCL{JvLeEZwDtDkMt!_B`R}DzKaClMqF~QyAlHKpGwFh[}GdUwBrFu@EAmA|AuClHg]`F{Zh@oR`CePAyNrFib@|D_SDiD`CaB`CyFiAmMeDkEIgBzDwFdA{HrEi@nAwAxL_]pHyMzQgSbAmIkBuJPmFi@oDp@_GbC}@pHvF~Hu@vD_BzFcMhCN|CiBdFBxA{AtUWvASr@gAjAsNi@cHtBuFj@_Ry@iIuHsTgDkNYuCv@yCrB}AhFsArWvIlCyDdBiI|B}@tBcDzBY~@gAfFePtIvDhHaCbAqAn[eGnS|B~LpC~GqBvEDvCrAjBzC~AdMa@fUv@r@zAa@hDqE`AyLvFi[DcV_@kD{CoFsB}^y@qBoHmHa@sBVyA|EwG`DeMvEgv@lC}T|DcS|Fql@s@aF_AmBsNmQgSiRkGoAi@wCrA}BnEbA~Po@xb@~HlDGhOoKji@om@rFyJbPqf@Hm[`Gsk@X{[nCyc@Pce@tG{aAg@wJaFeS}Emv@cBgDaIgGqAgE_BiZqD{WDsGnB}LT_QI}E}AuK_O{ZsG{HcCqGeA{FPuJg@gFcBaEsFiD}AcCqGk]qBsCaJ}EcFcIkHqYu@{d@s@eCqDyDo@qC@kDrAoHQuJhCkKjB_OtCuFtIgF~LuMb@_BKaBo@}@eHsBuEeGcEiSuZugAqo@ilAiHiQyNgRoDiKsGo!sVwo@{CwCq[gQmTmVcToJq!uc@ae@{UuX_UoKuLcSePyOePoA}F`@mG`Twg@" }
+      ]
+    }
+  }
+}

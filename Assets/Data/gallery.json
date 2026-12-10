@@ -1,0 +1,58 @@
+[
+  {
+    "id": "san-juans-autumn",
+    "type": "photo",
+    "src": "Assets/Background/background.jpg",
+    "crop": [0, 0, 1, 1],
+    "title": "Autumn below the high peaks",
+    "place": "San Juan Mountains · CO",
+    "layout": "wide"
+  },
+  {
+    "id": "plate-maroon",
+    "type": "plate",
+    "landmark": "maroon",
+    "valley": "lake",
+    "seed": 909,
+    "title": "Maroon Bells · ascii plate",
+    "place": "Elk Mountains · CO",
+    "layout": "tall"
+  },
+  {
+    "id": "snowline",
+    "type": "photo",
+    "src": "Assets/Background/background.jpg",
+    "crop": [0.2, 0.12, 0.6, 0.32],
+    "title": "Snowline",
+    "place": "San Juan Mountains · CO",
+    "layout": ""
+  },
+  {
+    "id": "aspen-stands",
+    "type": "photo",
+    "src": "Assets/Background/background.jpg",
+    "crop": [0.0, 0.4, 0.42, 0.3],
+    "title": "Aspen stands",
+    "place": "San Juan Mountains · CO",
+    "layout": ""
+  },
+  {
+    "id": "plate-teton",
+    "type": "plate",
+    "landmark": "teton",
+    "valley": "river",
+    "seed": 919,
+    "title": "Grand Teton · ascii plate",
+    "place": "Teton Range · WY",
+    "layout": ""
+  },
+  {
+    "id": "scrub-oak",
+    "type": "photo",
+    "src": "Assets/Background/background.jpg",
+    "crop": [0.45, 0.55, 0.55, 0.45],
+    "title": "Scrub oak in October",
+    "place": "San Juan Mountains · CO",
+    "layout": "wide"
+  }
+]

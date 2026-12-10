@@ -1,0 +1,2088 @@
+/* Aspen sub-site — the opera house.
+
+   A music library staged as an opera house: dark wood panelling and velvet
+   drapes drawn in the site's coloured characters (src/aspen/stage.js paints
+   them; this file uses them as tiles), hard rectangles, stepped blocks and
+   offset slabs, an editorial serif (Cormorant Garamond, the face Denver
+   already loads), and three accents that clash on purpose against the wood:
+   acid chartreuse, hot rose and cobalt.
+
+   Builds on tokens.css, base.css and sections.css. html.op[data-theme] beats
+   the season palettes, so the house keeps its colours in every season while
+   the seasons still colour the ASCII art. The theme button works the house
+   lights: day = lights up (mahogany, programme sheets printed on ivory),
+   night = lights down (walnut, the sheets in dark lacquer).
+   No rounded corners anywhere, except the records themselves. */
+
+/* ---------- The house's tokens ---------- */
+
+html.op {
+  --font-display: 'Cormorant Garamond', 'Bodoni 72', 'Bodoni MT', Didot, 'Times New Roman', serif;
+  --radius-card: 0;
+  --radius-pill: 0;
+
+  --op-acid: #c6f31a;
+  --op-rose: #ff3d8b;
+  --op-cobalt: #3340ff;
+  --op-velvet: #9e0048;
+  --op-bone: #f2e8d5;
+  --op-black: #0b0603;
+  --op-shade: rgba(11, 6, 3, 0.86);
+
+  /* the drapes: how much of the stage they keep when open */
+  --op-d1: 8.6vw; /* at the flies */
+  --op-d2: 7vw; /* above the tie-back */
+  --op-d3: 2.4vw; /* at the tie-back */
+  --op-d4: 5.6vw; /* on the boards */
+  --op-side: clamp(14px, 4.4vw, 80px); /* the side drapes of the other sections */
+  --op-valance-h: calc(var(--nav-top) + 62px);
+
+  --grad-accent: linear-gradient(90deg, var(--op-rose) 0 33.3%, var(--op-cobalt) 33.3% 66.6%, var(--op-acid) 66.6% 100%);
+  /* until stage.js hands over the painted tiles */
+  --op-wood-fallback: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.4) 0 2px, transparent 2px 124px), repeating-linear-gradient(90deg, #2a170b 0 7px, #3a2010 7px 11px, #22120a 11px 19px);
+  --op-velvet-fallback: repeating-linear-gradient(90deg, #3d0019 0 5px, #6e0033 5px 10px, #9e0048 10px 18px, #cf1468 18px 21px, #9e0048 21px 27px, #6e0033 27px 32px);
+}
+
+/* lights down */
+html.op[data-theme='night'] {
+  color-scheme: dark;
+  --paper: #120a05;
+  --paper-2: #1d1009;
+  --paper-rgb: 18, 10, 5;
+  --ink: #f2e8d5;
+  --ink-rgb: 242, 232, 213;
+  --graphite: #bfab90;
+  --pine: #c6f31a;
+  --moss: #ff3d8b;
+  --sage: #6b4a33;
+  --lichen: #2a1a0f;
+  --aspen: #c6f31a;
+  --aspen-ink: #c6f31a;
+  --snow: #f2e8d5;
+  --accent: #c6f31a;
+  --on-accent: #120a05;
+  --line: rgba(242, 232, 213, 0.16);
+  --line-strong: rgba(242, 232, 213, 0.4);
+  --card: rgba(29, 16, 9, 0.92);
+  --card-solid: #1d1009;
+  --veil: rgba(18, 10, 5, 0.9);
+  --live: #c6f31a;
+  --warn: #ff3d8b;
+  --band: #0b0603;
+  --band-2: #160c06;
+  --band-ink: #f2e8d5;
+  --band-ink-rgb: 242, 232, 213;
+  --band-graphite: #bfab90;
+  --band-line: rgba(242, 232, 213, 0.16);
+  --band-accent: #c6f31a;
+  --ewf-gold: #c6f31a;
+  --ewf-ember: #ff3d8b;
+  --op-wall-veil: rgba(18, 10, 5, 0.8);
+}
+
+/* lights up: the same dark house, warmer and brighter wood */
+html.op[data-theme='day'] {
+  color-scheme: dark;
+  --paper: #2b170b;
+  --paper-2: #3a2111;
+  --paper-rgb: 43, 23, 11;
+  --ink: #f6eddc;
+  --ink-rgb: 246, 237, 220;
+  --graphite: #d4c1a6;
+  --pine: #c6f31a;
+  --moss: #ff3d8b;
+  --sage: #8a6243;
+  --lichen: #3a2111;
+  --aspen: #c6f31a;
+  --aspen-ink: #c6f31a;
+  --snow: #f6eddc;
+  --accent: #c6f31a;
+  --on-accent: #1e1008;
+  --line: rgba(246, 237, 220, 0.18);
+  --line-strong: rgba(246, 237, 220, 0.42);
+  --card: rgba(58, 33, 17, 0.92);
+  --card-solid: #3a2111;
+  --veil: rgba(43, 23, 11, 0.9);
+  --live: #c6f31a;
+  --warn: #ff3d8b;
+  --band: #160c06;
+  --band-2: #22120a;
+  --band-ink: #f6eddc;
+  --band-ink-rgb: 246, 237, 220;
+  --band-graphite: #d4c1a6;
+  --band-line: rgba(246, 237, 220, 0.16);
+  --band-accent: #c6f31a;
+  --ewf-gold: #c6f31a;
+  --ewf-ember: #ff3d8b;
+  --op-wall-veil: rgba(43, 23, 11, 0.74);
+}
+
+/* the programme, printed on ivory when the house lights are up */
+html.op[data-theme='day'] :is(.op-sheet, .crate__detail) {
+  --paper: #f1e6d0;
+  --paper-2: #e6d7bc;
+  --paper-rgb: 241, 230, 208;
+  --ink: #1e1008;
+  --ink-rgb: 30, 16, 8;
+  --graphite: #5c432d;
+  --pine: #3340ff;
+  --accent: #3340ff;
+  --aspen: #3340ff;
+  --on-accent: #f6eddc;
+  --line: rgba(30, 16, 8, 0.18);
+  --line-strong: rgba(30, 16, 8, 0.45);
+  --card: #f1e6d0;
+  --card-solid: #f1e6d0;
+  --veil: rgba(241, 230, 208, 0.95);
+  --ewf-ember: #b3004f;
+  --ewf-gold: #2a33d9;
+  color: var(--ink);
+}
+
+/* ---------- The house rules ---------- */
+
+/* hard corners everywhere; only the records stay round */
+html.op *:not(.lp__disc, .lp__disc canvas),
+html.op *::before,
+html.op *::after {
+  border-radius: 0 !important;
+}
+
+html.op body {
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--op-wall-veil), var(--op-wall-veil)), var(--op-wood-tile, var(--op-wood-fallback));
+  background-size: auto, var(--op-wood-size, auto);
+}
+
+html.op :is(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+
+html.op :focus-visible {
+  outline: 2px solid var(--aspen);
+  outline-offset: 3px;
+}
+
+html.op .skip {
+  background: var(--op-acid);
+  color: var(--op-black);
+}
+
+.ew-muted {
+  color: var(--graphite);
+}
+
+.ew-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.ew-spin {
+  display: inline-block;
+  width: 1ch;
+  animation: ew-spin 0.9s steps(4) infinite;
+}
+
+@keyframes ew-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* a dark label for small text over the wood */
+.op-plate {
+  display: inline-block;
+  padding: 5px 10px;
+  background: var(--op-shade);
+  color: var(--op-bone);
+}
+
+/* buttons: hard slabs */
+html.op .pill {
+  border-width: 1.5px;
+}
+
+.pill--acid {
+  --pill-bg: var(--op-acid);
+  --pill-fg: var(--op-black);
+  --pill-bd: var(--op-acid);
+  font-weight: 600;
+}
+
+.pill--acid::before {
+  background: var(--op-rose);
+}
+
+.pill--acid:hover,
+.pill--acid:focus-visible {
+  color: var(--op-black);
+  border-color: var(--op-rose);
+}
+
+.op-pill--plate {
+  --pill-bg: var(--op-shade);
+  --pill-fg: var(--op-bone);
+  --pill-bd: rgba(242, 232, 213, 0.5);
+}
+
+html.op .icon-btn {
+  border: 1.5px solid var(--line-strong);
+  background: var(--veil);
+}
+
+html.op .icon-btn:hover {
+  transform: none;
+  border-color: var(--op-acid);
+  color: var(--op-acid);
+}
+
+html.op .sound-btn[aria-pressed='true'] {
+  border-color: var(--op-acid);
+  color: var(--op-acid);
+}
+
+html.op .cursor.is-link .cursor__ring {
+  border-color: var(--op-acid);
+}
+
+/* ---------- Nav: quiet lines in the pelmet ---------- */
+
+html.op .nav__brand {
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px 7px 8px;
+  background: var(--op-shade);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}
+
+html.op .nav.is-scrolled .nav__brand {
+  padding: 7px 12px 7px 8px;
+  background: var(--op-shade);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+html.op .nav__loc {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 19px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--op-bone);
+  opacity: 0.86;
+}
+
+.op-mark {
+  flex-shrink: 0;
+  color: var(--op-acid);
+}
+
+.op-nav__links {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .op-nav__links {
+    position: absolute;
+    left: 50%;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--op-shade);
+    transform: translateX(-50%);
+  }
+
+  .op-nav__links a {
+    position: relative;
+    padding: 8px 14px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: var(--op-bone);
+    transition: color 0.3s var(--ease);
+  }
+
+  .op-nav__links a::after {
+    content: '';
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 4px;
+    height: 2px;
+    background: var(--op-acid);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s var(--ease);
+  }
+
+  .op-nav__links a:hover {
+    color: var(--op-acid);
+  }
+
+  .op-nav__links a:hover::after {
+    transform: none;
+  }
+}
+
+/* the now-playing note */
+.ew-now-btn__glyph {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.ew-now-btn.is-on {
+  border-color: var(--op-rose);
+}
+
+.ew-now-btn.is-on .ew-now-btn__glyph {
+  color: var(--op-rose);
+  animation: ew-bob 0.9s steps(2) infinite alternate;
+}
+
+@keyframes ew-bob {
+  to {
+    transform: translateY(-2px);
+  }
+}
+
+/* ---------- Drapes and pelmets ---------- */
+
+/* the pelmet: velvet, a cobalt board with square teeth, an acid hairline */
+.op-valance {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  height: var(--op-valance-h);
+  pointer-events: none;
+  --teeth: 16px;
+  background-image:
+    linear-gradient(var(--op-acid), var(--op-acid)),
+    linear-gradient(var(--op-cobalt), var(--op-cobalt)),
+    linear-gradient(180deg, rgba(11, 6, 3, 0.62), rgba(11, 6, 3, 0.3)),
+    var(--op-velvet-tile, var(--op-velvet-fallback));
+  background-position:
+    0 calc(100% - var(--teeth)),
+    0 100%,
+    0 0,
+    0 0;
+  background-size:
+    100% 2px,
+    100% var(--teeth),
+    100% 100%,
+    var(--op-velvet-size, auto);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--teeth)) no-repeat,
+    repeating-linear-gradient(90deg, #000 0 30px, transparent 30px 44px) bottom / 100% var(--teeth) no-repeat;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--teeth)) no-repeat,
+    repeating-linear-gradient(90deg, #000 0 30px, transparent 30px 44px) bottom / 100% var(--teeth) no-repeat;
+}
+
+.op-valance--thin {
+  --teeth: 10px;
+  height: clamp(30px, 4vw, 50px);
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--teeth)) no-repeat,
+    repeating-linear-gradient(90deg, #000 0 20px, transparent 20px 30px) bottom / 100% var(--teeth) no-repeat;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--teeth)) no-repeat,
+    repeating-linear-gradient(90deg, #000 0 20px, transparent 20px 30px) bottom / 100% var(--teeth) no-repeat;
+}
+
+/* the side drapes of a section: straight falls with a slanted hem */
+.op-house {
+  position: relative;
+  padding-inline: calc(var(--sec-pad) + var(--op-side));
+}
+
+.op-house__drapes > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--op-side);
+  pointer-events: none;
+  background-image: linear-gradient(90deg, rgba(11, 6, 3, 0.55), transparent 75%), var(--op-velvet-tile, var(--op-velvet-fallback));
+  background-size: 100% 100%, var(--op-velvet-size, auto);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9vw), 34% 100%, 0 100%);
+}
+
+.op-house__drapes > span:last-child {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+
+/* ---------- The stage (hero) ---------- */
+
+.op-hero {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(22px, 4vh, 44px);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(var(--op-valance-h) + clamp(16px, 3.5vh, 44px)) calc(var(--op-d1) + clamp(14px, 2vw, 36px)) clamp(18px, 3vh, 30px);
+  overflow: clip;
+  background: var(--op-black);
+}
+
+.op-hero__wood {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  width: 100%;
+  height: 100%;
+}
+
+/* the boards fall into shadow towards the footlights, so the small print reads */
+.op-hero__floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 34%;
+  z-index: -2;
+  background: linear-gradient(to top, rgba(11, 6, 3, 0.8), rgba(11, 6, 3, 0.35) 60%, transparent);
+  pointer-events: none;
+}
+
+/* footlights: square lamps along the lip of the stage; they flash for the bell */
+.op-lamps {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--op-acid) 0 12px, transparent 12px 40px);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+html.op[data-cue^='call'] .op-lamps,
+html.op[data-cue='record'] .op-lamps {
+  background: repeating-linear-gradient(90deg, var(--op-rose) 0 12px, transparent 12px 40px);
+}
+
+.op-lamps.is-ringing {
+  animation: op-lamp 0.45s steps(1) 6;
+}
+
+@keyframes op-lamp {
+  50% {
+    opacity: 0.1;
+  }
+}
+
+.op-hero__stage {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 0;
+}
+
+.op-hero__kicker {
+  justify-self: start;
+  max-width: 100%;
+  margin-bottom: clamp(18px, 3.5vh, 36px);
+  box-shadow: 5px 5px 0 var(--op-velvet);
+}
+
+/* the painted backdrop: a hard frame, a wood moulding, an acid line, a cobalt slab behind */
+.op-frame {
+  position: relative;
+  width: min(100%, 780px, max(300px, calc((100svh - var(--op-valance-h) - 300px) * 4 / 3)));
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  background: var(--op-black);
+  border: 2px solid var(--op-bone);
+  box-shadow:
+    0 0 0 10px #22120a,
+    0 0 0 12px var(--op-acid),
+    26px 26px 0 12px var(--op-cobalt);
+}
+
+.op-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.op-frame__tag,
+.op-frame__cap {
+  position: absolute;
+  z-index: 1;
+  padding: 4px 9px;
+  background: var(--op-shade);
+  color: var(--op-bone);
+  pointer-events: none;
+}
+
+.op-frame__tag {
+  top: 10px;
+}
+
+.op-frame__tag--l {
+  left: 10px;
+  color: var(--op-acid);
+}
+
+.op-frame__tag--r {
+  right: 10px;
+}
+
+.op-frame__cap {
+  right: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+}
+
+/* the headline: an editorial serif over the frame, the second line in italic acid */
+.op-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + clamp(12px, 3vh, 34px));
+  z-index: 2;
+  margin: 0;
+  font-size: clamp(56px, 11vw, 190px);
+  font-weight: 500;
+  line-height: 0.84;
+  letter-spacing: -0.025em;
+  color: var(--op-bone);
+  text-shadow:
+    2px 2px 0 var(--op-black),
+    -2px -2px 0 var(--op-black),
+    2px -2px 0 var(--op-black),
+    -2px 2px 0 var(--op-black),
+    0.045em 0.05em 0 var(--op-black);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.op-title__a,
+.op-title__b {
+  display: block;
+}
+
+.op-title__b {
+  padding-left: clamp(60px, 31vw, 560px);
+  font-style: italic;
+  color: var(--op-acid);
+}
+
+.op-hero__foot {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 42ch) minmax(24px, 1fr) auto;
+  grid-template-areas:
+    'blurb rule board'
+    'blurb rule ctas';
+  align-items: end;
+  gap: 12px clamp(16px, 2.2vw, 34px);
+}
+
+.op-hero__foot > .op-board {
+  grid-area: board;
+  justify-self: end;
+}
+
+.op-hero__ctas {
+  grid-area: ctas;
+  justify-content: flex-end;
+}
+
+.op-hero__blurb {
+  grid-area: blurb;
+  max-width: 42ch;
+  color: var(--op-bone);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.op-hero__rule {
+  grid-area: rule;
+  justify-self: center;
+  width: 1.5px;
+  height: 54px;
+  background: rgba(242, 232, 213, 0.55);
+}
+
+.op-board {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+
+.op-board__lamp {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--op-acid);
+}
+
+html.op[data-cue^='call'] .op-board__lamp,
+html.op[data-cue='record'] .op-board__lamp {
+  background: var(--op-rose);
+}
+
+.op-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.op-hero__ctas .pill {
+  min-height: 44px;
+}
+
+/* the curtain: two velvet falls that meet, then part into hard-angled tie-backs */
+.op-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.op-drape {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background-color: var(--op-velvet);
+  background-image: linear-gradient(180deg, rgba(11, 6, 3, 0.35), transparent 30%, transparent 75%, rgba(11, 6, 3, 0.45)), var(--op-velvet-tile, var(--op-velvet-fallback));
+  background-size: 100% 100%, var(--op-velvet-size, auto);
+  transition: clip-path 2.6s cubic-bezier(0.7, 0, 0.2, 1) 0.15s;
+}
+
+.op-drape--l {
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 46%, 100% 66%, 100% 100%, 0 100%);
+}
+
+.op-drape--r {
+  right: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 66%, 0 46%);
+}
+
+html.op-up .op-drape--l,
+html:not(.js) .op-drape--l {
+  clip-path: polygon(0 0, var(--op-d1) 0, var(--op-d2) 46%, var(--op-d3) 66%, var(--op-d4) 100%, 0 100%);
+}
+
+html.op-up .op-drape--r,
+html:not(.js) .op-drape--r {
+  clip-path: polygon(calc(100% - var(--op-d1)) 0, 100% 0, 100% 100%, calc(100% - var(--op-d4)) 100%, calc(100% - var(--op-d3)) 66%, calc(100% - var(--op-d2)) 46%);
+}
+
+/* the tie-backs: an acid block with a cobalt weight */
+.op-tie {
+  position: absolute;
+  top: calc(66% - 14px);
+  width: 16px;
+  height: 28px;
+  background: linear-gradient(var(--op-acid) 0 70%, var(--op-cobalt) 70%);
+  opacity: 0;
+  transition: opacity 0.4s var(--ease) 2.5s;
+}
+
+.op-tie--l {
+  left: calc(var(--op-d3) - 4px);
+}
+
+.op-tie--r {
+  right: calc(var(--op-d3) - 4px);
+}
+
+html.op-up .op-tie {
+  opacity: 1;
+}
+
+/* ---------- Section heads ---------- */
+
+.op-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px 40px;
+  margin-bottom: clamp(28px, 4vw, 52px);
+  padding-bottom: 22px;
+  border-bottom: 2px solid var(--line-strong);
+}
+
+.op-h2 {
+  margin: 6px 0 0;
+  font-size: clamp(40px, 6.4vw, 108px);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+.op-h2 em {
+  font-style: italic;
+  color: var(--op-rose);
+}
+
+/* a ziggurat of the three accents: the house's brute geometry in one block */
+.op-steps {
+  flex-shrink: 0;
+  width: clamp(96px, 12vw, 180px);
+  aspect-ratio: 2 / 1;
+  background:
+    linear-gradient(var(--op-acid), var(--op-acid)) 50% 0 / 33.4% 33.4% no-repeat,
+    linear-gradient(var(--op-cobalt), var(--op-cobalt)) 50% 50% / 66.7% 33.4% no-repeat,
+    linear-gradient(var(--op-rose), var(--op-rose)) 50% 100% / 100% 33.4% no-repeat;
+}
+
+.op-lede {
+  max-width: 30ch;
+  font-family: var(--font-display);
+  font-size: clamp(21px, 1.9vw, 30px);
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.op-lede em {
+  color: var(--op-acid);
+}
+
+html.op .section__title {
+  padding-bottom: 18px;
+}
+
+html.op .section__title::after {
+  left: 0;
+  width: 3em;
+  height: 8px;
+}
+
+/* ---------- The programme: Earth · Wind · Fire ---------- */
+
+.op-acts {
+  padding-top: clamp(84px, 13vh, 150px);
+  padding-bottom: clamp(36px, 6vh, 72px);
+}
+
+.ew-elements {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(30px, 3.4vw, 52px);
+  padding-right: 12px; /* room for the slabs */
+}
+
+.op-sheet,
+.crate__detail {
+  background-color: var(--paper-2);
+  background-image: linear-gradient(rgba(var(--paper-rgb), 0.88), rgba(var(--paper-rgb), 0.88)), var(--op-wood-tile, var(--op-wood-fallback));
+  background-size: auto, var(--op-wood-size, auto);
+  color: var(--ink);
+}
+
+html.op[data-theme='day'] :is(.op-sheet, .crate__detail) {
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(0deg, rgba(30, 16, 8, 0.03) 0 1px, transparent 1px 4px);
+  background-size: auto;
+}
+
+.ew-el {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 22px 24px;
+  border: 1.5px solid var(--line-strong);
+  outline: none;
+  box-shadow: 12px 12px 0 var(--op-slab, var(--op-cobalt));
+  scroll-margin-top: calc(var(--nav-top) + 90px);
+}
+
+#wind {
+  --op-slab: var(--op-rose);
+}
+
+#fire {
+  --op-slab: var(--op-acid);
+}
+
+.ew-el:focus-visible {
+  outline: 2px solid var(--aspen);
+  outline-offset: 4px;
+}
+
+/* the act's numeral, in outline, breaking out of the sheet */
+.op-numeral {
+  position: absolute;
+  top: -0.42em;
+  right: 16px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(76px, 7vw, 120px);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--ewf-ember);
+  pointer-events: none;
+}
+
+.ew-el__bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 3.2em 10px 0;
+  border-bottom: 1.5px solid var(--line-strong);
+}
+
+.ew-el__code {
+  color: var(--ewf-ember);
+}
+
+.ew-el__title {
+  margin: 0;
+  font-size: clamp(30px, 2.8vw, 44px);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ew-el__body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.ew-el__body p {
+  margin: 0;
+}
+
+.ew-el__body .pill {
+  justify-self: start;
+}
+
+.ew-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.ew-facts > div {
+  padding-left: 10px;
+  border-left: 3px solid var(--ewf-ember);
+}
+
+.ew-facts dd {
+  margin: 2px 0 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12.5px;
+}
+
+.ew-el__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ew-wx__now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ew-wx__temp {
+  font-family: var(--font-display);
+  font-size: clamp(56px, 5vw, 80px);
+  font-weight: 500;
+  line-height: 0.9;
+}
+
+.ew-wx__temp sup {
+  font-size: 0.36em;
+  vertical-align: 1.2em;
+}
+
+.ew-wx__glyph {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ewf-gold);
+}
+
+.ew-wx__days {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ew-wx__days li {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ew-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ew-wx__src {
+  font-size: 11px;
+}
+
+@media (max-width: 1060px) {
+  .ew-elements {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ew-el--fire {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 680px) {
+  .ew-elements {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+}
+
+/* ---------- The library ---------- */
+
+.ew-library {
+  outline: none;
+  scroll-margin-top: calc(var(--nav-top) + 70px);
+}
+
+.ew-search {
+  position: sticky;
+  top: calc(var(--nav-top) + 60px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 8px;
+  padding: 4px 4px 4px 18px;
+  border: 2px solid var(--line-strong);
+  background: var(--op-shade);
+  box-shadow: 8px 8px 0 var(--op-cobalt);
+  transition:
+    top 0.7s var(--ease),
+    border-color 0.3s var(--ease),
+    box-shadow 0.3s var(--ease);
+}
+
+html:has(.nav.is-hidden) .ew-search {
+  top: 12px;
+}
+
+.ew-search:focus-within {
+  border-color: var(--op-acid);
+  box-shadow: 8px 8px 0 var(--op-rose);
+}
+
+.ew-search__label {
+  flex-shrink: 0;
+  color: var(--op-acid);
+}
+
+#searchInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--op-bone);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-style: italic;
+  outline: none;
+}
+
+#searchInput::placeholder {
+  color: #bfab90;
+  opacity: 1;
+}
+
+.ew-search__hint {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line-strong);
+  color: var(--graphite);
+}
+
+.ew-search__note {
+  margin: 14px 0 0 2px;
+  color: var(--graphite);
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.ew-found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 16px;
+}
+
+.ew-found .kicker {
+  margin: 0 6px 0 0;
+}
+
+.ew-found .pill {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.ew-crate-wrap {
+  margin-top: clamp(44px, 5.4vw, 80px);
+  outline: none;
+  scroll-margin-top: calc(var(--nav-top) + 130px);
+}
+
+.ew-crate-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
+
+.ew-crate-title {
+  margin: 0;
+  font-size: clamp(30px, 3.4vw, 52px);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ew-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 16px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--card);
+}
+
+.ew-undo[hidden] {
+  display: none;
+}
+
+.ew-credit {
+  margin-top: 44px;
+}
+
+/* ---------- A crate of vinyl, spine out, on a wooden shelf ---------- */
+
+.crate-ui {
+  --s: 30px; /* spine */
+  --h: 300px; /* record height */
+  --w: 300px; /* a record turned to its face */
+}
+
+.crate__jump {
+  display: flex;
+  gap: 6px;
+  padding: 2px 2px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.crate__jump::-webkit-scrollbar {
+  display: none;
+}
+
+.crate__chip {
+  flex-shrink: 0;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.crate__frame {
+  position: relative;
+  margin-bottom: 3px;
+  background-image: linear-gradient(180deg, rgba(11, 6, 3, 0.78), rgba(11, 6, 3, 0.42)), var(--op-wood-tile, var(--op-wood-fallback));
+  background-size: auto, var(--op-wood-size, auto);
+  border-top: 1.5px solid var(--line);
+  border-bottom: 14px solid #4a2a14; /* the shelf's lip */
+  box-shadow:
+    0 3px 0 var(--op-cobalt),
+    inset 0 -2px 0 rgba(242, 232, 213, 0.2);
+}
+
+.crate {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0;
+  padding: 34px 0 10px;
+  list-style: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--op-acid) transparent;
+}
+
+.crate__pad {
+  flex: 0 0 clamp(12px, 5vw, 80px);
+  height: 1px;
+}
+
+.crate__pad:last-child {
+  flex-basis: 38%;
+}
+
+/* a record */
+.lp {
+  --spine: var(--paper-2);
+  --spine-ink: var(--ink);
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--s);
+  height: var(--h);
+  perspective: 1400px;
+  transform: translateX(var(--fx, 0));
+  transition:
+    width 0.62s var(--ease),
+    margin 0.62s var(--ease),
+    transform 0.2s linear;
+}
+
+.lp.is-open {
+  z-index: 2;
+  width: var(--w);
+  margin-inline: 16px;
+  transform: none;
+}
+
+.lp.is-open.is-playing {
+  margin-right: calc(var(--w) * 0.58 + 16px);
+}
+
+.lp__btn {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lp__btn:focus-visible {
+  outline: 2px solid var(--op-acid);
+  outline-offset: 3px;
+}
+
+/* the box turns around the spine's right edge: spine out → face out */
+.lp__body {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--s);
+  height: 100%;
+  transform-style: preserve-3d;
+  transform-origin: var(--s) 50%;
+  transform: rotateY(var(--tilt, 0deg));
+  transition: transform 0.62s var(--ease);
+}
+
+.lp.is-open .lp__body {
+  transform: translateX(calc(-1 * var(--s))) rotateY(-90deg);
+}
+
+.lp__spine {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  overflow: hidden;
+  background: var(--spine);
+  color: var(--spine-ink);
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, 0.22),
+    inset -2px 0 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(11, 6, 3, 0.5);
+  backface-visibility: hidden;
+  transition:
+    background-color 0.5s var(--ease),
+    color 0.5s var(--ease);
+}
+
+/* sleeve grain */
+.lp__spine::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0 5px, rgba(0, 0, 0, 0.05) 5px 6px);
+  pointer-events: none;
+}
+
+.lp__code,
+.lp__year {
+  flex-shrink: 0;
+  writing-mode: vertical-rl;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.lp__name {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+.lp__name b {
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lp__eq {
+  display: none;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.lp.is-playing .lp__eq {
+  display: flex;
+}
+
+.lp__eq i {
+  width: 3px;
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: ew-eq 0.8s steps(4) infinite alternate;
+}
+
+.lp__eq i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.lp__eq i:nth-child(3) {
+  animation-delay: -0.55s;
+}
+
+@keyframes ew-eq {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+
+.lp:hover:not(.is-open) .lp__spine,
+.lp__btn:focus-visible .lp__spine {
+  filter: brightness(1.08) saturate(1.15);
+}
+
+/* the cover, hinged on the spine's right edge, pointing into the crate */
+.lp__face {
+  position: absolute;
+  top: 0;
+  left: var(--s);
+  width: var(--w);
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper-2);
+  box-shadow: 10px 10px 0 rgba(11, 6, 3, 0.6);
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+  backface-visibility: hidden;
+}
+
+.lp__face canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.45s var(--ease);
+}
+
+.lp__face[data-mode='ascii'] .lp__photo,
+.lp__face[data-mode='photo'] .lp__ascii {
+  opacity: 0;
+}
+
+.lp__wait {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  color: var(--graphite);
+  transition: opacity 0.4s var(--ease);
+}
+
+.lp__face.is-ready .lp__wait {
+  opacity: 0;
+}
+
+/* the record itself, sliding out of the sleeve while it plays (33⅓ rpm) */
+.lp__disc {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  z-index: 0;
+  width: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.9s var(--ease),
+    opacity 0.3s var(--ease);
+}
+
+.lp.is-open .lp__disc {
+  opacity: 1;
+}
+
+.lp.is-open.is-playing .lp__disc {
+  transform: translateX(58%);
+}
+
+.lp__disc canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(242, 232, 213, 0.28),
+    0 14px 30px -14px rgba(0, 0, 0, 0.7);
+  animation: ew-spin 1.8s linear infinite;
+  animation-play-state: paused;
+}
+
+.lp.is-playing .lp__disc canvas {
+  animation-play-state: running;
+}
+
+/* record-store dividers: cobalt slabs with an acid tab */
+.crate__divider {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 42px;
+  height: calc(var(--h) + 18px);
+  margin-inline: 12px 6px;
+  padding: 10px 0;
+  background: var(--op-cobalt);
+  color: var(--op-bone);
+  transform: translateX(var(--fx, 0));
+  transition: transform 0.2s linear;
+  scroll-margin-inline: 24px;
+}
+
+.crate__divider:first-of-type {
+  margin-left: 0;
+}
+
+.crate__tab {
+  position: absolute;
+  top: -22px;
+  left: 0;
+  padding: 3px 7px;
+  background: var(--op-acid);
+  color: var(--op-black);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.crate__name {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.crate__count {
+  flex-shrink: 0;
+  font-size: 10px;
+}
+
+/* the end of an endless crate */
+.crate__more {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 140px;
+  height: var(--h);
+  margin-left: 12px;
+  padding: 12px;
+  border: 2px dashed var(--line-strong);
+  background: var(--op-shade);
+  color: var(--graphite);
+  text-align: center;
+}
+
+.crate__more .mono {
+  font-size: 11px;
+}
+
+/* ---------- The album panel: a page of the programme ---------- */
+
+.crate__detail {
+  margin: 24px 12px 12px 0;
+  padding: clamp(18px, 2.6vw, 34px);
+  border: 1.5px solid var(--line-strong);
+  border-top: 8px solid var(--op-velvet);
+  box-shadow: 12px 12px 0 var(--op-rose);
+}
+
+.ad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(18px, 3vw, 44px);
+}
+
+.ad__kicker {
+  margin: 0;
+  color: var(--ewf-ember);
+}
+
+.ad__title {
+  margin: 8px 0 4px;
+  font-size: clamp(32px, 3.6vw, 56px);
+  font-weight: 600;
+  line-height: 0.95;
+}
+
+.ad__artist {
+  margin: 0 0 12px;
+  color: var(--graphite);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+
+.ad__release {
+  margin: 0 0 14px;
+  font-size: 11.5px;
+}
+
+.ad__blurb {
+  max-width: 54ch;
+  margin: 0 0 18px;
+}
+
+.ad__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad__actions [data-slot]:empty {
+  display: none;
+}
+
+.ad__face {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ad__play {
+  min-width: 11.5em;
+}
+
+.ad__msg {
+  min-height: 1.2em;
+  margin: 12px 0 0;
+  color: var(--ewf-ember);
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.ad__songs .kicker {
+  margin: 0;
+}
+
+.ad__tracks {
+  display: grid;
+  gap: 2px;
+  max-height: 380px;
+  margin: 8px 0 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.track {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) auto 3.4em;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-left: 4px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.track:hover:not(:disabled) {
+  background: rgba(var(--ink-rgb), 0.07);
+}
+
+.track:focus-visible {
+  outline: 2px solid var(--aspen);
+  outline-offset: -2px;
+}
+
+.track:disabled {
+  color: var(--graphite);
+  cursor: default;
+}
+
+.track[aria-current] {
+  border-left-color: var(--ewf-ember);
+  background: rgba(var(--ink-rgb), 0.08);
+}
+
+.track[aria-current] .track__n {
+  color: var(--ewf-ember);
+}
+
+.track.is-on .track__n::before {
+  content: '♪';
+  margin-right: 2px;
+}
+
+.track__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.track__feat,
+.track__len,
+.track__pv {
+  color: var(--graphite);
+}
+
+.track__len,
+.track__pv {
+  font-size: 11px;
+  text-align: right;
+}
+
+.track__disc {
+  padding: 10px 10px 2px;
+  color: var(--graphite);
+  font-size: 11px;
+}
+
+@media (max-width: 820px) {
+  .ad {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- The player: a lacquered bar along the stage lip ---------- */
+
+.ew-player {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  z-index: 60;
+  width: min(1080px, calc(100% - 32px));
+  padding: 8px 10px;
+  border: 1.5px solid var(--line-strong);
+  border-top: 4px solid var(--op-acid);
+  background: rgba(11, 6, 3, 0.94);
+  color: var(--op-bone);
+  box-shadow: 10px 10px 0 var(--op-cobalt);
+  transform: translateX(-50%);
+}
+
+.ew-player[hidden] {
+  display: none;
+}
+
+.ew-player__inner {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1.1fr) auto minmax(0, 1.5fr) auto auto;
+  grid-template-areas: 'art meta controls seek eq close';
+  align-items: center;
+  gap: 12px;
+}
+
+.ew-player__art {
+  grid-area: art;
+  display: block;
+  width: 48px;
+  height: 48px;
+  background: var(--paper-2);
+}
+
+.ew-player__meta {
+  grid-area: meta;
+  min-width: 0;
+}
+
+.ew-player__track,
+.ew-player__artist {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ew-player__track {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.ew-player__artist {
+  color: #bfab90;
+  font-size: 11px;
+}
+
+.ew-player__controls {
+  grid-area: controls;
+  display: flex;
+  gap: 4px;
+}
+
+.ew-player__controls .icon-btn,
+.ew-player__close {
+  width: 44px;
+  height: 44px;
+}
+
+.ew-player__play {
+  border-color: var(--op-acid) !important;
+  color: var(--op-acid);
+}
+
+.ew-player__seek {
+  grid-area: seek;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ew-player__bar {
+  min-width: 0;
+  padding: 12px 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--op-acid);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+.ew-player__bar:focus-visible {
+  outline: 2px solid var(--op-acid);
+}
+
+.ew-player__time {
+  flex-shrink: 0;
+  color: #bfab90;
+  font-size: 11px;
+}
+
+.ew-player__eq {
+  grid-area: eq;
+  margin: 0;
+  color: var(--op-rose);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 1px;
+}
+
+.ew-player__close {
+  grid-area: close;
+}
+
+html.has-player .band__inner {
+  padding-bottom: 130px;
+}
+
+@media (max-width: 900px) {
+  .ew-player__inner {
+    grid-template-columns: 48px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'art meta controls close'
+      'seek seek seek seek';
+    row-gap: 2px;
+  }
+
+  .ew-player__eq {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .ew-player {
+    bottom: 10px;
+    width: calc(100% - 24px);
+    box-shadow: 6px 6px 0 var(--op-cobalt);
+  }
+
+  .ew-player__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'meta close'
+      'controls controls'
+      'seek seek';
+  }
+
+  .ew-player__art {
+    display: none;
+  }
+
+  .ew-player__controls {
+    justify-content: center;
+  }
+
+  .ew-player__time {
+    display: none;
+  }
+}
+
+/* ---------- Curtain down: the footer ---------- */
+
+html.op .op-band {
+  position: relative;
+  background: var(--band);
+}
+
+.op-band .band__inner {
+  padding-inline: calc(var(--sec-pad) + var(--op-side));
+}
+
+.op-band .band__title {
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.op-band .band__arrow {
+  font-style: normal;
+}
+
+html.op .band__foot::before {
+  height: 4px;
+  opacity: 1;
+}
+
+/* ---------- The menu: the house plan ---------- */
+
+html.op .menu {
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--op-wall-veil), var(--op-wall-veil)), var(--op-wood-tile, var(--op-wood-fallback));
+  background-size: auto, var(--op-wood-size, auto);
+  border-left: 10px solid var(--op-velvet);
+  border-right: 10px solid var(--op-velvet);
+}
+
+html.op .menu__links a {
+  font-family: var(--font-display);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-size: clamp(38px, 7vw, 104px);
+  border-bottom: 1.5px solid var(--line);
+}
+
+html.op .menu__links a em {
+  color: var(--op-rose);
+}
+
+html.op .menu__links a:hover,
+html.op .menu__links a:focus-visible {
+  color: var(--op-acid);
+}
+
+html.op .menu__sub {
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+
+html.op .menu .nav__brand {
+  background: none;
+  padding-left: 0;
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 860px) {
+  .op-hero__foot {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'blurb' 'board' 'ctas';
+    justify-items: start;
+    gap: 14px;
+  }
+
+  .op-hero__foot > .op-board {
+    justify-self: start;
+  }
+
+  .op-hero__ctas {
+    justify-content: flex-start;
+  }
+
+  .op-hero__rule {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  html.op {
+    --op-d1: 6vw;
+    --op-d2: 5vw;
+    --op-d3: 1.6vw;
+    --op-d4: 4vw;
+  }
+
+  .op-hero__stage {
+    align-content: start;
+  }
+
+  .op-frame {
+    width: 100%;
+    box-shadow:
+      0 0 0 6px #22120a,
+      0 0 0 8px var(--op-acid),
+      12px 12px 0 8px var(--op-cobalt);
+  }
+
+  .op-title {
+    position: relative;
+    top: auto;
+    justify-self: stretch;
+    margin-top: -0.46em;
+    font-size: clamp(50px, 15.5vw, 104px);
+    transform: none;
+  }
+
+  .op-title__b {
+    padding-left: 15vw;
+  }
+
+  .op-frame__tag--r {
+    display: none;
+  }
+
+  /* the title overlaps the frame's foot on phones, so the caption moves up under the tag */
+  .op-frame__cap {
+    top: 40px;
+    bottom: auto;
+    left: 10px;
+    right: auto;
+  }
+
+  .op-tie {
+    width: 10px;
+    height: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .crate-ui {
+    --s: 26px;
+    --h: 230px;
+    --w: min(72vw, 250px);
+  }
+
+  .ew-search {
+    padding-left: 14px;
+    box-shadow: 6px 6px 0 var(--op-cobalt);
+  }
+
+  .ew-search__hint {
+    display: none;
+  }
+
+  #searchInput {
+    font-size: 20px;
+  }
+
+  .crate__name {
+    font-size: 15px;
+  }
+
+  .lp__name {
+    font-size: 11.5px;
+  }
+
+  .crate__detail {
+    margin-right: 8px;
+    box-shadow: 8px 8px 0 var(--op-rose);
+  }
+
+  /* narrow panel: drop the "30 s" column and let titles take two lines */
+  .track {
+    grid-template-columns: 2em minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .track__pv {
+    display: none;
+  }
+
+  .track__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .ew-el {
+    box-shadow: 8px 8px 0 var(--op-slab, var(--op-cobalt));
+  }
+
+  .op-steps {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  html.op .nav__brand {
+    gap: 7px;
+    padding: 7px 9px 7px 7px;
+    letter-spacing: 0.22em;
+  }
+
+  .op-hero__kicker {
+    font-size: 10px;
+  }
+}
+
+/* fingers need room: small pills grow to 44px on touch screens and phones */
+@media (max-width: 640px), (pointer: coarse) {
+  .ew-library .pill,
+  .ew-elements .pill {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Reduced motion: the curtain is already up; no turning, no spinning ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .op-drape,
+  .op-tie {
+    transition: none;
+  }
+
+  .op-lamps.is-ringing {
+    animation: none;
+  }
+
+  .lp,
+  .lp__body,
+  .lp__disc,
+  .crate__divider {
+    transition: none;
+  }
+
+  .lp.is-open .lp__body {
+    transform: none;
+  }
+
+  .lp__face {
+    left: 0;
+    opacity: 0;
+    transform: none;
+    transition: opacity 0.3s;
+  }
+
+  .lp__spine {
+    transition: opacity 0.3s;
+  }
+
+  .lp.is-open .lp__face {
+    opacity: 1;
+  }
+
+  .lp.is-open .lp__spine {
+    opacity: 0;
+  }
+
+  .lp__disc canvas,
+  .lp__eq i,
+  .ew-now-btn.is-on .ew-now-btn__glyph,
+  .ew-spin {
+    animation: none;
+  }
+}

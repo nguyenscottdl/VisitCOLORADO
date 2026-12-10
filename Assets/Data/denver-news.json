@@ -1,0 +1,42 @@
+[
+  {
+    "id": "council-appointee-raises",
+    "posted": "2026-12-07",
+    "tag": "City Council",
+    "title": "Council trims proposed raises for the mayor's appointees to 15%",
+    "body": [
+      "Denver City Council voted 11–2 to scale back proposed pay raises for Mayor Mike Johnston's top appointees from as much as 60% to 15%, the Denver Gazette reports. The amended ordinance goes back to the council for a first reading."
+    ],
+    "source": { "label": "Denver Gazette", "url": "https://www.denvergazette.com/2026/12/07/denver-council-cuts-proposed-raises-for-mayors-appointees-to-15/" }
+  },
+  {
+    "id": "dia-daycare",
+    "posted": "2026-12-08",
+    "tag": "Airport",
+    "title": "A daycare for workers at Denver International Airport",
+    "body": [
+      "The council approved a $5 million, two-year contract between the Department of Aviation and Patch Caregiving to run a childcare center for airport workers, Denverite reports — a first step in a wider plan for the people who work at DEN."
+    ],
+    "source": { "label": "Denverite", "url": "https://denverite.com/2026/12/08/denver-airport-daycare-childcare-plan" }
+  },
+  {
+    "id": "election-2027-donors",
+    "posted": "2026-12-07",
+    "tag": "Election 2027",
+    "title": "Big donors line up behind Johnston and council candidates",
+    "body": [
+      "Campaign finance reports for Denver's 2027 city election show Mayor Mike Johnston leading in fundraising, counting contributions and matching dollars from the tax-funded Fair Elections Fund, according to Denverite."
+    ],
+    "source": { "label": "Denverite", "url": "https://denverite.com/2026/12/07/denver-mayoral-city-council-election-campaign-finance/" }
+  },
+  {
+    "id": "contingency-fund",
+    "posted": "2026-11-30",
+    "tag": "City budget",
+    "title": "Denver uses up its $33.5M contingency fund and limits transportation spending",
+    "body": [
+      "The City Council exhausted the city's $33.5 million contingency budget and put new restrictions on a transportation fund, the Denver Gazette reports, amid a dispute with the mayor's office over how that fund has been spent."
+    ],
+    "source": { "label": "Denver Gazette", "url": "https://www.denvergazette.com/2026/11/30/denver-exhausts-contingency-budget-restricts-transportation-spending/" }
+  }
+]

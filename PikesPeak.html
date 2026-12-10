@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Pikes Peak — Racing on America's Mountain</title>
+<meta name="description" content="Racing on Pikes Peak and around Colorado: the Hill Climb since 1916, record times, Kings of the Mountain, the Hall of Fame, the corners and their names, and a drive up the Pikes Peak Highway.">
+<meta name="theme-color" content="#0c0d0f">
+<link rel="icon" type="image/x-icon" href="Assets/Icons/site_favicon/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="Assets/Icons/site_favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="Assets/Icons/site_favicon/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="Assets/Icons/site_favicon/apple-touch-icon.png">
+<link rel="manifest" href="Assets/Icons/site_favicon/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
+<link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+
+  (function () {
+    var d = document.documentElement, t = null, s = null, now = new Date();
+    try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') {
+      var h = 12;
+      try { h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(now); } catch (e) {}
+      t = h >= 6 && h < 18 ? 'day' : 'night';
+    }
+    if (!/^(autumn|winter|spring|summer)$/.test(s || '')) {
+      var m = now.getMonth() + 1;
+      try { m = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', month: 'numeric' }).format(now); } catch (e) {}
+      s = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    }
+    d.setAttribute('data-theme', t);
+    d.setAttribute('data-season', s);
+    d.className += ' js';
+  })();
+</script>
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/sections.css">
+<link rel="stylesheet" href="src/styles/walk.css">
+<link rel="stylesheet" href="src/styles/pikes.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="src/pikes.js"></script>
+</head>
+<body class="pk-page">
+
+<a class="skip" href="#main">Skip to the content</a>
+
+<!-- The background: Pikes Peak in characters, climbed by scrolling (src/pikes/climb.js) -->
+<canvas class="pk-climb" id="climb" aria-hidden="true"></canvas>
+<div class="pk-veil" aria-hidden="true"></div>
+<div class="pk-gauge" id="gauge" aria-hidden="true">
+  <span class="pk-gauge__track"><i></i></span>
+  <span class="pk-gauge__ft mono" data-climb-ft>7,400 ft</span>
+  <span class="pk-gauge__at mono" data-climb-at>Mile 0 · Gateway</span>
+</div>
+
+<div class="cursor" id="cursor" aria-hidden="true">
+  <span class="cursor__ring"></span>
+  <span class="cursor__dot"></span>
+  <span class="cursor__label"></span>
+</div>
+
+<!-- ===================== NAV ===================== -->
+<header class="nav" id="nav">
+  <a class="nav__brand" href="#top" aria-label="Pikes Peak racing — top of page">
+    <span class="nav__name">Pikes Peak</span>
+    <span class="nav__mark" aria-hidden="true">PP</span>
+    <span class="nav__loc">· Racing</span>
+  </a>
+  <div class="nav__actions">
+    <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button class="icon-btn theme-btn" id="themeToggle" type="button" aria-label="Switch to night">
+      <span class="theme-btn__glyph" aria-hidden="true">☼</span>
+    </button>
+    <button class="icon-btn season-btn" id="seasonToggle" type="button" aria-label="Season colours">
+      <span class="season-btn__glyph" aria-hidden="true">❄&#xFE0E;</span>
+      <span class="season-btn__name" aria-hidden="true"></span>
+    </button>
+    <a class="pill pill--dark nav__cta" href="ColoradoSprings.html"><span class="arrow" aria-hidden="true">←</span> Colorado Springs</a>
+    <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
+  </div>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Site menu">
+  <div class="menu__inner">
+    <div class="menu__top">
+      <span class="nav__brand"><span class="nav__name">Pikes Peak</span> <span class="nav__loc">· Racing</span></span>
+      <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
+    </div>
+    <nav class="menu__links" aria-label="Sections">
+      <a href="#explore"><span class="mono">PP—01</span><span class="menu__label">Explore the peak</span></a>
+      <a href="#drive"><span class="mono">PP—02</span><span class="menu__label">Drive it</span></a>
+      <a href="#race"><span class="mono">PP—03</span><span class="menu__label">The race</span></a>
+      <a href="#raceday"><span class="mono">PP—04</span><span class="menu__label">Race day</span></a>
+      <a href="#timestamps"><span class="mono">PP—05</span><span class="menu__label">Timestamps</span></a>
+      <a href="#watch"><span class="mono">PP—06</span><span class="menu__label">Watch</span></a>
+      <a href="#kings"><span class="mono">PP—07</span><span class="menu__label">Kings</span></a>
+      <a href="#hall"><span class="mono">PP—08</span><span class="menu__label">Hall of Fame</span></a>
+      <a href="#colorado"><span class="mono">PP—09</span><span class="menu__label">Colorado racing</span></a>
+    </nav>
+    <div class="menu__aside">
+      <p class="kicker">/ up the road</p>
+      <a class="menu__sub" href="ColoradoSprings.html">
+        <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
+        <span>Colorado Springs</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <a class="menu__sub" href="./">
+        <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
+        <span>Rocky Mountains</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ local time · <span data-clock>--:--</span> MT</p>
+    </div>
+  </div>
+</dialog>
+
+<main id="main">
+
+  <!-- ===================== HERO: a carousel with broadcast progress bars ===================== -->
+  <section class="pk-hero" id="top" aria-roledescription="carousel" aria-label="Pikes Peak racing highlights">
+    <div class="pk-hero__slides">
+      <article class="pk-slide is-on" aria-roledescription="slide" aria-label="1 of 4" data-photo="zwart-porsche-mile13">
+        <p class="kicker pk-slide__kicker">/ 105th running · Sunday, June 27, 2027</p>
+        <h1 class="pk-slide__title"><span>Pikes</span> <span>Peak</span></h1>
+        <p class="pk-slide__sub"><span data-units>America's second-oldest motor race: 12.42 miles and 156 turns, from 9,390 ft to the 14,115 ft summit.</span> Run since 1916.</p>
+        <a class="pk-cta" href="#race">Count down to race day <span aria-hidden="true">↓</span></a>
+        <p class="pk-slide__credit mono"></p>
+      </article>
+      <article class="pk-slide" aria-roledescription="slide" aria-label="2 of 4" data-photo="vw-idr">
+        <p class="kicker pk-slide__kicker">/ the record · 2018</p>
+        <h2 class="pk-slide__title pk-slide__title--time">7:57.148</h2>
+        <p class="pk-slide__sub">Romain Dumas in the electric Volkswagen I.D. R: the first run under eight minutes, and still the fastest ever.</p>
+        <a class="pk-cta" href="#timestamps">Every record since 1916 <span aria-hidden="true">↓</span></a>
+        <p class="pk-slide__credit mono"></p>
+      </article>
+      <article class="pk-slide" aria-roledescription="slide" aria-label="3 of 4" data-photo="hoonicorn">
+        <p class="kicker pk-slide__kicker">/ watch · 2017</p>
+        <h2 class="pk-slide__title">Climb&shy;khana</h2>
+        <p class="pk-slide__sub">Ken Block and 1,400 hp of twin-turbo Mustang, sideways up the Pikes Peak Highway.</p>
+        <a class="pk-cta" href="#watch">Watch the film <span aria-hidden="true">↓</span></a>
+        <p class="pk-slide__credit mono"></p>
+      </article>
+      <article class="pk-slide" aria-roledescription="slide" aria-label="4 of 4" data-photo="highway-switchback">
+        <p class="kicker pk-slide__kicker">/ drive it yourself</p>
+        <h2 class="pk-slide__title"><span data-units>19 miles</span> up</h2>
+        <p class="pk-slide__sub"><span data-units>From the gateway at 7,400 ft to the summit at 14,115 ft,</span> in an ordinary car, drawn in characters.</p>
+        <a class="pk-cta" href="#drive">Take the wheel <span aria-hidden="true">↓</span></a>
+        <p class="pk-slide__credit mono"></p>
+      </article>
+    </div>
+    <div class="pk-hero__bar">
+      <div class="pk-segs" role="group" aria-label="Choose a slide">
+        <button type="button" data-seg aria-label="Slide 1: Pikes Peak"><i aria-hidden="true"></i><span class="mono">01 · The race</span></button>
+        <button type="button" data-seg aria-label="Slide 2: the record"><i aria-hidden="true"></i><span class="mono">02 · The record</span></button>
+        <button type="button" data-seg aria-label="Slide 3: Climbkhana"><i aria-hidden="true"></i><span class="mono">03 · Watch</span></button>
+        <button type="button" data-seg aria-label="Slide 4: drive it"><i aria-hidden="true"></i><span class="mono">04 · Drive</span></button>
+      </div>
+      <button class="pk-hero__pause mono" type="button" data-hero-pause aria-pressed="false"><span data-hero-pause-label>Pause</span></button>
+    </div>
+    <p class="sr-only" aria-live="polite" data-hero-live></p>
+    <p class="pk-hero__scroll mono" aria-hidden="true">Scroll to climb <span>↓</span></p>
+  </section>
+
+  <!-- ===================== PP—01 EXPLORE THE PEAK: the mountain in 3D, from an angle and from the top ===================== -->
+  <section class="section pk-sec pk-explore" id="explore" aria-labelledby="exploreTitle">
+    <div class="pk-map pk-map--3d" id="peakMap" data-view="road">
+      <canvas class="pk-map__gl" aria-hidden="true"></canvas>
+      <div class="pk-map__labels" data-labels aria-hidden="true"></div>
+      <div class="pk-map__flags" data-flags></div>
+      <div class="pk-map__over">
+        <p class="mono pk-code">PP—01 <i aria-hidden="true">→</i></p>
+        <h2 class="pk-map__title" id="exploreTitle">Explore <br>the peak</h2>
+        <div class="pk-views" role="group" aria-label="View">
+          <button class="pk-views__btn" type="button" data-view-btn="road" aria-pressed="true">The road</button>
+          <button class="pk-views__btn" type="button" data-view-btn="summit" aria-pressed="false">From the summit</button>
+        </div>
+        <div class="pk-views pk-views--look" role="group" aria-label="Picture">
+          <button class="pk-views__btn" type="button" data-look-btn="photo" aria-pressed="true">Photo</button>
+          <button class="pk-views__btn" type="button" data-look-btn="ascii" aria-pressed="false">Characters</button>
+        </div>
+        <button class="pk-cta" type="button" data-all aria-expanded="false" aria-controls="mapList"><span data-all-label>View all locations</span> <span aria-hidden="true">→</span></button>
+        <ol class="pk-map__list" id="mapList" data-list hidden></ol>
+      </div>
+      <div class="pk-map__card" data-card hidden></div>
+      <p class="mono pk-map__status" data-status>Loading the mountain…</p>
+      <p class="mono pk-map__hint" data-hint aria-hidden="true">Drag to turn · scroll or pinch to zoom</p>
+      <ul class="pk-map__legend mono" aria-label="Map key" data-legend="road">
+        <li><i class="pk-key pk-key--race" aria-hidden="true">■</i> Race course · Mile 7 to the top, a record-pace run on it</li>
+        <li><i class="pk-flag pk-flag--key" aria-hidden="true">7</i> Mile marker</li>
+        <li><i class="pk-key pk-key--chk" aria-hidden="true">▚</i> Start and finish</li>
+      </ul>
+      <ul class="pk-map__legend mono" aria-label="Map key" data-legend="summit" hidden>
+        <li>Peaks and towns named with their distance from the summit; a name shows only where the terrain leaves it in view.</li>
+      </ul>
+      <p class="pk-map__credit mono">Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> · Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Road © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+    </div>
+    <p class="sr-only" aria-live="polite" data-map-live></p>
+  </section>
+
+  <!-- ===================== PP—02 DRIVE IT ===================== -->
+  <section class="section pk-sec pk-drive" id="drive" aria-labelledby="driveTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—02 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="driveTitle">Drive it</h2>
+      <a class="pk-more mono" href="https://www.visitcos.com/things-to-do/pikes-peak/pikes-peak-highway/" target="_blank" rel="noopener">Plan a real visit <span aria-hidden="true">↗</span></a>
+    </header>
+    <div class="pk-drive__grid">
+      <div class="pk-panel pk-drive__panel" data-reveal>
+        <p class="pk-lead">Take a car up the Pikes Peak Highway: the real road on the real mountain, drawn in characters, with its double yellow line, guardrails on the drops and reflector posts. Forest gives way to tundra, then granite and snow. Drive it at an ordinary pace, or switch to race pace and run the course against the clock, Mile 7 to the top.</p>
+        <dl class="pk-facts">
+          <div><dt class="mono">Road</dt><dd data-units>19 miles, paved all the way, built in 1915</dd></div>
+          <div><dt class="mono">From</dt><dd data-units>The gateway in Cascade, about 7,400 ft</dd></div>
+          <div><dt class="mono">To</dt><dd data-units>The summit, 14,115 ft</dd></div>
+          <div><dt class="mono">Time</dt><dd>2–3 hours up and back; 3–4 with stops</dd></div>
+          <div><dt class="mono">Fuel</dt><dd>No gas on the road: start with half a tank or more</dd></div>
+          <div><dt class="mono">Summer</dt><dd>May 23 – Sep 30: a $2 timed-entry permit past Mile 7</dd></div>
+          <div><dt class="mono">Up top</dt><dd>About 30 °F (17 °C) colder than town. Try a donut.</dd></div>
+        </dl>
+        <div class="pk-drive__go">
+          <button class="pk-cta pk-cta--big" type="button" data-drive-start>Start the drive <span aria-hidden="true">→</span></button>
+          <p class="mono pk-note" data-drive-note>W throttle · S brake · F cruise · P race pace · N next stop. Needs WebGL2; the terrain loads as you go.</p>
+        </div>
+      </div>
+      <div class="pk-drive__art" data-reveal style="--d:1">
+        <figure class="pk-ph pk-drive__ph" data-ph="summit-from-highway"><figcaption class="pk-ph__credit mono" data-credit></figcaption></figure>
+<pre class="pk-car" aria-hidden="true">               ____________
+          ____/  |    |    \______
+         /  _    |    |   _       \__
+        |__/ \___|____|__/ \_______|=
+        '--\_/------------\_/-----'</pre>
+        <div class="pk-road" aria-hidden="true"><span></span></div>
+        <p class="pk-drive__mile mono" aria-hidden="true"><span>[7]</span> start line · <span>[13]</span> Glen Cove · <span>[16]</span> Devil's Playground · <span>[19]</span> summit</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PP—03 THE RACE: countdown, numbers, corners ===================== -->
+  <section class="section pk-sec" id="race" aria-labelledby="raceTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—03 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="raceTitle">The race</h2>
+      <a class="pk-more mono" href="https://ppihc.org/history/" target="_blank" rel="noopener">Official history <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <div class="pk-count pk-panel" data-countdown data-reveal>
+      <div class="pk-count__label">
+        <p class="kicker">/ next · 105th running</p>
+        <p class="pk-count__date">Sunday, June 27, 2027</p>
+        <p class="mono pk-note" data-cd-note>Race week June 21–27 · green flag 7:30 a.m. MT, weather permitting</p>
+      </div>
+      <ol class="pk-count__clock" aria-label="Time to the green flag">
+        <li><b data-cd="d">—</b><span class="mono">Days</span></li>
+        <li><b data-cd="h">—</b><span class="mono">Hrs</span></li>
+        <li><b data-cd="m">—</b><span class="mono">Min</span></li>
+        <li><b data-cd="s">—</b><span class="mono">Sec</span></li>
+      </ol>
+    </div>
+
+    <ul class="pk-stats">
+      <li data-reveal><p class="pk-stat__v"><b data-num="12.42" data-dec="2" data-num-unit="mi">12.42</b><small data-num-label>mi</small></p><p class="pk-stat__k mono">Course length</p></li>
+      <li data-reveal style="--d:1"><p class="pk-stat__v"><b data-num="156">156</b></p><p class="pk-stat__k mono">Turns</p></li>
+      <li data-reveal style="--d:2"><p class="pk-stat__v"><b data-num="9390" data-num-unit="ft">9,390</b><small data-num-label>ft</small></p><p class="pk-stat__k mono">Start line</p></li>
+      <li data-reveal style="--d:3"><p class="pk-stat__v"><b data-num="14115" data-num-unit="ft">14,115</b><small data-num-label>ft</small></p><p class="pk-stat__k mono">Finish line</p></li>
+      <li data-reveal><p class="pk-stat__v"><b data-num="4725" data-num-unit="ft">4,725</b><small data-num-label>ft</small></p><p class="pk-stat__k mono">Climbed</p></li>
+      <li data-reveal style="--d:1"><p class="pk-stat__v"><b data-num="1916" data-plain>1916</b></p><p class="pk-stat__k mono">First race</p></li>
+      <li data-reveal style="--d:2"><p class="pk-stat__v"><b data-num="104">104</b></p><p class="pk-stat__k mono">Runnings to 2026</p></li>
+      <li data-reveal style="--d:3"><p class="pk-stat__v"><b data-num="26">26</b></p><p class="pk-stat__k mono">Wins for the Unser family</p></li>
+    </ul>
+
+    <ul class="pk-records">
+      <li class="pk-panel" data-reveal><p class="kicker">/ overall record · 2018</p><p class="pk-records__t">7:57.148</p><p>Romain Dumas · Volkswagen I.D. R Pikes Peak</p></li>
+      <li class="pk-panel" data-reveal style="--d:1"><p class="kicker">/ motorcycle record · 2019</p><p class="pk-records__t">9:44.963</p><p>Rennie Scaysbrook · Aprilia Tuono V4 1100</p></li>
+      <li class="pk-panel" data-reveal style="--d:2"><p class="kicker">/ first winning time · 1916</p><p class="pk-records__t">20:55.600</p><p>Rea Lentz · Romano Special</p></li>
+    </ul>
+
+    <div class="pk-rail" data-reveal>
+      <div class="pk-rail__head">
+        <h3 class="pk-sub">Every corner has a name</h3>
+        <p class="pk-note">From the start line to the summit, in order, and where the names came from.</p>
+        <div class="pk-rail__btns">
+          <button class="icon-btn" type="button" data-rail-prev aria-label="Earlier corners">←</button>
+          <button class="icon-btn" type="button" data-rail-next aria-label="Later corners">→</button>
+        </div>
+      </div>
+      <ol class="pk-rail__track" data-rail id="corners" tabindex="0" aria-label="Named corners of the course"></ol>
+    </div>
+  </section>
+
+  <!-- ===================== PP—04 RACE DAY: photographs ===================== -->
+  <section class="section pk-sec" id="raceday" aria-labelledby="rdTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—04 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="rdTitle">Race day</h2>
+      <a class="pk-more mono" href="https://commons.wikimedia.org/wiki/Category:Pikes_Peak_International_Hill_Climb" target="_blank" rel="noopener">More on Commons <span aria-hidden="true">↗</span></a>
+    </header>
+    <div class="pk-wall" id="wallRoot">
+      <div class="pk-hall__bar" data-reveal>
+        <div class="pk-chips" data-wall-chips role="group" aria-label="Show a set"></div>
+        <p class="mono pk-note"><span data-wall-count aria-live="polite"></span> · drawn in characters; hover, focus or tap for the photograph. Every one freely licensed and credited.</p>
+      </div>
+      <ul class="pk-wall__grid" data-wall></ul>
+    </div>
+  </section>
+
+  <!-- ===================== PP—05 TIMESTAMPS ===================== -->
+  <section class="section pk-sec" id="timestamps" aria-labelledby="tsTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—05 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="tsTitle">Timestamps</h2>
+      <a class="pk-more mono" href="https://ppihc.org/quicklinks/kings-of-the-mountain/" target="_blank" rel="noopener">All the winners <span aria-hidden="true">↗</span></a>
+    </header>
+    <div class="pk-rail pk-rail--ts" data-reveal>
+      <div class="pk-rail__head">
+        <p class="pk-note">The winning runs that set records, and the years that changed the race. From 20:55 in 1916 to 7:57 in 2018.</p>
+        <div class="pk-rail__btns">
+          <button class="icon-btn" type="button" data-rail-prev aria-label="Earlier years">←</button>
+          <button class="icon-btn" type="button" data-rail-next aria-label="Later years">→</button>
+        </div>
+      </div>
+      <ol class="pk-rail__track" data-rail id="timeline" tabindex="0" aria-label="Record times by year"></ol>
+    </div>
+  </section>
+
+  <!-- ===================== PP—06 WATCH ===================== -->
+  <section class="section pk-sec" id="watch" aria-labelledby="watchTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—06 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="watchTitle">Watch</h2>
+    </header>
+    <div class="pk-video" id="video" data-reveal>
+      <div class="pk-video__frame" data-frame>
+        <figure class="pk-ph pk-video__ph" data-ph="highway-panorama" data-ph-static aria-hidden="true"><figcaption class="pk-ph__credit mono" data-credit></figcaption></figure>
+        <button class="pk-video__play" type="button" data-play aria-label="Play Climbkhana: Pikes Peak, from YouTube">
+          <span class="pk-video__btn" aria-hidden="true">▶</span>
+          <span class="mono">Play · loads YouTube</span>
+        </button>
+      </div>
+      <div class="pk-panel pk-video__info">
+        <p class="kicker">/ 2017 · Pikes Peak Highway</p>
+        <h3 class="pk-sub">Climbkhana: Pikes Peak</h3>
+        <p data-video-note></p>
+        <p class="mono pk-note">Plays from YouTube in privacy-enhanced mode, and only after you press play. <a href="https://www.youtube.com/watch?v=Hg6L_7qLIEQ" target="_blank" rel="noopener">Watch on YouTube <span aria-hidden="true">↗</span></a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PP—07 KINGS OF THE MOUNTAIN ===================== -->
+  <section class="section pk-sec" id="kings" aria-labelledby="kingsTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—07 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="kingsTitle">Kings of the Mountain</h2>
+    </header>
+    <div class="pk-kings-wrap pk-panel" data-reveal>
+      <p class="pk-note">The fastest driver of the day is King of the Mountain. Overall wins, counted from the race's all-time list (1916–2025) and the 2026 result.</p>
+      <ol class="pk-kings" id="kingsList"></ol>
+    </div>
+  </section>
+
+  <!-- ===================== FROM THE TOP: a wide view near the summit ===================== -->
+  <figure class="pk-pano pk-ph" id="pano" data-reveal>
+    <figcaption class="pk-pano__cap">
+      <span class="kicker">/ from the top · looking north</span>
+      <span class="pk-pano__credit mono" data-credit></span>
+    </figcaption>
+  </figure>
+
+  <!-- ===================== PP—08 HALL OF FAME ===================== -->
+  <section class="section pk-sec" id="hall" aria-labelledby="hallTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—08 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="hallTitle">Hall of Fame</h2>
+      <a class="pk-more mono" href="https://ppihc.org/hall-of-fame/" target="_blank" rel="noopener">The Hall of Fame <span aria-hidden="true">↗</span></a>
+    </header>
+    <div class="pk-hall" id="hallRoot">
+      <div class="pk-hall__bar" data-reveal>
+        <div class="pk-chips" data-hall-chips role="group" aria-label="Show a class"></div>
+        <p class="mono pk-note" data-hall-count aria-live="polite"></p>
+      </div>
+      <ul class="pk-hall__grid" data-hall-grid></ul>
+    </div>
+  </section>
+
+  <!-- ===================== PP—09 COLORADO RACING ===================== -->
+  <section class="section pk-sec" id="colorado" aria-labelledby="coTitle">
+    <header class="pk-head" data-reveal>
+      <p class="mono pk-code">PP—09 <i aria-hidden="true">→</i></p>
+      <h2 class="pk-title" id="coTitle">Racing in Colorado</h2>
+    </header>
+    <ul class="pk-tracks" id="tracks"></ul>
+    <div class="pk-panel pk-events" data-reveal>
+      <h3 class="pk-sub">Racing on the mountain</h3>
+      <ul class="pk-events__list" id="events"></ul>
+    </div>
+    <details class="pk-sources" data-reveal>
+      <summary class="mono">Sources <span aria-hidden="true">+</span></summary>
+      <ul id="sources"></ul>
+    </details>
+  </section>
+
+</main>
+
+<!-- ===================== BAND / FOOTER ===================== -->
+<footer class="band pk-band" aria-labelledby="bandTitle">
+  <canvas class="band__art" id="bandArt" aria-hidden="true"></canvas>
+  <div class="band__inner">
+    <p class="kicker band__kicker" data-reveal>/ pikes peak / colorado springs</p>
+    <h2 class="band__title" id="bandTitle" data-reveal>
+      <a href="ColoradoSprings.html">Down to the <span class="nowrap">Springs <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+    </h2>
+    <p class="band__lead" data-reveal>Fourteen thousand feet back down: the town at the foot of the mountain, and the Rockies beyond.</p>
+    <ul class="band__links" data-reveal>
+      <li><a class="pill pill--band" href="ColoradoSprings.html">Colorado Springs <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="./">Rocky Mountains home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="https://ppihc.org/" target="_blank" rel="noopener noreferrer">Pikes Peak International Hill Climb <span aria-hidden="true">↗</span></a></li>
+    </ul>
+    <div class="band__foot">
+      <div class="band__based">
+        <p class="kicker">Sub-site of</p>
+        <p>Colorado Springs · Rocky Mountains field guide</p>
+        <p>Local time · <span data-clock>--:--</span> MT</p>
+      </div>
+      <p class="mono band__copy">© 2026 · Pikes Peak racing · an unofficial fan page</p>
+      <a class="mono band__back" href="#top">← Back to the foot <span>PP / 00</span></a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

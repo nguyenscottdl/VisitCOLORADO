@@ -1,0 +1,79 @@
+[
+  {
+    "id": "trail-ridge-winter",
+    "posted": "2026-12-05",
+    "tag": "Roads",
+    "title": "Trail Ridge Road is in its winter closure",
+    "body": [
+      "Trail Ridge Road usually closes for the season between mid and late October and reopens around Memorial Day weekend, depending on snow.",
+      "In winter you can still drive to Many Parks Curve on the east side and to the Colorado River Trailhead on the west."
+    ],
+    "source": { "label": "NPS · Rocky Mountain conditions", "url": "https://www.nps.gov/romo/planyourvisit/conditions.htm" }
+  },
+  {
+    "id": "avalanche-forecast",
+    "posted": "2026-12-03",
+    "tag": "Snowpack",
+    "title": "Read the avalanche forecast before every winter tour",
+    "body": [
+      "The Colorado Avalanche Information Center publishes daily backcountry forecasts across the state's mountain ranges. Colorado's shallow continental snowpack is prone to persistent weak layers.",
+      "Check the danger rating and the listed avalanche problems before you leave the trailhead, and carry a beacon, shovel and probe."
+    ],
+    "source": { "label": "CAIC avalanche forecast", "url": "https://avalanche.state.co.us/" }
+  },
+  {
+    "id": "bear-lake-traction",
+    "posted": "2026-11-28",
+    "tag": "Trails",
+    "title": "Microspikes season on the Bear Lake corridor",
+    "body": [
+      "Packed snow and ice cover the trails to Alberta Falls, Mills Lake and Emerald Lake through the winter. Traction devices make a big difference, and snowshoes help after fresh storms.",
+      "Bear Lake Road is plowed in winter, but conditions at the trailhead can change quickly. Pack layers for wind on the open lakes."
+    ],
+    "source": { "label": "NPS · Rocky Mountain conditions", "url": "https://www.nps.gov/romo/planyourvisit/conditions.htm" }
+  },
+  {
+    "id": "elk-winter",
+    "posted": "2026-11-20",
+    "tag": "Wildlife",
+    "title": "Elk are down in the valleys for winter",
+    "body": [
+      "Herds move to lower meadows such as Moraine Park and into the town of Estes Park itself.",
+      "Give them room: stay at least 25 yards (75 ft) away, and back off if an animal reacts to you. Never approach bull elk."
+    ],
+    "source": { "label": "NPS · Elk in Rocky Mountain", "url": "https://www.nps.gov/romo/learn/nature/elk.htm" }
+  },
+  {
+    "id": "timed-entry-offseason",
+    "posted": "2026-11-14",
+    "tag": "Park update",
+    "title": "Winter visits to Rocky don't need timed entry",
+    "body": [
+      "Rocky Mountain National Park's timed-entry reservation system usually runs from late May to mid-October. Winter visitors only need a park pass.",
+      "The season dates change every year, so confirm them on NPS.gov before you plan a summer trip."
+    ],
+    "source": { "label": "NPS · Timed entry permits", "url": "https://www.nps.gov/romo/planyourvisit/timed-entry-permit-system.htm" }
+  },
+  {
+    "id": "i70-traction-law",
+    "posted": "2026-11-06",
+    "tag": "Roads",
+    "title": "Traction Law is on for the I-70 mountain corridor",
+    "body": [
+      "Colorado's Passenger Vehicle Traction Law applies on I-70 between Dotsero and Morrison every year from September 1 to May 31.",
+      "You need snow or mud-and-snow tires, or 4WD/AWD, each with at least 3/16-inch tread. Otherwise carry chains or an approved alternative traction device."
+    ],
+    "source": { "label": "CDOT · Traction Law", "url": "https://www.codot.gov/travel/winter-driving/tractionlaw" }
+  },
+  {
+    "id": "gtsr-winter",
+    "posted": "2026-10-30",
+    "tag": "Park update",
+    "title": "Going-to-the-Sun Road shifts to winter access",
+    "body": [
+      "Once snow arrives in Glacier National Park, vehicles can only reach the lower ends of the road, near Lake McDonald Lodge on the west and near St. Mary on the east. The closed sections become ski and snowshoe routes.",
+      "Spring plowing usually starts in April, and the full road typically opens in late June or July."
+    ],
+    "source": { "label": "NPS · Going-to-the-Sun Road", "url": "https://www.nps.gov/glac/planyourvisit/gtsrinfo.htm" }
+  }
+]

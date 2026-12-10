@@ -1,0 +1,343 @@
+[
+  {
+    "id": "trail-ridge-road",
+    "title": "Trail Ridge Road",
+    "region": "Rocky Mountain NP · CO",
+    "type": "Scenic drive",
+    "distance": "48 mi one way",
+    "gain": "Paved road",
+    "high": "12,183 ft",
+    "difficulty": "Easy · paved, exposed in places",
+    "season": "Late May – mid Oct (weather permitting)",
+    "station": "estes",
+    "landmark": "longs",
+    "valley": "river",
+    "seed": 101,
+    "view3d": {
+      "lat": 40.36, "lon": -105.66, "height": 3300, "heading": 255, "pitch": 6, "distance": 22000, "treeline": 3500,
+      "points": [
+        { "name": "Longs Peak", "lat": 40.2547, "lon": -105.6158, "ft": 14259 },
+        { "name": "Sundance Mtn", "lat": 40.4083, "lon": -105.7106, "ft": 12466 },
+        { "name": "Mt Chapin", "lat": 40.4339, "lon": -105.7019, "ft": 12454 },
+        { "name": "Estes Park", "lat": 40.3772, "lon": -105.5217, "ft": 7522 }
+      ]
+    },
+    "waypoints": [
+      { "name": "Fall River Visitor Center", "lat": 40.4019, "lon": -105.58649, "kind": "visitor", "note": "East end, by the Fall River Entrance outside Estes Park." },
+      { "name": "Many Parks Curve", "lat": 40.38728, "lon": -105.63127, "kind": "view", "note": "First big overlook: the open meadows (\"parks\") of the valleys below." },
+      { "name": "Rainbow Curve", "lat": 40.40059, "lon": -105.66407, "kind": "view", "note": "Hairpin pull-out at the edge of the subalpine forest." },
+      { "name": "Forest Canyon Overlook", "lat": 40.39558, "lon": -105.71144, "kind": "view", "note": "Short paved walk to a view straight down Forest Canyon." },
+      { "name": "Rock Cut", "lat": 40.41208, "lon": -105.7332, "kind": "view", "note": "Start of the Tundra Communities Trail, above 12,000 ft. Stay on the path." },
+      { "name": "Lava Cliffs", "lat": 40.42475, "lon": -105.75344, "kind": "view", "note": "Dark cliffs of volcanic rock above a glacial cirque." },
+      { "name": "High point of the road", "lat": 40.42844, "lon": -105.7597, "kind": "pass", "ft": 12183, "note": "The road's summit. Thin air: walk slowly." },
+      { "name": "Alpine Visitor Center", "lat": 40.4409, "lon": -105.75456, "kind": "visitor", "ft": 11796, "note": "At Fall River Pass. Open only while the road is, usually summer to early fall." },
+      { "name": "Milner Pass", "lat": 40.41996, "lon": -105.81214, "kind": "pass", "ft": 10759, "note": "The Continental Divide, beside Poudre Lake." },
+      { "name": "Farview Curve", "lat": 40.39923, "lon": -105.83528, "kind": "view", "note": "Looks down the Kawuneeche Valley, where the Colorado River begins." },
+      { "name": "Kawuneeche Visitor Center", "lat": 40.2668, "lon": -105.83258, "kind": "visitor", "note": "West entrance, just north of Grand Lake." },
+      { "name": "Grand Lake", "lat": 40.25146, "lon": -105.83516, "kind": "town", "note": "West end of the drive." }
+    ],
+    "summary": "The highest continuous paved road in the US, crossing the Continental Divide between Estes Park and Grand Lake.",
+    "overview": [
+      "Trail Ridge Road (US 34) climbs out of the montane valleys of Estes Park onto the alpine tundra, with about eleven miles above treeline. It then drops to the Kawuneeche Valley and Grand Lake.",
+      "Pull-outs such as Many Parks Curve, Rainbow Curve and Forest Canyon Overlook frame Longs Peak and the Never Summer Mountains. The Alpine Visitor Center sits near Fall River Pass at 11,796 ft."
+    ],
+    "access": "Enter at Beaver Meadows or Fall River on the east side, or Grand Lake on the west. The road usually closes for winter from mid-October to Memorial Day weekend.",
+    "permits": "You need a park entrance pass. Timed-entry reservations are required in the main summer season; check the current dates.",
+    "links": [
+      { "label": "NPS · Trail Ridge Road", "url": "https://www.nps.gov/romo/planyourvisit/trail_ridge_road.htm" },
+      { "label": "Timed entry", "url": "https://www.nps.gov/romo/planyourvisit/timed-entry-permit-system.htm" }
+    ]
+  },
+  {
+    "id": "maroon-bells",
+    "title": "Maroon Bells",
+    "region": "White River NF · CO",
+    "type": "Scenic area · lake hike",
+    "distance": "≈ 3.6 mi RT to Crater Lake",
+    "gain": "≈ 500 ft",
+    "high": "Maroon Lake ≈ 9,580 ft",
+    "difficulty": "Easy – moderate",
+    "season": "Mid June – Oct · aspens peak late Sept",
+    "station": "aspen",
+    "landmark": "maroon",
+    "valley": "lake",
+    "seed": 202,
+    "view3d": {
+      "lat": 39.074, "lon": -106.975, "height": 3850, "heading": 220, "pitch": 8, "distance": 7500, "treeline": 3500,
+      "points": [
+        { "name": "Maroon Peak", "lat": 39.0708, "lon": -106.9892, "ft": 14163 },
+        { "name": "North Maroon Peak", "lat": 39.0761, "lon": -106.9873, "ft": 14019 },
+        { "name": "Pyramid Peak", "lat": 39.0714, "lon": -106.9503, "ft": 14018 }
+      ]
+    },
+    "waypoints": [
+      { "name": "Maroon Lake", "lat": 39.09678, "lon": -106.94511, "kind": "lake", "ft": 9580, "note": "The classic view of the Bells. The shuttle and the reserved parking end here." },
+      { "name": "Beaver Dam", "lat": 39.09717, "lon": -106.94673, "kind": "view", "note": "Beaver ponds at the head of the lake." },
+      { "name": "Bridge and rapids", "lat": 39.09476, "lon": -106.95068, "kind": "view", "note": "The trail crosses the creek and starts to climb through aspen." },
+      { "name": "Crater Lake", "lat": 39.08482, "lon": -106.9676, "kind": "lake", "ft": 10075, "note": "Turnaround, right under the north faces. Late summer can leave it a mudflat." }
+    ],
+    "summary": "Two fourteeners of layered maroon mudstone reflected in Maroon Lake, one of the most photographed views in North America.",
+    "overview": [
+      "Maroon Peak (14,163 ft) and North Maroon Peak (14,019 ft) rise straight out of the Maroon Creek valley. Their crumbly sedimentary rock earned them the nickname the \"Deadly Bells\" among climbers.",
+      "For most visitors the payoff is easier: a loop around Maroon Lake, or the climb through aspen and spruce to Crater Lake right beneath the north faces."
+    ],
+    "access": "In summer and fall, reserve a shuttle seat from Aspen Highlands or a parking spot in advance. Maroon Creek Road closes to cars in winter, and the valley becomes a ski and snowshoe route.",
+    "permits": "Advance reservations are needed for the shuttle or parking in season. The surrounding Maroon Bells–Snowmass Wilderness has its own overnight rules.",
+    "links": [
+      { "label": "Aspen Chamber · Maroon Bells", "url": "https://aspenchamber.org/things-to-do/maroon-bells/" },
+      { "label": "USFS · White River NF", "url": "https://www.fs.usda.gov/whiteriver" }
+    ],
+    "related": { "label": "Aspen sub-site · music library", "url": "Aspen.html" }
+  },
+  {
+    "id": "sky-pond",
+    "title": "Sky Pond",
+    "region": "Rocky Mountain NP · CO",
+    "type": "Alpine lake hike",
+    "distance": "≈ 9 mi RT",
+    "gain": "≈ 1,700 ft",
+    "high": "≈ 10,900 ft",
+    "difficulty": "Strenuous · wet scramble at Timberline Falls",
+    "season": "July – Sept (snow-free)",
+    "station": "estes",
+    "landmark": "sneffels",
+    "valley": "lake",
+    "seed": 303,
+    "view3d": {
+      "lat": 40.278, "lon": -105.66, "height": 3400, "heading": 215, "pitch": 8, "distance": 8000, "treeline": 3450,
+      "points": [
+        { "name": "Taylor Peak", "lat": 40.2744, "lon": -105.6808, "ft": 13153 },
+        { "name": "Hallett Peak", "lat": 40.3027, "lon": -105.6859, "ft": 12713 },
+        { "name": "Chiefs Head Peak", "lat": 40.2494, "lon": -105.6414, "ft": 13579 },
+        { "name": "Longs Peak", "lat": 40.2547, "lon": -105.6158, "ft": 14259 }
+      ]
+    },
+    "waypoints": [
+      { "name": "Glacier Gorge Trailhead", "lat": 40.31034, "lon": -105.64037, "kind": "trailhead", "note": "Small lot that fills before dawn; the park shuttle stops here in summer." },
+      { "name": "Alberta Falls", "lat": 40.30367, "lon": -105.63803, "kind": "falls", "note": "Glacier Creek pours through a granite chute. The busiest stop." },
+      { "name": "The Loch", "lat": 40.29242, "lon": -105.65698, "kind": "lake", "note": "Long subalpine lake; the trail follows its north shore." },
+      { "name": "Timberline Falls", "lat": 40.283, "lon": -105.66491, "kind": "falls", "note": "Steep wet scramble beside the falls. Slick, or icy, outside high summer." },
+      { "name": "Lake of Glass", "lat": 40.28153, "lon": -105.66549, "kind": "lake", "note": "Right above the falls; the trail hops rocks along its edge." },
+      { "name": "Sky Pond", "lat": 40.27796, "lon": -105.66889, "kind": "lake", "note": "End of the trail, in a cirque under Taylor Peak and the Sharkstooth." }
+    ],
+    "summary": "A classic Glacier Gorge day: Alberta Falls, The Loch, a scramble up Timberline Falls, and a cirque lake beneath the Sharkstooth.",
+    "overview": [
+      "From the Glacier Gorge Trailhead the path passes Alberta Falls and The Loch. It then climbs beside Timberline Falls to Lake of Glass and finally Sky Pond, set in a cirque under Taylor Peak and the spires of the Sharkstooth.",
+      "Start early. Summer afternoons bring lightning to the high basins, and the falls scramble is slick when wet."
+    ],
+    "access": "Glacier Gorge Trailhead on Bear Lake Road. Parking fills very early, and the park shuttle serves the trailhead in summer.",
+    "permits": "You need a park entrance pass, and a timed-entry reservation for the Bear Lake Road corridor in season.",
+    "links": [
+      { "label": "NPS · Rocky Mountain", "url": "https://www.nps.gov/romo/index.htm" },
+      { "label": "Trail conditions", "url": "https://www.nps.gov/romo/planyourvisit/conditions.htm" }
+    ]
+  },
+  {
+    "id": "pikes-peak",
+    "title": "Pikes Peak",
+    "region": "Pike NF · Colorado Springs, CO",
+    "type": "Summit by road, rail or trail",
+    "distance": "19 mi highway · 12.6 mi Barr Trail one way",
+    "gain": "≈ 7,500 ft via Barr Trail",
+    "high": "14,115 ft",
+    "difficulty": "Easy by car or train · very strenuous on foot",
+    "season": "Year-round · summit access depends on weather",
+    "station": "cos",
+    "landmark": "pikes",
+    "valley": "river",
+    "seed": 404,
+    "view3d": {
+      "lat": 38.84, "lon": -105.03, "height": 2900, "heading": 270, "pitch": 6, "distance": 13000, "treeline": 3500,
+      "points": [
+        { "name": "Pikes Peak", "lat": 38.8405, "lon": -105.0444, "ft": 14115 },
+        { "name": "Cameron Cone", "lat": 38.8314, "lon": -104.9544, "ft": 10707 },
+        { "name": "Manitou Springs", "lat": 38.8597, "lon": -104.9172, "ft": 6412 }
+      ]
+    },
+    "waypoints": [
+      { "name": "Barr Trailhead", "lat": 38.85574, "lon": -104.9341, "kind": "trailhead", "note": "Above Manitou Springs. Small paid lot shared with the Incline." },
+      { "name": "Barr Camp", "lat": 38.84788, "lon": -105.0066, "kind": "camp", "ft": 10200, "note": "Cabin and campsites about halfway up; a common overnight stop." },
+      { "name": "Crystal Creek visitor center", "lat": 38.92101, "lon": -105.02589, "kind": "visitor", "note": "Lower highway, by the reservoir." },
+      { "name": "Devil's Playground", "lat": 38.8642, "lon": -105.07084, "kind": "view", "ft": 13071, "note": "Pull-off on the ridge. A lightning hazard on summer afternoons." },
+      { "name": "Pikes Peak summit", "lat": 38.8404, "lon": -105.04395, "kind": "summit", "ft": 14115, "note": "Summit house: where the highway, the cog railway and the Barr Trail meet." }
+    ],
+    "summary": "\"America's Mountain\": the summit view that inspired \"America the Beautiful\", reachable by highway, cog railway or the Barr Trail.",
+    "overview": [
+      "Katharine Lee Bates wrote the poem that became \"America the Beautiful\" after visiting the summit in 1893. Today the Pikes Peak Highway, the Broadmoor Manitou and Pikes Peak Cog Railway and the Barr Trail all reach the top.",
+      "The broad granite dome stands alone at the edge of the plains, so the summit view runs from the Front Range to the Sangre de Cristos."
+    ],
+    "access": "The highway starts in Cascade, west of Colorado Springs, and is a toll road with timed reservations at busy times. The cog railway departs from Manitou Springs.",
+    "permits": "The highway charges an entry fee, and the railway needs a ticket. The Barr Trail needs no permit, but it is a very long day.",
+    "related": { "label": "Colorado Springs sub-site", "url": "ColoradoSprings.html" },
+    "links": [
+      { "label": "Pikes Peak · America's Mountain", "url": "https://drivepikespeak.com/" },
+      { "label": "Cog Railway", "url": "https://www.cograilway.com/" }
+    ]
+  },
+  {
+    "id": "mount-elbert",
+    "title": "Mount Elbert",
+    "region": "San Isabel NF · CO",
+    "type": "14er summit hike",
+    "distance": "≈ 9.5 mi RT (North Mt Elbert Trail)",
+    "gain": "≈ 4,700 ft",
+    "high": "14,440 ft",
+    "difficulty": "Strenuous · non-technical (class 1)",
+    "season": "July – Sept",
+    "station": "leadville",
+    "landmark": "elbert",
+    "valley": "river",
+    "seed": 505,
+    "view3d": {
+      "lat": 39.15, "lon": -106.455, "height": 3300, "heading": 270, "pitch": 6, "distance": 10000, "treeline": 3550,
+      "points": [
+        { "name": "Mt Elbert", "lat": 39.1176, "lon": -106.4453, "ft": 14440 },
+        { "name": "Mt Massive", "lat": 39.1872, "lon": -106.4753, "ft": 14428 }
+      ]
+    },
+    "waypoints": [
+      { "name": "North Mount Elbert Trailhead", "lat": 39.15182, "lon": -106.41211, "kind": "trailhead", "note": "Up Halfmoon Road; the last stretch is rough gravel." },
+      { "name": "Elbert Creek Campground", "lat": 39.15283, "lon": -106.4131, "kind": "camp", "note": "Forest Service campground beside the trailhead." },
+      { "name": "Mount Elbert summit", "lat": 39.11775, "lon": -106.44538, "kind": "summit", "ft": 14440, "note": "Top of the Rockies. Be off the ridge before the afternoon storms." }
+    ],
+    "summary": "The highest summit in Colorado and in the entire Rocky Mountain chain, on a long but non-technical trail.",
+    "overview": [
+      "Elbert's broad Sawatch Range shoulders hide how big it is. The North Mount Elbert Trail climbs steadily through lodgepole and bristlecone country, then follows a long ridge to the top of the Rockies.",
+      "Start before dawn and aim to be off the summit by late morning: summer thunderstorms build fast over the Sawatch."
+    ],
+    "access": "North Mount Elbert Trailhead near Halfmoon Campground, southwest of Leadville. The last stretch of road is rough gravel.",
+    "permits": "No permit is needed for day hikes. Follow Leave No Trace on fragile alpine tundra.",
+    "links": [
+      { "label": "USFS · Pike & San Isabel NF", "url": "https://www.fs.usda.gov/psicc" },
+      { "label": "14ers.com route info", "url": "https://www.14ers.com/" }
+    ]
+  },
+  {
+    "id": "san-juan-skyway",
+    "title": "San Juan Skyway",
+    "region": "San Juan Mountains · CO",
+    "type": "Scenic byway loop",
+    "distance": "≈ 236 mi loop",
+    "gain": "Paved road",
+    "high": "Red Mountain Pass 11,018 ft",
+    "difficulty": "Paved · steep, unguarded drop-offs on US 550",
+    "season": "Summer – fall · winter chain laws and closures",
+    "station": "telluride",
+    "landmark": "sneffels",
+    "valley": "river",
+    "seed": 606,
+    "view3d": {
+      "lat": 37.98, "lon": -107.76, "height": 3100, "heading": 220, "pitch": 6, "distance": 18000, "treeline": 3550,
+      "points": [
+        { "name": "Mt Sneffels", "lat": 38.0033, "lon": -107.7923, "ft": 14150 },
+        { "name": "Ouray", "lat": 38.0228, "lon": -107.6714, "ft": 7792 },
+        { "name": "Telluride", "lat": 37.9375, "lon": -107.8123, "ft": 8750 }
+      ]
+    },
+    "waypoints": [
+      { "name": "Red Mountain Pass", "lat": 37.89892, "lon": -107.71191, "kind": "pass", "ft": 11018, "note": "Top of the Million Dollar Highway. Steep drop-offs and few guardrails." },
+      { "name": "Red Mountain Overlook", "lat": 37.91531, "lon": -107.70106, "kind": "view", "note": "Iron-stained red peaks and old mine headframes." },
+      { "name": "Bear Creek Falls", "lat": 37.99991, "lon": -107.66018, "kind": "falls", "note": "Pull-off above the falls, just south of Ouray." },
+      { "name": "Ouray", "lat": 38.02277, "lon": -107.67145, "kind": "town", "ft": 7792, "note": "Hot-springs town in a box canyon." },
+      { "name": "Ridgway", "lat": 38.15277, "lon": -107.76173, "kind": "town", "note": "Turn west here onto CO 62." },
+      { "name": "Dallas Divide", "lat": 38.09481, "lon": -107.88854, "kind": "pass", "ft": 8970, "note": "View south to Mt Sneffels and its range." },
+      { "name": "Telluride", "lat": 37.93749, "lon": -107.81229, "kind": "town", "ft": 8750, "note": "At the end of the CO 145 spur. A free gondola runs to Mountain Village." }
+    ],
+    "summary": "A loop through Durango, Silverton, Ouray, Ridgway and Telluride, including the cliff-hanging Million Dollar Highway.",
+    "overview": [
+      "The stretch of US 550 between Ouray and Silverton, the Million Dollar Highway, crosses Red Mountain Pass with sheer drops and few guardrails. Old mining ruins line the way.",
+      "From the Dallas Divide, Mt Sneffels (14,150 ft) fills the skyline. In late September the aspens below it turn the whole valley gold."
+    ],
+    "access": "Start anywhere on the loop. Check COtrip for pass conditions, which can close in winter storms.",
+    "permits": "None for the drive. National forest and wilderness rules apply on side trips.",
+    "links": [
+      { "label": "CDOT · San Juan Skyway", "url": "https://www.codot.gov/travel/colorado-byways/southwest/san-juan-skyway" },
+      { "label": "COtrip conditions", "url": "https://www.cotrip.org/" }
+    ]
+  },
+  {
+    "id": "cascade-canyon",
+    "title": "Cascade Canyon",
+    "region": "Grand Teton NP · WY",
+    "type": "Canyon hike",
+    "distance": "≈ 9 mi RT from the boat dock to the Forks",
+    "gain": "≈ 1,100 ft",
+    "high": "The Forks ≈ 7,800 ft",
+    "difficulty": "Moderate",
+    "season": "June – Sept · boat runs in summer",
+    "station": "jackson",
+    "landmark": "teton",
+    "valley": "lake",
+    "seed": 707,
+    "view3d": {
+      "lat": 43.745, "lon": -110.79, "height": 3000, "heading": 270, "pitch": 7, "distance": 9000, "treeline": 3050,
+      "points": [
+        { "name": "Grand Teton", "lat": 43.7413, "lon": -110.8024, "ft": 13775 },
+        { "name": "Mt Owen", "lat": 43.7469, "lon": -110.7974, "ft": 12928 },
+        { "name": "Teewinot Mtn", "lat": 43.7471, "lon": -110.7802, "ft": 12325 }
+      ]
+    },
+    "waypoints": [
+      { "name": "Jenny Lake Visitor Center", "lat": 43.75148, "lon": -110.72233, "kind": "visitor", "note": "South Jenny Lake: the boat dock, rangers and the start of the lakeshore trail." },
+      { "name": "Jenny Lake crossing", "lat": 43.75882, "lon": -110.7348, "kind": "lake", "note": "Shuttle boat in summer. Without it, walk around the south shore." },
+      { "name": "Hidden Falls", "lat": 43.76628, "lon": -110.75121, "kind": "falls", "note": "Short spur to the cascade on Cascade Creek." },
+      { "name": "Inspiration Point", "lat": 43.76701, "lon": -110.74826, "kind": "view", "ft": 7200, "note": "Rock ledge high over Jenny Lake. The canyon trail continues behind it." },
+      { "name": "The Forks", "lat": 43.76451, "lon": -110.81691, "kind": "junction", "ft": 7800, "note": "The canyon splits north and south. Turnaround for a day hike." }
+    ],
+    "summary": "Cross Jenny Lake by boat, climb past Hidden Falls and Inspiration Point, then walk deep into a glacier-carved canyon.",
+    "overview": [
+      "The shuttle boat across Jenny Lake saves about two miles each way. From the west shore dock, the trail climbs past Hidden Falls to Inspiration Point, then levels into Cascade Canyon beneath Teewinot and the Grand Teton (13,775 ft).",
+      "Moose often feed in the willows along Cascade Creek. Carry bear spray and know how to use it."
+    ],
+    "access": "South Jenny Lake area. The boat runs in summer; otherwise add the trail around the lake.",
+    "permits": "You need a park entrance pass. The boat is a paid concession.",
+    "links": [
+      { "label": "NPS · Grand Teton", "url": "https://www.nps.gov/grte/index.htm" }
+    ]
+  },
+  {
+    "id": "going-to-the-sun",
+    "title": "Going-to-the-Sun Road",
+    "region": "Glacier NP · MT",
+    "type": "Alpine scenic drive",
+    "distance": "≈ 50 mi",
+    "gain": "Paved road",
+    "high": "Logan Pass 6,646 ft",
+    "difficulty": "Paved · narrow, vehicle size limits",
+    "season": "Fully open ≈ late June/July – mid Oct",
+    "station": "glacier",
+    "landmark": "reynolds",
+    "valley": "lake",
+    "seed": 808,
+    "view3d": {
+      "lat": 48.688, "lon": -113.728, "height": 2000, "heading": 200, "pitch": 6, "distance": 9000, "treeline": 2150,
+      "points": [
+        { "name": "Reynolds Mtn", "lat": 48.6719, "lon": -113.7234, "ft": 9125 },
+        { "name": "Clements Mtn", "lat": 48.693, "lon": -113.7404, "ft": 8760 },
+        { "name": "Mt Oberlin", "lat": 48.7044, "lon": -113.736, "ft": 8180 },
+        { "name": "Bearhat Mtn", "lat": 48.6669, "lon": -113.7637, "ft": 8684 }
+      ]
+    },
+    "waypoints": [
+      { "name": "Lake McDonald", "lat": 48.571, "lon": -113.91653, "kind": "lake", "ft": 3153, "note": "The park's largest lake; the road runs along its eastern shore." },
+      { "name": "McDonald Falls", "lat": 48.63951, "lon": -113.86424, "kind": "falls", "note": "A short walk from the road down to McDonald Creek." },
+      { "name": "Red Rocks", "lat": 48.69521, "lon": -113.81751, "kind": "view", "note": "Red argillite stones in the clear water of McDonald Creek." },
+      { "name": "Bird Woman Falls Overlook", "lat": 48.73929, "lon": -113.74776, "kind": "view", "note": "A long fall drops from a hanging valley across the gorge; fullest in early summer." },
+      { "name": "Big Bend", "lat": 48.72747, "lon": -113.72487, "kind": "view", "note": "Wide pull-out under the Garden Wall." },
+      { "name": "Logan Pass", "lat": 48.69657, "lon": -113.71805, "kind": "pass", "ft": 6646, "note": "The Continental Divide. Visitor center, and the Hidden Lake and Highline trails." },
+      { "name": "Jackson Glacier Overlook", "lat": 48.67828, "lon": -113.65398, "kind": "view", "note": "One of the few glaciers you can see from the road." },
+      { "name": "Saint Mary Lake", "lat": 48.69509, "lon": -113.51499, "kind": "lake", "ft": 4482, "note": "Long lake on the east side, with Wild Goose Island near its west end." }
+    ],
+    "summary": "A historic engineering landmark that crosses the Continental Divide at Logan Pass, carved into the Garden Wall.",
+    "overview": [
+      "The road climbs from Lake McDonald along the Garden Wall to Logan Pass, then drops past St. Mary Lake on the east side. Weeping Wall, the Triple Arches and Jackson Glacier Overlook are classic stops.",
+      "From Logan Pass, the Hidden Lake Overlook trail crosses alpine meadows with views of Bearhat Mountain and Mt Reynolds. Mountain goats are common there."
+    ],
+    "access": "West Entrance near West Glacier, or St. Mary on the east. Vehicles over 21 ft long are prohibited on the alpine section.",
+    "permits": "You need a park entrance pass. In recent peak seasons, vehicle reservations have also been required; check the current rules.",
+    "links": [
+      { "label": "NPS · Going-to-the-Sun Road", "url": "https://www.nps.gov/glac/planyourvisit/gtsrinfo.htm" },
+      { "label": "NPS · Glacier", "url": "https://www.nps.gov/glac/index.htm" }
+    ]
+  }
+]

@@ -1,0 +1,1631 @@
+/* ==========================================================================
+   Denver sub-site — layered on tokens.css, base.css and sections.css.
+   An Art Deco invitation in Denver blue and gold: deep navy, double gold
+   frames, a sunburst, letter-spaced capitals and an italic serif. Content is
+   laid out as city blocks with avenues between the rows and street names down
+   the gutters. The palette is the page's own (html.dn), for day and night; the
+   seasons still colour the skyline art behind it.
+   ========================================================================== */
+
+/* zoom hand-off: the last frame of the zoom crossfades into the next page */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* ---------- Palette: html.dn beats the season × theme palettes (0,2,0) ---------- */
+
+html.dn[data-theme='day'] {
+  color-scheme: light;
+  --paper: #f5efe2;
+  --paper-2: #ece3cf;
+  --paper-rgb: 245, 239, 226;
+  --ink: #0c2148;
+  --ink-rgb: 12, 33, 72;
+  --graphite: #4a5b78;
+  --pine: #1d428a;
+  --moss: #3f7f6c;
+  --sage: #9db0cf;
+  --lichen: #d9e2f0;
+  --aspen: #c49a2c;
+  --aspen-ink: #7a5b10;
+  --snow: #a9b9d3;
+  --accent: #1d428a;
+  --on-accent: #f5efe2;
+  --line: rgba(12, 33, 72, 0.16);
+  --line-strong: rgba(140, 104, 24, 0.55);
+  --card: rgba(251, 248, 240, 0.72);
+  --card-solid: #fbf8f0;
+  --veil: rgba(245, 239, 226, 0.88);
+  --live: #23774a;
+  --warn: #a8620f;
+
+  --band: #0c2148;
+  --band-2: #102a58;
+  --band-ink: #f4ecd8;
+  --band-ink-rgb: 244, 236, 216;
+  --band-graphite: #b4c0d6;
+  --band-line: rgba(217, 178, 78, 0.24);
+  --band-accent: #e2c06a;
+
+  --dn-gold: #b08a2a; /* frames and rules on cream */
+  --dn-gold-hi: #d9b24e; /* gold on navy */
+  --dn-water: #3f7fb8;
+  --dn-water-ink: #1f5a94;
+  --dn-park-ink: #2a6b45;
+  --dn-c-civic: #8a6610;
+  --dn-c-park: #2f7a4f;
+  --dn-c-food: #b23a2a;
+  --dn-c-culture: #1d5fb0;
+  --dn-c-hood: #6b4aa0;
+  --dn-pin-ink: #ffffff;
+}
+
+html.dn[data-theme='night'] {
+  color-scheme: dark;
+  --paper: #0b1d3a;
+  --paper-2: #10264a;
+  --paper-rgb: 11, 29, 58;
+  --ink: #f4ecd8;
+  --ink-rgb: 244, 236, 216;
+  --graphite: #a9b6cc;
+  --pine: #e2c06a;
+  --moss: #6fa0e0;
+  --sage: #3b5a8a;
+  --lichen: #1a3260;
+  --aspen: #d9b24e;
+  --aspen-ink: #e6c46e;
+  --snow: #eef2f8;
+  --accent: #d9b24e;
+  --on-accent: #0b1d3a;
+  --line: rgba(217, 178, 78, 0.2);
+  --line-strong: rgba(217, 178, 78, 0.5);
+  --card: rgba(13, 33, 64, 0.74);
+  --card-solid: #0f2446;
+  --veil: rgba(11, 29, 58, 0.86);
+  --live: #6fd3a0;
+  --warn: #f0b64a;
+
+  --band: #071530;
+  --band-2: #0b1d3a;
+  --band-ink: #f4ecd8;
+  --band-ink-rgb: 244, 236, 216;
+  --band-graphite: #a9b6cc;
+  --band-line: rgba(217, 178, 78, 0.22);
+  --band-accent: #e2c06a;
+
+  --dn-gold: #d9b24e;
+  --dn-gold-hi: #d9b24e;
+  --dn-water: #5e9ee0;
+  --dn-water-ink: #8fc0f0;
+  --dn-park-ink: #8fdcaf;
+  --dn-c-civic: #e2c06a;
+  --dn-c-park: #6fcf97;
+  --dn-c-food: #f08a74;
+  --dn-c-culture: #8fc0ff;
+  --dn-c-hood: #c3a6f0;
+  --dn-pin-ink: #0b1d3a;
+}
+
+.dn-page {
+  --dn-serif: 'Cormorant Garamond', 'EB Garamond', Garamond, 'Hoefler Text', Baskerville, 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-display: var(--dn-serif);
+  --radius-card: 0;
+  --radius-pill: 0;
+  --dn-gap: clamp(28px, 3.4vw, 52px);
+  --grad-accent: linear-gradient(90deg, transparent, var(--dn-gold) 18%, var(--dn-gold) 82%, transparent);
+  font-variant-numeric: lining-nums;
+}
+
+.dn-page [hidden] {
+  display: none !important;
+}
+
+.dn-muted {
+  color: var(--graphite);
+}
+
+.dn-muted a,
+.dn-src a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* a gold diamond, used as a bullet and on the rules */
+.dn-dia {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--dn-gold);
+  transform: rotate(45deg);
+}
+
+/* ---------- Skyline ---------- */
+
+.dn-skyline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 0.2s linear;
+}
+
+/* ---------- Nav: square buttons, gold hairlines, the name in italic serif ---------- */
+
+.dn-page .pill {
+  --pill-bd: var(--line-strong);
+}
+
+.dn-page .icon-btn {
+  border-radius: 0;
+  border-color: var(--line-strong);
+}
+
+.dn-page .nav__brand {
+  align-items: baseline;
+}
+
+.dn-page .nav__name {
+  font-style: italic;
+  font-weight: 600;
+  font-size: 25px;
+  letter-spacing: 0;
+}
+
+.dn-page .nav__loc {
+  font-size: 17px;
+}
+
+.nav__cta .arrow {
+  transition: transform 0.4s var(--ease);
+}
+
+.nav__cta:hover .arrow {
+  transform: translateX(-3px);
+}
+
+.dn-page .menu__links a {
+  text-transform: none;
+  font-style: italic;
+  font-weight: 500;
+}
+
+/* ---------- Hero: the invitation ---------- */
+
+.dn-hero {
+  align-items: center;
+  padding-top: calc(var(--nav-top) + clamp(68px, 9vh, 104px));
+}
+
+.dn-invite {
+  /* the card is always Denver blue, like the printed invitation */
+  --ink: #f4ecd8;
+  --ink-rgb: 244, 236, 216;
+  --paper: #0b1f45;
+  --paper-rgb: 11, 31, 69;
+  --graphite: #b9c4d8;
+  --pine: #e2c06a;
+  --on-accent: #0b1f45;
+  --line: rgba(217, 178, 78, 0.26);
+  --line-strong: rgba(217, 178, 78, 0.62);
+  --veil: rgba(11, 31, 69, 0.55);
+  --card: rgba(11, 31, 69, 0.55);
+  --dn-gold: #d9b24e;
+  position: relative;
+  width: min(100%, 700px);
+  padding: clamp(26px, 3.6vw, 40px) clamp(22px, 4.5vw, 58px) clamp(24px, 3.2vw, 36px);
+  text-align: center;
+  color: var(--ink);
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(42, 82, 150, 0.45), transparent 70%),
+    rgba(11, 31, 69, 0.93);
+  border: 1px solid var(--dn-gold);
+  outline: 1px solid var(--dn-gold);
+  outline-offset: -9px;
+  box-shadow: 0 40px 90px -40px rgba(3, 10, 28, 0.75);
+}
+
+/* stepped Art Deco corners inside the inner frame: two nested L's per corner */
+.dn-invite::before,
+.dn-invite::after {
+  --g: linear-gradient(var(--dn-gold), var(--dn-gold));
+  --a: 24px;
+  content: '';
+  position: absolute;
+  inset: 14px;
+  pointer-events: none;
+  background:
+    var(--g) top left / var(--a) 1px no-repeat,
+    var(--g) top left / 1px var(--a) no-repeat,
+    var(--g) top right / var(--a) 1px no-repeat,
+    var(--g) top right / 1px var(--a) no-repeat,
+    var(--g) bottom left / var(--a) 1px no-repeat,
+    var(--g) bottom left / 1px var(--a) no-repeat,
+    var(--g) bottom right / var(--a) 1px no-repeat,
+    var(--g) bottom right / 1px var(--a) no-repeat;
+}
+
+.dn-invite::after {
+  --a: 12px;
+  inset: 19px;
+}
+
+.dn-sunburst {
+  display: block;
+  width: clamp(150px, 21vw, 220px);
+  height: auto;
+  margin: 0 auto 4px;
+  color: var(--dn-gold);
+  overflow: visible;
+}
+
+.dn-sunburst__lines {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.dn-sunburst__fill {
+  fill: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dn-sunburst {
+    animation: dn-fan 1.6s var(--ease) 0.15s both;
+  }
+}
+
+@keyframes dn-fan {
+  from {
+    clip-path: inset(0 50% 0 50%);
+    opacity: 0.2;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+.dn-invite__state {
+  margin: 6px 0 0;
+  margin-right: -0.62em;
+  font-family: var(--dn-serif);
+  font-weight: 600;
+  font-size: clamp(13px, 1.15vw, 16px);
+  letter-spacing: 0.62em;
+  text-transform: uppercase;
+}
+
+.dn-invite__title {
+  margin: 0 0 2px;
+  font-family: var(--dn-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(74px, 12vw, 172px);
+  line-height: 0.95;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.dn-invite__elev {
+  margin: 0;
+  margin-right: -0.5em;
+  font-family: var(--dn-serif);
+  font-weight: 600;
+  font-size: clamp(16px, 1.5vw, 21px);
+  letter-spacing: 0.5em;
+  color: var(--dn-gold);
+}
+
+.dn-invite__sub {
+  margin: 4px 0 0;
+  font-family: var(--dn-serif);
+  font-style: italic;
+  font-size: clamp(17px, 1.4vw, 20px);
+  color: var(--graphite);
+}
+
+.dn-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 340px);
+  margin: 18px auto 16px;
+  color: var(--dn-gold);
+}
+
+.dn-rule::before,
+.dn-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+
+.dn-rule::after {
+  background: linear-gradient(270deg, transparent, currentColor);
+}
+
+.dn-rule i {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+
+.dn-invite__lead {
+  max-width: 50ch;
+  margin: 0 auto;
+  font-size: 16px;
+  line-height: 1.55;
+  color: rgba(var(--ink-rgb), 0.88);
+}
+
+.dn-invite__ctas {
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.dn-invite .hero__ctas .pill--dark {
+  background: var(--dn-gold);
+  border-color: var(--dn-gold);
+  color: #0b1f45;
+}
+
+.dn-invite .pill--dark::before {
+  background: var(--ink);
+}
+
+.dn-invite .pill--dark:hover,
+.dn-invite .pill--dark:focus-visible {
+  color: #0b1f45;
+  border-color: var(--ink);
+}
+
+/* the facts, set like the details on an invitation */
+.dn-board {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.dn-board__head {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--dn-gold);
+}
+
+.dn-board__head span {
+  font-size: 8px;
+  margin: 0 8px;
+  vertical-align: 1px;
+}
+
+.dn-board__rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.dn-board__rows > div {
+  padding: 8px 6px;
+  border-left: 1px solid var(--line);
+}
+
+.dn-board__rows > div:nth-child(3n + 1) {
+  border-left: 0;
+}
+
+.dn-board__rows dt {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+
+.dn-board__rows dd {
+  margin: 2px 0 0;
+  font-family: var(--dn-serif);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.dn-hero .hero__foot {
+  align-self: stretch;
+}
+
+.dn-hero .hero__foot > p {
+  border: 1px solid var(--line-strong);
+}
+
+/* ---------- The city grid ---------- */
+
+.dn-city {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--dn-gap);
+  padding: clamp(24px, 6vh, 72px) var(--sec-pad) var(--sec-space);
+}
+
+/* avenues: a band across the page between rows of blocks, its name set in
+   spaced capitals between gold rules */
+.dn-ave {
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 58px;
+  margin-inline: calc(-1 * var(--sec-pad));
+  padding-inline: var(--sec-pad);
+  border-block: 1px solid var(--line-strong);
+  background: var(--veil);
+}
+
+.dn-ave::before,
+.dn-ave::after {
+  content: '';
+  flex: 1;
+  height: 5px;
+  border-block: 1px solid var(--dn-gold);
+  opacity: 0.75;
+}
+
+.dn-ave span {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--dn-serif);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.42em;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.dn-ave span::before,
+.dn-ave span::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--dn-gold);
+  transform: rotate(45deg);
+}
+
+/* the trailing letter-space: keep the name centred between the diamonds */
+.dn-ave span::after {
+  margin-left: -0.42em;
+}
+
+/* a block: a card with a double gold frame and a diamond at the top */
+.dn-block {
+  position: relative;
+  min-width: 0;
+  margin-block: var(--dn-gap);
+  padding: clamp(22px, 2.4vw, 34px);
+  background: var(--card-solid);
+  border: 1px solid var(--dn-gold);
+  box-shadow:
+    inset 0 0 0 5px var(--card-solid),
+    inset 0 0 0 6px var(--line-strong),
+    0 30px 60px -40px rgba(4, 12, 30, 0.55);
+}
+
+.dn-block::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  background: var(--dn-gold);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.dn-block:focus {
+  outline: none;
+}
+
+.dn-block:focus-visible {
+  outline: 2px solid var(--aspen);
+  outline-offset: 4px;
+}
+
+/* street names down the gutters */
+.dn-block[data-street]::before {
+  content: attr(data-street);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-0.5 * var(--dn-gap) - 1px - 0.75em);
+  width: 1.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--graphite);
+  pointer-events: none;
+}
+
+.dn-block--places {
+  grid-column: 1 / -1;
+}
+
+.dn-block--weather {
+  grid-column: 1 / span 5;
+}
+
+.dn-block--traffic {
+  grid-column: 6 / -1;
+}
+
+.dn-block--news {
+  grid-column: 1 / span 8;
+}
+
+.dn-block--around {
+  grid-column: 9 / -1;
+}
+
+.dn-block__bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.dn-code {
+  justify-self: start;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  color: var(--aspen-ink);
+}
+
+.dn-block__title {
+  font-family: var(--dn-serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(34px, 3.8vw, 58px);
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.dn-block__meta {
+  grid-column: 1 / -1;
+}
+
+/* ---------- BLK-01 · Places ---------- */
+
+.dn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dn-chip__n {
+  opacity: 0.75;
+}
+
+.dn-count {
+  margin: 12px 0 18px;
+  color: var(--graphite);
+}
+
+.dn-places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(20px, 2.4vw, 36px);
+  align-items: start;
+}
+
+.dn-map {
+  position: sticky;
+  top: 92px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--dn-gold);
+  background: var(--card-solid);
+}
+
+.dn-map__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.dn-map__views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dn-map__north {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.dn-map__north span {
+  color: var(--dn-gold);
+  font-size: 15px;
+}
+
+.dn-map__stage {
+  position: relative;
+  aspect-ratio: var(--map-ar, 0.86);
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+}
+
+.dn-map__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dn-map__labels,
+.dn-map__pins {
+  position: absolute;
+  inset: 0;
+}
+
+.dn-map__labels {
+  pointer-events: none;
+}
+
+.dn-lbl {
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* a street name sits on its street, on a strip of paper */
+.dn-lbl--st {
+  padding: 1px 3px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  background: rgba(var(--paper-rgb), 0.86);
+}
+
+.dn-lbl--major {
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.dn-lbl--park,
+.dn-lbl--water {
+  font-family: var(--dn-serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 14px;
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 4px var(--paper),
+    0 0 6px var(--paper);
+}
+
+.dn-lbl--park {
+  color: var(--dn-park-ink);
+}
+
+.dn-lbl--water {
+  color: var(--dn-water-ink);
+}
+
+.dn-lbl--hood {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.32em;
+  color: var(--graphite);
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 4px var(--paper);
+}
+
+/* pins: a diamond in the place's colour with its letter */
+.dn-pin {
+  --c: var(--dn-c-civic);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--dn-pin-ink);
+  cursor: pointer;
+  z-index: 1;
+  transition: opacity 0.3s;
+}
+
+.dn-pin::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  background: var(--c);
+  transform: rotate(45deg);
+  box-shadow:
+    0 0 0 1.5px var(--paper),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.25s var(--ease),
+    box-shadow 0.25s var(--ease);
+}
+
+.dn-pin[data-cat='park'] {
+  --c: var(--dn-c-park);
+}
+
+.dn-pin[data-cat='food'] {
+  --c: var(--dn-c-food);
+}
+
+.dn-pin[data-cat='culture'] {
+  --c: var(--dn-c-culture);
+}
+
+.dn-pin[data-cat='hood'] {
+  --c: var(--dn-c-hood);
+}
+
+.dn-pin.is-on {
+  z-index: 4;
+}
+
+.dn-pin.is-on::before {
+  transform: rotate(45deg) scale(1.3);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--c),
+    0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+.dn-pin.is-dim {
+  opacity: 0.16;
+}
+
+/* the place's name, shown while its card or pin is lit */
+.dn-pin__tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--dn-gold);
+  background: var(--card-solid);
+  color: var(--ink);
+  font-family: var(--dn-serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    translate 0.25s var(--ease);
+}
+
+.dn-pin.is-on .dn-pin__tip,
+.dn-pin--cluster:hover .dn-pin__tip {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* near an edge the name opens inwards */
+.dn-pin--tip-l .dn-pin__tip {
+  left: -4px;
+  translate: 0 4px;
+}
+
+.dn-pin--tip-l.is-on .dn-pin__tip {
+  translate: 0 0;
+}
+
+.dn-pin--tip-r .dn-pin__tip {
+  left: auto;
+  right: -4px;
+  translate: 0 4px;
+}
+
+.dn-pin--tip-r.is-on .dn-pin__tip {
+  translate: 0 0;
+}
+
+.dn-pin--tip-b .dn-pin__tip {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+/* a cluster: several places too close to tell apart at this scale */
+.dn-pin--cluster {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  color: var(--paper);
+  font-size: 12px;
+}
+
+.dn-pin--cluster::before {
+  inset: 2px;
+  border-radius: 50%;
+  transform: none;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3px var(--dn-gold),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.dn-pin--cluster.is-on::before {
+  transform: scale(1.15);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--dn-gold),
+    0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* a place beyond the edge: a tag pointing the way */
+.dn-pin--edge {
+  width: auto;
+  height: auto;
+  margin: 0;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--c);
+  background: var(--card-solid);
+  color: var(--ink);
+  font-weight: 400;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.dn-pin--edge::before {
+  display: none;
+}
+
+.dn-pin--edge b {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  background: var(--c);
+  color: var(--dn-pin-ink);
+  font-weight: 700;
+}
+
+.dn-pin--edge.is-on {
+  box-shadow: 0 0 0 2px var(--c);
+}
+
+.dn-map__scale {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  background: rgba(var(--paper-rgb), 0.86);
+  font-size: 9.5px;
+  color: var(--ink);
+}
+
+.dn-map__scale i {
+  display: block;
+  width: var(--w, 60px);
+  height: 5px;
+  border: 1px solid var(--ink);
+  border-top: 0;
+}
+
+.dn-map__scale b {
+  font-weight: 400;
+}
+
+.dn-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+
+.dn-map__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dn-map__legend i {
+  width: 8px;
+  height: 8px;
+  background: var(--c, var(--dn-c-civic));
+  transform: rotate(45deg);
+}
+
+.dn-map__legend [data-cat='park'] {
+  --c: var(--dn-c-park);
+}
+
+.dn-map__legend [data-cat='food'] {
+  --c: var(--dn-c-food);
+}
+
+.dn-map__legend [data-cat='culture'] {
+  --c: var(--dn-c-culture);
+}
+
+.dn-map__legend [data-cat='hood'] {
+  --c: var(--dn-c-hood);
+}
+
+.dn-map__key i {
+  width: 16px;
+  height: 4px;
+  transform: none;
+}
+
+.dn-map__key--road i {
+  background: var(--dn-gold);
+}
+
+.dn-map__key--water i {
+  background: var(--dn-water);
+}
+
+.dn-map__cap {
+  margin-top: 8px;
+  color: var(--graphite);
+  text-transform: none;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+}
+
+.dn-places__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 14px;
+}
+
+.dn-place {
+  --c: var(--dn-c-civic);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  transition:
+    border-color 0.25s var(--ease),
+    box-shadow 0.25s var(--ease);
+}
+
+.dn-place[data-cat='park'] {
+  --c: var(--dn-c-park);
+}
+
+.dn-place[data-cat='food'] {
+  --c: var(--dn-c-food);
+}
+
+.dn-place[data-cat='culture'] {
+  --c: var(--dn-c-culture);
+}
+
+.dn-place[data-cat='hood'] {
+  --c: var(--dn-c-hood);
+}
+
+.dn-place.is-on {
+  border-color: var(--c);
+  box-shadow:
+    inset 0 0 0 1px var(--c),
+    0 10px 24px -16px rgba(4, 12, 30, 0.6);
+}
+
+.dn-place__pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  color: var(--dn-pin-ink);
+  font-size: 12px;
+  font-weight: 700;
+  isolation: isolate;
+}
+
+.dn-place__pin::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  background: var(--c);
+  transform: rotate(45deg);
+  transition: transform 0.25s var(--ease);
+}
+
+.dn-place.is-on .dn-place__pin::before {
+  transform: rotate(45deg) scale(1.2);
+}
+
+.dn-place__kind {
+  color: var(--graphite);
+}
+
+.dn-place__name {
+  margin: 4px 0 6px;
+  font-family: var(--dn-serif);
+  font-weight: 700;
+  font-size: 23px;
+  line-height: 1.05;
+  text-transform: none;
+}
+
+.dn-place__note {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: rgba(var(--ink-rgb), 0.86);
+}
+
+.dn-place__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+}
+
+.dn-place__links a,
+.dn-links a,
+.dn-around a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 0.25s;
+}
+
+.dn-place__links a:hover,
+.dn-links a:hover,
+.dn-around a:hover {
+  color: var(--pine);
+}
+
+/* ---------- BLK-02 · Weather & air ---------- */
+
+.dn-wx__now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dn-wx__temp {
+  font-family: var(--dn-serif);
+  font-weight: 600;
+  font-size: clamp(64px, 6.6vw, 104px);
+  line-height: 1;
+}
+
+.dn-wx__temp sup {
+  font-size: 0.34em;
+  vertical-align: top;
+  margin-left: 2px;
+}
+
+.dn-wx__glyph {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--aspen-ink);
+}
+
+.dn-wx__label {
+  margin-top: 6px;
+  font-family: var(--dn-serif);
+  font-style: italic;
+  font-size: clamp(20px, 1.6vw, 24px);
+}
+
+.dn-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  margin: 16px 0 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.dn-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dn-facts dt {
+  color: var(--graphite);
+}
+
+.dn-facts dd {
+  margin: 0;
+}
+
+.dn-aqi {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+}
+
+.dn-aqi__k {
+  color: var(--graphite);
+}
+
+.dn-aqi__v {
+  margin: 4px 0 10px;
+  font-family: var(--dn-serif);
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.dn-aqi__n {
+  font-size: 34px;
+  margin-right: 6px;
+}
+
+/* 0–300: good, moderate, sensitive groups, unhealthy, very unhealthy */
+.dn-aqi__scale {
+  position: relative;
+  height: 10px;
+  background: linear-gradient(
+    90deg,
+    #2f9e57 0 16.7%,
+    #d9a325 16.7% 33.3%,
+    #e07b1a 33.3% 50%,
+    #c43a2b 50% 66.7%,
+    #7b3fa0 66.7% 100%
+  );
+  border: 1px solid var(--ink);
+}
+
+.dn-aqi__scale i {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: var(--x);
+  width: 4px;
+  margin-left: -2px;
+  background: var(--ink);
+  outline: 2px solid var(--card-solid);
+}
+
+.dn-wx__days {
+  margin-top: 18px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.dn-wx__days li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto 44px;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dn-wx__days li span:nth-child(2) {
+  color: var(--graphite);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dn-wx__days li span:last-child {
+  text-align: right;
+  color: var(--graphite);
+}
+
+.dn-units {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dn-src {
+  margin-top: 14px;
+}
+
+/* ---------- BLK-03 · Traffic ---------- */
+
+.dn-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 12px;
+  border-left: 4px solid var(--warn);
+  background: rgba(var(--ink-rgb), 0.06);
+  color: var(--ink);
+}
+
+.dn-flag span {
+  font-weight: 700;
+  color: var(--warn);
+}
+
+.dn-when {
+  margin: 10px 0 6px;
+}
+
+.dn-roads {
+  border-top: 1px solid var(--line-strong);
+}
+
+.dn-road {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'name bar level'
+    'where bar level';
+  align-items: center;
+  gap: 0 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dn-road__name {
+  grid-area: name;
+  font-family: var(--dn-serif);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.15;
+}
+
+.dn-road__where {
+  grid-area: where;
+  font-size: 13.5px;
+  color: var(--graphite);
+}
+
+.dn-road__bar {
+  grid-area: bar;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  color: var(--live);
+}
+
+.dn-road[data-level='1'] .dn-road__bar {
+  color: var(--aspen-ink);
+}
+
+.dn-road[data-level='2'] .dn-road__bar,
+.dn-road[data-level='3'] .dn-road__bar {
+  color: var(--warn);
+}
+
+.dn-road__level {
+  grid-area: level;
+  min-width: 9ch;
+  text-align: right;
+}
+
+.dn-road[data-level='3'] .dn-road__level {
+  font-weight: 700;
+}
+
+.dn-note {
+  margin-top: 14px;
+  font-size: 14.5px;
+  color: rgba(var(--ink-rgb), 0.86);
+}
+
+.dn-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 18px;
+}
+
+.dn-live__map {
+  margin-top: 14px;
+  border: 1px solid var(--dn-gold);
+}
+
+.dn-live__map iframe {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 50vh, 480px);
+  border: 0;
+}
+
+.dn-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 16px;
+}
+
+/* ---------- BLK-04 · News ---------- */
+
+.dn-news .news__item:first-child {
+  margin-top: -14px;
+}
+
+.dn-news .news__toggle {
+  grid-template-columns: 110px 130px minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 18px 0;
+}
+
+.dn-news .news__title {
+  font-weight: 700;
+  font-size: clamp(20px, 1.8vw, 26px);
+  text-transform: none;
+  line-height: 1.15;
+}
+
+.dn-news .news__content {
+  padding: 0 0 22px;
+}
+
+.dn-news .news__plus,
+.dn-news .news__tag {
+  border-radius: 0;
+}
+
+.dn-news__note {
+  margin-top: 14px;
+}
+
+/* ---------- BLK-05 · Getting around ---------- */
+
+.dn-around {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.dn-around li {
+  display: grid;
+  gap: 6px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dn-around__k {
+  color: var(--aspen-ink);
+}
+
+.dn-around a {
+  justify-self: start;
+}
+
+/* ---------- Footer band: the skyline at night, under a double gold rule ---------- */
+
+.dn-band {
+  --dn-gold: var(--band-accent);
+}
+
+.dn-band::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 7px;
+  border-block: 1px solid var(--band-accent);
+  pointer-events: none;
+}
+
+.dn-band .band__art {
+  -webkit-mask-image: linear-gradient(to top, #000 45%, transparent);
+  mask-image: linear-gradient(to top, #000 45%, transparent);
+}
+
+/* the street sits at the bottom of the art: start the text below it */
+.dn-band .band__inner {
+  padding-top: calc(clamp(200px, 26vw, 340px) + clamp(24px, 4vw, 48px));
+}
+
+.dn-band .band__title {
+  font-style: italic;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+  .dn-block--weather,
+  .dn-block--traffic,
+  .dn-block--news,
+  .dn-block--around {
+    grid-column: 1 / -1;
+  }
+
+  .dn-block--traffic,
+  .dn-block--around {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .dn-places {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-map {
+    position: relative;
+    top: 0;
+  }
+
+  .dn-news .news__toggle {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      'date tag plus'
+      'title title title';
+    gap: 10px 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .dn-page {
+    --dn-gap: 22px;
+  }
+
+  /* a shorter card, so the skyline still shows below it */
+  .dn-hero {
+    padding-inline: 14px;
+    padding-top: calc(var(--nav-top) + 60px);
+  }
+
+  .dn-invite {
+    padding: 22px 18px 20px;
+  }
+
+  .dn-invite::before {
+    --a: 16px;
+  }
+
+  .dn-invite::after {
+    --a: 8px;
+  }
+
+  .dn-sunburst {
+    width: 118px;
+  }
+
+  .dn-invite__title {
+    font-size: 66px;
+  }
+
+  .dn-rule {
+    margin: 12px auto 10px;
+  }
+
+  .dn-invite__lead {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  .dn-invite__ctas {
+    margin-top: 16px;
+    gap: 8px;
+  }
+
+  .dn-board {
+    margin-top: 16px;
+    padding-top: 10px;
+  }
+
+  .dn-board__rows > div {
+    padding: 5px 3px;
+  }
+
+  .dn-board__rows dt {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .dn-board__rows dd {
+    font-size: 15.5px;
+  }
+
+  .dn-block[data-street]::before {
+    display: none;
+  }
+
+  .dn-block {
+    padding: 20px 16px;
+  }
+
+  .dn-ave {
+    height: 48px;
+    gap: 10px;
+  }
+
+  .dn-ave span {
+    font-size: 13px;
+    letter-spacing: 0.3em;
+  }
+
+  .dn-ave span::after {
+    margin-left: -0.3em;
+  }
+
+  .dn-map {
+    padding: 8px;
+  }
+
+  .dn-road {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name level'
+      'where where'
+      'bar bar';
+  }
+
+  .dn-road__bar {
+    margin-top: 4px;
+  }
+
+  .dn-wx__days li {
+    grid-template-columns: 48px minmax(0, 1fr) auto 38px;
+    gap: 8px;
+  }
+
+  .dn-wx__glyph {
+    font-size: 11px;
+  }
+}

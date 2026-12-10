@@ -1,0 +1,2440 @@
+/* Pikes Peak racing sub-site: "race night".
+   Its own colours, not the forest seasons of the rest of the site: asphalt
+   black, signal orange, line yellow and chalk white, with checkered strips
+   and timing-screen numbers. Dark in both themes (day is a shade lighter,
+   with a day sky in the art); the season still moves the snow line in the
+   art. Layout ideas from a modern race-series site (blocky wide capitals,
+   broadcast progress bars, sideways card rails, solid CTA bars), drawn in
+   the site's 8-bit character style. No outside fonts: the display face is
+   a system heavy. */
+
+html:has(body.pk-page) {
+  color-scheme: dark;
+  background: #0c0d0f;
+}
+
+.pk-page {
+  --pk-display: 'Arial Black', 'Segoe UI Black', 'Helvetica Neue', Arial, sans-serif;
+  --pk-orange: #ff5a1f;
+  --pk-yellow: #ffd400;
+  --pk-shadow: rgba(0, 0, 0, 0.6);
+  --pk-glow: rgba(255, 90, 31, 0.5);
+  --pk-flag: var(--pk-yellow);
+  --pk-flag-ink: #0c0d0f;
+  --pk-dim: rgba(244, 244, 240, 0.2);
+  --pk-notch: 10px;
+  --pk-checker: repeating-conic-gradient(#f4f4f0 0 25%, #0c0d0f 0 50%);
+  --radius-card: 0px;
+  --radius-pill: 0px;
+
+  /* the site's tokens, race-night values (day: a shade lighter) */
+  --paper: #131518;
+  --paper-2: #1a1c20;
+  --paper-rgb: 19, 21, 24;
+  --ink: #f4f4f0;
+  --ink-rgb: 244, 244, 240;
+  --graphite: #a9a9a1;
+  --pine: #ff5a1f;
+  --moss: #ff7d4a;
+  --sage: #6b6b66;
+  --lichen: #23252a;
+  --aspen: #ffd400;
+  --aspen-ink: #ffd400;
+  --snow: #f4f4f0;
+  --accent: #ff5a1f;
+  --on-accent: #0c0d0f;
+  --line: rgba(244, 244, 240, 0.14);
+  --line-strong: rgba(244, 244, 240, 0.32);
+  --card: rgba(27, 29, 33, 0.8);
+  --card-solid: #1b1d21;
+  --veil: rgba(19, 21, 24, 0.86);
+  --live: #3ddc84;
+  --warn: #ffd400;
+  --band: #0a0b0c;
+  --band-2: #121316;
+  --band-ink: #f4f4f0;
+  --band-ink-rgb: 244, 244, 240;
+  --band-graphite: #a9a9a1;
+  --band-line: rgba(244, 244, 240, 0.14);
+  --band-accent: #ff5a1f;
+  --grad-accent: linear-gradient(90deg, #ff5a1f 0%, #ff8a1f 45%, #ffd400 100%);
+  color-scheme: dark;
+}
+
+html[data-theme='night'] .pk-page {
+  --paper: #0c0d0f;
+  --paper-2: #121316;
+  --paper-rgb: 12, 13, 15;
+  --card: rgba(20, 21, 24, 0.82);
+  --card-solid: #141518;
+  --veil: rgba(12, 13, 15, 0.86);
+  --lichen: #1b1c20;
+}
+
+/* this menu has nine links; the shared stagger stops at six */
+.pk-page .menu__links a:nth-child(7) {
+  animation-delay: 0.38s;
+}
+
+.pk-page .menu__links a:nth-child(8) {
+  animation-delay: 0.43s;
+}
+
+.pk-page .menu__links a:nth-child(9) {
+  animation-delay: 0.48s;
+}
+
+/* a checkered strip: under section heads, over the hero bar and the footer */
+.pk-chk {
+  height: 10px;
+  background: var(--pk-checker) 0 0 / 10px 10px;
+}
+
+/* panels here set their own display; hidden still means hidden */
+.pk-page [hidden] {
+  display: none !important;
+}
+
+/* ---------- background: the climb ---------- */
+
+.pk-climb {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* paper over the art below the hero, so text reads; the hero stays clear */
+.pk-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(var(--paper-rgb), 0.86) 0%, rgba(var(--paper-rgb), 0.5) 58%, rgba(var(--paper-rgb), 0.2) 100%);
+}
+
+/* a slim altimeter in the right-hand margin: the bar, then the height and
+   the nearest mile marker written sideways, so it never covers the content */
+.pk-gauge {
+  position: fixed;
+  right: 12px;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 4px auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 10px;
+  align-items: start;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.pk-gauge__ft,
+.pk-gauge__at {
+  grid-column: 2;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+
+.pk-gauge__track {
+  position: relative;
+  grid-row: 1 / 3;
+  width: 4px;
+  height: 100%;
+  min-height: 200px;
+  background: var(--line);
+}
+
+.pk-gauge__track i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--climb, 0) * 100%);
+  background: var(--ink);
+  transition: height 0.2s linear;
+}
+
+.pk-gauge__ft {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pk-gauge__at {
+  font-size: 10px;
+  color: var(--graphite);
+}
+
+main,
+.pk-band {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- shared bits ---------- */
+
+.pk-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 3px 8px;
+  background: var(--pk-yellow);
+  color: #0c0d0f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pk-code i {
+  font-style: normal;
+  color: #0c0d0f;
+}
+
+.pk-panel {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  background: rgba(var(--paper-rgb), 0.92);
+  box-shadow: 6px 6px 0 var(--pk-shadow);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.pk-note {
+  color: var(--graphite);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.pk-note a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pk-sub {
+  font-family: var(--pk-display);
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.pk-lead {
+  font-size: var(--fs-lead);
+  line-height: 1.5;
+}
+
+/* the CTA bar: solid, notched at one corner like a pixel cut */
+.pk-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  min-height: 48px;
+  padding: 0 26px;
+  border: 0;
+  background: var(--pk-orange);
+  color: #0c0d0f;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - var(--pk-notch)) 0, 100% var(--pk-notch), 100% 100%, var(--pk-notch) 100%, 0 calc(100% - var(--pk-notch)));
+  cursor: pointer;
+  transition:
+    background-color 0.25s var(--ease),
+    color 0.25s var(--ease);
+}
+
+.pk-cta:hover,
+.pk-cta:focus-visible {
+  background: var(--pk-yellow);
+  color: #0c0d0f;
+}
+
+.pk-cta:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.pk-cta[aria-busy='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.pk-cta--big {
+  width: 100%;
+  min-height: 56px;
+  font-size: 13px;
+}
+
+.pk-flag {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border: 2px solid var(--pk-flag-ink);
+  background: var(--pk-flag);
+  color: var(--pk-flag-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  box-shadow: 2px 2px 0 var(--pk-flag-ink);
+}
+
+/* section heads: code, big blocky title, a link on the right */
+.pk-sec {
+  padding-top: clamp(80px, 12vw, 150px);
+}
+
+.pk-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'code more'
+    'title more';
+  align-items: end;
+  position: relative;
+  gap: 10px 24px;
+  padding-bottom: 24px;
+  margin-bottom: 32px;
+}
+
+/* the finish line under every section head */
+.pk-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  background: var(--pk-checker) 0 0 / 10px 10px;
+}
+
+.pk-head .pk-code {
+  grid-area: code;
+  justify-self: start;
+}
+
+.pk-title {
+  grid-area: title;
+  font-family: var(--pk-display);
+  font-size: clamp(38px, 6.4vw, 92px);
+  font-weight: 900;
+  line-height: 0.92;
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  text-shadow: 4px 4px 0 var(--pk-glow);
+}
+
+.pk-more {
+  grid-area: more;
+  align-self: end;
+  padding-bottom: 6px;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pk-more:hover span,
+.pk-more:focus-visible span {
+  display: inline-block;
+  transform: translate(2px, -2px);
+}
+
+/* ---------- hero ---------- */
+
+.pk-hero {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 100svh;
+  padding: calc(var(--nav-top, 80px) + 40px) var(--sec-pad) 28px;
+}
+
+.pk-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 30%, rgba(var(--paper-rgb), 0.78) 78%, rgba(var(--paper-rgb), 0.92) 100%);
+}
+
+.pk-hero__slides {
+  display: grid;
+  align-items: end;
+}
+
+.pk-slide {
+  grid-area: 1 / 1;
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  max-width: 1100px;
+  padding-bottom: 28px;
+  opacity: 0;
+  visibility: hidden;
+  /* the old slide clears first, then the new one comes in: no overlap */
+  transition:
+    opacity 0.22s linear,
+    visibility 0s linear 0.22s;
+}
+
+.pk-slide.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.4s var(--ease) 0.22s;
+}
+
+.pk-slide__kicker {
+  padding: 4px 10px;
+  background: var(--pk-flag);
+  color: var(--pk-flag-ink);
+  font-weight: 700;
+}
+
+.pk-slide__title {
+  font-family: var(--pk-display);
+  font-size: clamp(64px, 14vw, 230px);
+  font-weight: 900;
+  line-height: 0.84;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  text-shadow:
+    5px 5px 0 var(--pk-orange),
+    10px 10px 0 rgba(0, 0, 0, 0.6);
+  hyphens: manual;
+}
+
+.pk-slide__title > span {
+  display: inline-block;
+}
+
+.pk-slide__title--time {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.pk-slide__sub {
+  max-width: 56ch;
+  font-size: var(--fs-lead);
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-slide.is-on .pk-slide__title > span,
+  .pk-slide.is-on .pk-slide__title--time {
+    animation: pk-rise 0.7s var(--ease) 0.22s both;
+  }
+
+  .pk-slide.is-on .pk-slide__title > span:nth-child(2) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes pk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.25em);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 -20% 0);
+  }
+}
+
+.pk-hero__bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.pk-segs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  flex: 1;
+}
+
+.pk-segs button {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 0;
+  border: 0;
+  background: none;
+  color: var(--graphite);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pk-segs button i {
+  position: relative;
+  display: block;
+  height: 4px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+
+.pk-segs button i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--pk-orange);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.pk-segs button.is-done i::after,
+.pk-segs button[aria-current='true'] i::after {
+  transform: scaleX(1);
+}
+
+.pk-segs button.is-run i::after {
+  animation: pk-seg 7s linear both;
+}
+
+.pk-segs button.is-hold i::after {
+  animation-play-state: paused;
+}
+
+@keyframes pk-seg {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.pk-segs button[aria-current='true'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.pk-segs button:focus-visible {
+  outline: 2px solid var(--pk-flag);
+  outline-offset: 4px;
+}
+
+.pk-segs .mono {
+  font-size: 10px;
+}
+
+.pk-hero__pause {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.pk-hero__scroll {
+  position: absolute;
+  right: var(--sec-pad);
+  top: calc(var(--nav-top, 80px) + 40px);
+  font-size: 10px;
+  color: var(--graphite);
+  writing-mode: vertical-rl;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-hero__scroll span {
+    display: inline-block;
+    animation: pk-bob 1.6s steps(2) infinite;
+  }
+}
+
+@keyframes pk-bob {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+/* ---------- PP—01 explore the peak ---------- */
+
+.pk-map {
+  position: relative;
+  height: clamp(560px, 84vh, 880px);
+  border: 2px solid var(--ink);
+  background: rgba(var(--paper-rgb), 0.94);
+  box-shadow: 8px 8px 0 var(--pk-shadow);
+  overflow: hidden;
+}
+
+.pk-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pk-map__over {
+  position: absolute;
+  left: clamp(16px, 3vw, 36px);
+  top: clamp(16px, 3vw, 36px);
+  z-index: 3;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  max-width: min(420px, calc(100% - 32px));
+}
+
+.pk-map__title {
+  font-family: var(--pk-display);
+  font-size: clamp(40px, 6.6vw, 104px);
+  font-weight: 900;
+  line-height: 0.88;
+  text-transform: uppercase;
+  text-shadow:
+    3px 3px 0 var(--paper),
+    -2px -2px 0 var(--paper),
+    7px 7px 0 var(--pk-shadow);
+}
+
+.pk-map__list {
+  display: grid;
+  max-height: min(46vh, 420px);
+  width: min(360px, calc(100vw - 64px));
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  box-shadow: 6px 6px 0 var(--pk-shadow);
+}
+
+.pk-map__list button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'flag name' 'flag mi';
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 8px;
+  border: 0;
+  border-bottom: 1px dotted var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pk-map__list button:hover,
+.pk-map__list button:focus-visible {
+  background: rgba(var(--ink-rgb), 0.06);
+}
+
+.pk-map__list .pk-flag {
+  grid-area: flag;
+}
+
+.pk-map__li-name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.pk-map__li-mi {
+  grid-area: mi;
+  font-size: 10px;
+  color: var(--graphite);
+}
+
+.pk-map__flags {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pk-map__flag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--ease),
+    background-color 0.2s var(--ease);
+}
+
+.pk-map__flag:hover,
+.pk-map__flag:focus-visible {
+  transform: translate(-50%, -50%) scale(1.15);
+  z-index: 1;
+}
+
+.pk-map__flag[aria-pressed='true'] {
+  background: var(--pk-flag-ink);
+  color: var(--pk-flag);
+  border-color: var(--pk-flag);
+  transform: translate(-50%, -50%) scale(1.2);
+  z-index: 2;
+}
+
+.pk-map__flag:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.pk-map__card {
+  position: absolute;
+  right: clamp(16px, 3vw, 36px);
+  bottom: 64px;
+  z-index: 4;
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100% - 32px));
+  padding: 18px 20px;
+  border: 2px solid var(--ink);
+  background: var(--card-solid);
+  box-shadow: 6px 6px 0 var(--pk-shadow);
+}
+
+.pk-map__card-title {
+  font-family: var(--pk-display);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.pk-map__card-title:focus {
+  outline: none;
+}
+
+.pk-map__card-ft {
+  color: var(--graphite);
+}
+
+.pk-map__card-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.pk-map__status {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  z-index: 3;
+  font-size: 10px;
+  color: var(--graphite);
+}
+
+.pk-map__legend {
+  position: absolute;
+  left: clamp(16px, 3vw, 36px);
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+  font-size: 10px;
+  background: rgba(var(--paper-rgb), 0.85);
+}
+
+.pk-map__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pk-key {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--pk-edge, var(--ink));
+}
+
+.pk-key--race {
+  color: var(--pk-wake, var(--pine));
+}
+
+.pk-key--road {
+  color: var(--pk-edge, var(--ink));
+}
+
+.pk-key--trail {
+  color: var(--pk-label, var(--graphite));
+}
+
+.pk-flag--key {
+  min-width: 18px;
+  height: 18px;
+  font-size: 9px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.pk-map__credit {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  z-index: 3;
+  font-size: 9px;
+  color: var(--graphite);
+  text-align: right;
+}
+
+.pk-map__credit a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- PP—02 drive ---------- */
+
+.pk-drive__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(20px, 4vw, 56px);
+  align-items: center;
+}
+
+.pk-drive__panel {
+  display: grid;
+  gap: 22px;
+  padding: clamp(20px, 3vw, 36px);
+}
+
+.pk-facts {
+  display: grid;
+  margin: 0;
+}
+
+.pk-facts > div {
+  display: grid;
+  grid-template-columns: 9ch 1fr;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px dotted var(--line-strong);
+}
+
+.pk-facts dt {
+  color: var(--graphite);
+}
+
+.pk-facts dd {
+  margin: 0;
+}
+
+.pk-drive__go {
+  display: grid;
+  gap: 10px;
+}
+
+.pk-drive__art {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.pk-car {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.25vw, 15px);
+  line-height: 1.15;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 var(--pk-shadow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-car {
+    animation: pk-idle 0.24s steps(2) infinite;
+  }
+}
+
+@keyframes pk-idle {
+  50% {
+    transform: translateY(1px);
+  }
+}
+
+.pk-road {
+  width: 100%;
+  height: 6px;
+  border-top: 2px solid var(--ink);
+  overflow: hidden;
+}
+
+.pk-road span {
+  display: block;
+  height: 3px;
+  margin-top: 1px;
+  background: repeating-linear-gradient(90deg, var(--pk-flag) 0 18px, transparent 18px 34px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-road span {
+    width: calc(100% + 34px);
+    animation: pk-lane 0.5s linear infinite;
+  }
+}
+
+@keyframes pk-lane {
+  to {
+    transform: translateX(-34px);
+  }
+}
+
+.pk-drive__mile {
+  font-size: 10px;
+  color: var(--graphite);
+  text-align: center;
+}
+
+.pk-drive__mile span {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---------- PP—03 race ---------- */
+
+.pk-count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  padding: clamp(18px, 3vw, 32px);
+  margin-bottom: 40px;
+}
+
+.pk-count__date {
+  font-family: var(--pk-display);
+  font-size: clamp(24px, 3.4vw, 44px);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  margin: 6px 0 8px;
+}
+
+.pk-count__clock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(64px, auto));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* the countdown as a timing board: black cells, yellow digits */
+.pk-count__clock li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 10px;
+  border: 1px solid rgba(255, 212, 0, 0.35);
+  background: #050506;
+  color: var(--pk-yellow);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+.pk-count__clock b {
+  font-family: var(--font-mono);
+  font-size: clamp(28px, 4vw, 52px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px rgba(255, 212, 0, 0.45);
+}
+
+.pk-count__clock .mono {
+  color: var(--ink);
+}
+
+.pk-count__clock .mono {
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+.pk-count.is-past .pk-count__clock {
+  display: none;
+}
+
+.pk-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 0 0 40px;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-stats li {
+  padding: 16px 0 22px;
+  border-top: 3px solid var(--pk-orange);
+}
+
+.pk-stat__v {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.pk-stat__v b {
+  font-family: var(--pk-display);
+  font-size: clamp(36px, 4.6vw, 68px);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-stat__v small {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.pk-stat__k {
+  margin-top: 6px;
+  color: var(--graphite);
+  font-size: 11px;
+}
+
+.pk-records {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0 0 56px;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-records li {
+  display: grid;
+  gap: 6px;
+  padding: 18px 20px;
+}
+
+.pk-records__t {
+  font-family: var(--font-mono);
+  font-size: clamp(32px, 3.6vw, 50px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--pk-yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-records li {
+  border-left: 4px solid var(--pk-orange);
+}
+
+/* rails: a strip of cards that scrolls sideways */
+.pk-rail__head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: end;
+  gap: 8px 24px;
+  margin-bottom: 18px;
+}
+
+.pk-rail--ts .pk-rail__head {
+  grid-template-columns: 1fr auto;
+}
+
+.pk-rail__btns {
+  display: flex;
+  gap: 8px;
+}
+
+.pk-rail__btns .icon-btn {
+  border-radius: 0;
+}
+
+.pk-rail__btns .icon-btn:disabled {
+  opacity: 0.35;
+  transform: none;
+}
+
+.pk-rail__track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(250px, 290px);
+  gap: 16px;
+  margin: 0;
+  padding: 4px 8px 22px 4px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink) transparent;
+}
+
+.pk-rail__track:focus-visible {
+  outline: 2px solid var(--pk-flag);
+  outline-offset: 4px;
+}
+
+.pk-rail__track > li {
+  scroll-snap-align: start;
+}
+
+.pk-corner,
+.pk-ts {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 210px;
+  padding: 18px;
+  border: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  box-shadow: 5px 5px 0 var(--pk-shadow);
+}
+
+.pk-corner__n {
+  color: var(--pk-flag-ink);
+  background: var(--pk-flag);
+  justify-self: start;
+  padding: 2px 6px;
+  font-weight: 700;
+}
+
+.pk-corner__name {
+  font-family: var(--pk-display);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.pk-corner__note,
+.pk-ts__note {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--graphite);
+}
+
+.pk-ts__year {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pk-ts__tag {
+  padding: 1px 6px;
+  border: 1px solid var(--ink);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.pk-ts__time {
+  font-family: var(--font-mono);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-ts__who {
+  font-weight: 600;
+}
+
+.pk-ts__car {
+  font-size: 10px;
+  color: var(--graphite);
+}
+
+.pk-ts--gap {
+  border-style: dashed;
+  background: rgba(var(--paper-rgb), 0.7);
+  box-shadow: none;
+}
+
+.pk-ts--record {
+  background: var(--pk-orange);
+  color: #0c0d0f;
+  border-color: var(--pk-orange);
+}
+
+.pk-ts--record .pk-ts__car,
+.pk-ts--record .pk-ts__note {
+  color: rgba(12, 13, 15, 0.82);
+}
+
+.pk-ts--record .pk-ts__tag {
+  border-color: #0c0d0f;
+  background: #0c0d0f;
+  color: var(--pk-yellow);
+}
+
+.pk-ts__time {
+  color: var(--pk-yellow);
+}
+
+.pk-ts--record .pk-ts__time {
+  color: #0c0d0f;
+}
+
+/* a record car's photo across the top of its card */
+.pk-ts--ph {
+  padding-top: 0;
+}
+
+.pk-ts__ph {
+  aspect-ratio: 16 / 9;
+  margin: 0 -18px 6px;
+}
+
+.pk-ts--next {
+  border: 2px dashed var(--ink);
+}
+
+/* ---------- PP—05 watch ---------- */
+
+.pk-video {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.pk-video__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border: 2px solid var(--ink);
+  background: var(--band, #101820);
+  box-shadow: 8px 8px 0 var(--pk-shadow);
+  overflow: hidden;
+}
+
+.pk-video__frame canvas,
+.pk-video__frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.pk-video__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  border: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.45));
+  color: #fff;
+  cursor: pointer;
+}
+
+.pk-video__btn {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  background: var(--pk-flag);
+  color: var(--pk-flag-ink);
+  font-size: 32px;
+  border: 3px solid var(--pk-flag-ink);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.5);
+  transition: transform 0.25s var(--ease);
+}
+
+.pk-video__play .mono {
+  padding: 3px 8px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 11px;
+}
+
+.pk-video__play:hover .pk-video__btn,
+.pk-video__play:focus-visible .pk-video__btn {
+  transform: scale(1.08);
+}
+
+.pk-video__play:focus-visible {
+  outline: 3px solid var(--pk-flag);
+  outline-offset: -6px;
+}
+
+.pk-video__info {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: clamp(18px, 2.4vw, 28px);
+}
+
+/* ---------- PP—06 kings ---------- */
+
+.pk-kings-wrap {
+  display: grid;
+  gap: 18px;
+  padding: clamp(18px, 3vw, 32px);
+}
+
+.pk-kings {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-king {
+  display: grid;
+  grid-template-columns: 4ch minmax(10ch, 16ch) minmax(0, 1fr) 3ch auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px dotted var(--line-strong);
+}
+
+/* a timing tower: position in a yellow box */
+.pk-king__pos {
+  justify-self: start;
+  min-width: 3.2ch;
+  padding: 2px 4px;
+  background: var(--pk-yellow);
+  color: #0c0d0f;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pk-king:first-child .pk-king__pos {
+  background: var(--pk-orange);
+}
+
+.pk-king__name {
+  font-weight: 600;
+}
+
+.pk-king__bar {
+  color: var(--pine);
+  letter-spacing: 0.1em;
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+html[data-theme='night'] .pk-king__bar {
+  color: var(--pk-flag);
+}
+
+.pk-king__n {
+  font-size: 18px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.pk-king__yrs {
+  font-size: 10px;
+  color: var(--graphite);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .js .pk-kings-wrap .pk-king__bar {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 0.9s steps(10) calc(var(--i) * 80ms + 0.2s);
+  }
+
+  .js .pk-kings-wrap.is-in .pk-king__bar {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ---------- PP—07 hall of fame ---------- */
+
+.pk-hall__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 22px;
+}
+
+.pk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pk-chips .chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pk-chips .chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.pk-chips .chip:focus-visible {
+  outline: 2px solid var(--pk-flag);
+  outline-offset: 2px;
+}
+
+.pk-hall__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-hof {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-strong);
+  border-top: 4px solid var(--ink);
+  background: var(--card-solid);
+}
+
+.pk-hof[data-y='2027'] {
+  border-top-color: var(--pk-flag);
+}
+
+.pk-hof__class {
+  font-size: 10px;
+  color: var(--graphite);
+}
+
+.pk-hof__name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pk-hof__life {
+  font-size: 10px;
+}
+
+.pk-hof__note {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--graphite);
+}
+
+/* ---------- PP—08 colorado ---------- */
+
+.pk-tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-track {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  box-shadow: 5px 5px 0 var(--pk-shadow);
+}
+
+.pk-track__code {
+  font-size: 10px;
+  color: var(--graphite);
+}
+
+.pk-track__name {
+  font-family: var(--pk-display);
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.pk-track__kind {
+  font-size: 11px;
+}
+
+.pk-track__note {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--graphite);
+}
+
+.pk-events {
+  display: grid;
+  gap: 14px;
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.pk-events__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-events__list li {
+  display: grid;
+  grid-template-columns: 11ch minmax(0, 18rem) 1fr;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px dotted var(--line-strong);
+}
+
+.pk-sources {
+  margin-top: 28px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  background: rgba(var(--paper-rgb), 0.85);
+}
+
+.pk-sources summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+}
+
+.pk-sources summary::-webkit-details-marker {
+  display: none;
+}
+
+.pk-sources[open] summary span {
+  transform: rotate(45deg);
+}
+
+.pk-sources ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.pk-sources a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pk-band {
+  margin-top: clamp(80px, 12vw, 150px);
+}
+
+/* ---------- photo plates: characters first, the photograph on hover, focus or tap ---------- */
+
+.pk-ph {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  background: #08090a;
+}
+
+.pk-ph__ascii,
+.pk-ph__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pk-ph__photo {
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+}
+
+.pk-ph:is(:hover, :focus-visible, .is-shown) .pk-ph__photo {
+  opacity: 1;
+}
+
+.pk-ph:focus-visible {
+  outline: 3px solid var(--pk-yellow);
+  outline-offset: 2px;
+}
+
+.pk-ph.is-missing::before {
+  content: 'Photo not available offline';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--graphite);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pk-ph__credit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 3px 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #d8d8d2;
+  font-size: 9px;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.pk-ph__credit a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* the hero: one race photo behind each slide, fading out under the words */
+.pk-hero__ph {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: transparent;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.3) 26%, #000 58%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.3) 26%, #000 58%);
+}
+
+.pk-slide__credit {
+  position: absolute;
+  right: var(--sec-pad);
+  bottom: 74px;
+  z-index: 1;
+  max-width: min(520px, 60vw);
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #d8d8d2;
+  font-size: 9px;
+  text-align: right;
+}
+
+.pk-slide__credit a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pk-slide:not(.is-on) .pk-slide__credit {
+  visibility: hidden;
+}
+
+.pk-hero__bar {
+  position: relative;
+  padding-top: 18px;
+}
+
+.pk-hero__bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background: var(--pk-checker) 0 0 / 8px 8px;
+  opacity: 0.85;
+}
+
+/* PP—06: the film's poster is the road it was shot on */
+.pk-video__frame .pk-video__ph {
+  position: absolute;
+  inset: 0;
+}
+
+.pk-video__frame .pk-ph__credit {
+  z-index: 2;
+}
+
+/* the footer's mountains, out of the forest colours */
+.pk-band .band__art {
+  filter: saturate(0.18) contrast(1.05);
+}
+
+.pk-band::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 2;
+  height: 10px;
+  background: var(--pk-checker) 0 0 / 10px 10px;
+}
+
+/* PP—02: the summit from the road */
+.pk-drive__ph {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--pk-glow);
+}
+
+/* PP—04: the photo wall */
+.pk-wall__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-wall__item {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+/* panoramas take the whole row, at any column count */
+.pk-wall__item--wide {
+  grid-column: 1 / -1;
+}
+
+.pk-wall__fig {
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line-strong);
+  box-shadow: 5px 5px 0 var(--pk-shadow);
+  cursor: pointer;
+}
+
+/* (a height, not a ratio with a minimum: that would widen the page on a phone) */
+.pk-wall__item--wide .pk-wall__fig {
+  width: 100%;
+  aspect-ratio: auto;
+  height: clamp(180px, 30vw, 440px);
+}
+
+.pk-wall__tag {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+  padding: 2px 6px;
+  background: var(--pk-yellow);
+  color: #0c0d0f;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pk-wall__title {
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.pk-wall__note {
+  color: var(--graphite);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.pk-wall__credit {
+  margin-top: 2px;
+  color: var(--graphite);
+  font-size: 10px;
+}
+
+.pk-wall__credit a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* a wide view near the top, across the page */
+.pk-pano {
+  height: clamp(220px, 34vw, 460px);
+  margin: clamp(80px, 12vw, 150px) 0 0;
+  border-block: 2px solid var(--ink);
+  cursor: pointer;
+}
+
+.pk-pano__cap {
+  position: absolute;
+  left: var(--sec-pad);
+  right: var(--sec-pad);
+  bottom: 12px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 8px 20px;
+  pointer-events: none;
+}
+
+.pk-pano__cap .kicker {
+  padding: 4px 10px;
+  background: var(--pk-yellow);
+  color: #0c0d0f;
+  font-weight: 700;
+}
+
+.pk-pano__credit {
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #d8d8d2;
+  font-size: 9px;
+  pointer-events: auto;
+}
+
+.pk-pano__credit a {
+  color: #fff;
+  text-decoration: underline;
+}
+
+/* PP—09: track cards, photo or outline */
+.pk-track__media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  margin: -18px -20px 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-strong);
+  background:
+    linear-gradient(rgba(255, 90, 31, 0.06), transparent 60%),
+    #0a0b0c;
+}
+
+.pk-track__map {
+  position: absolute;
+  inset: 8px 8px 22px;
+  width: calc(100% - 16px);
+  height: calc(100% - 30px);
+  color: var(--ink);
+}
+
+.pk-track--ph .pk-track__map {
+  inset: auto 8px 24px auto;
+  z-index: 1;
+  width: 38%;
+  height: 46%;
+  padding: 4px;
+  border: 1px solid rgba(244, 244, 240, 0.4);
+  background: rgba(8, 9, 10, 0.82);
+  pointer-events: none;
+}
+
+.pk-track:not(.pk-track--ph) .pk-track__media .pk-ph__credit {
+  background: transparent;
+  color: var(--graphite);
+}
+
+/* ---------- PP—01 in 3D ---------- */
+
+.pk-map--3d {
+  background: linear-gradient(180deg, #0b1626 0%, #1f3a5a 48%, #5d7b97 72%, #1a1c20 100%);
+}
+
+.pk-map--3d[data-sky='night'] {
+  background: linear-gradient(180deg, #030407 0%, #070b14 55%, #121a29 78%, #0c0d0f 100%);
+}
+
+.pk-map--3d[data-view='summit'] {
+  background: linear-gradient(180deg, #0d1b31 0%, #2b4b70 52%, #8aa4bd 74%, #2a2a2a 100%);
+}
+
+.pk-map--3d[data-view='summit'][data-sky='night'] {
+  background: linear-gradient(180deg, #020306 0%, #060a13 58%, #1a2234 76%, #0c0d0f 100%);
+}
+
+.pk-map__gl {
+  cursor: grab;
+}
+
+.pk-map__gl:focus-visible {
+  outline: 3px solid var(--pk-yellow);
+  outline-offset: -3px;
+}
+
+.pk-map--3d.is-dragging .pk-map__gl {
+  cursor: grabbing;
+}
+
+.pk-map--3d .pk-map__title {
+  text-shadow:
+    3px 3px 0 #0c0d0f,
+    -2px -2px 0 #0c0d0f,
+    7px 7px 0 var(--pk-orange);
+}
+
+.pk-views {
+  display: inline-flex;
+  border: 2px solid var(--ink);
+  background: rgba(12, 13, 15, 0.8);
+}
+
+.pk-views__btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pk-views__btn[aria-pressed='true'] {
+  background: var(--ink);
+  color: #0c0d0f;
+}
+
+.pk-views__btn:focus-visible {
+  outline: 3px solid var(--pk-yellow);
+  outline-offset: 2px;
+}
+
+/* flags stand on the road on a short pole */
+.pk-map--3d .pk-map__flag {
+  left: 0;
+  top: 0;
+  translate: -50% calc(-100% - 16px);
+  transform: none;
+  transition:
+    scale 0.2s var(--ease),
+    background-color 0.2s var(--ease);
+}
+
+.pk-map--3d .pk-map__flag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background: var(--pk-flag);
+  box-shadow: 1px 0 0 #0c0d0f;
+}
+
+.pk-map--3d .pk-map__flag:hover,
+.pk-map--3d .pk-map__flag:focus-visible {
+  scale: 1.15;
+}
+
+.pk-map--3d .pk-map__flag[aria-pressed='true'] {
+  scale: 1.2;
+}
+
+/* the record-pace runner on the photo: a car's light going up the course */
+.pk-map__runner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #0c0d0f;
+  border-radius: 50%;
+  background: var(--pk-yellow);
+  box-shadow:
+    0 0 0 3px rgba(255, 212, 0, 0.35),
+    0 0 18px 6px rgba(255, 90, 31, 0.6);
+  pointer-events: none;
+}
+
+.pk-map__runner.is-home {
+  background: #fff;
+}
+
+.pk-views--look .pk-views__btn {
+  min-height: 32px;
+  font-size: 10px;
+}
+
+.pk-map__flag--chk {
+  background: var(--pk-checker) 0 0 / 8px 8px;
+  color: #0c0d0f;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff;
+}
+
+.pk-key--chk {
+  color: var(--ink);
+}
+
+.pk-map__labels {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pk-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% calc(-100% - 4px);
+  display: grid;
+  justify-items: center;
+  padding: 3px 7px 4px;
+  border-bottom: 2px solid var(--pk-yellow);
+  background: rgba(8, 9, 10, 0.78);
+  color: #f4f4f0;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pk-label::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 6px;
+  background: var(--pk-yellow);
+}
+
+.pk-label i {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--pk-yellow);
+}
+
+.pk-label--town {
+  border-bottom-color: var(--pk-orange);
+}
+
+.pk-label--town i {
+  color: #ffb08c;
+}
+
+.pk-map__hint {
+  position: absolute;
+  right: 18px;
+  top: 34px;
+  z-index: 3;
+  padding: 2px 6px;
+  background: rgba(12, 13, 15, 0.7);
+  color: var(--graphite);
+  font-size: 10px;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+
+.pk-map__hint.is-loud {
+  background: var(--pk-yellow);
+  color: #0c0d0f;
+}
+
+.pk-map--3d .pk-map__status {
+  padding: 2px 6px;
+  background: rgba(12, 13, 15, 0.7);
+  color: var(--ink);
+}
+
+.pk-map--3d .pk-map__legend,
+.pk-map--3d .pk-map__credit {
+  background: rgba(12, 13, 15, 0.8);
+  color: #d8d8d2;
+}
+
+.pk-map--3d .pk-map__credit {
+  padding: 2px 6px;
+}
+
+/* the key sits over the credit line, never on it */
+@media (min-width: 701px) {
+  .pk-map--3d .pk-map__legend {
+    bottom: 40px;
+  }
+}
+
+.pk-map--3d .pk-map__credit a {
+  color: #fff;
+}
+
+/* ---------- the car's dashboard, inside the walk dialog ---------- */
+
+.walk--car .walk__dash {
+  position: absolute;
+  left: 16px;
+  bottom: 30px;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'wheel gauge' 'wheel dial';
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  background: rgba(var(--paper-rgb), 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.walk__wheel {
+  grid-area: wheel;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--ink);
+  transform: rotate(var(--steer, 0deg));
+  transition: transform 0.12s linear;
+}
+
+.walk__gauge {
+  grid-area: gauge;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.walk__gauge b {
+  font-family: var(--font-mono);
+  font-size: 40px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.walk__gauge small {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.walk__blocks {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: -0.05em;
+  color: #d9541a;
+}
+
+html[data-theme='night'] .walk__blocks {
+  color: #ff9a4a;
+}
+
+.walk__dial {
+  grid-area: dial;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 2px 14px;
+  margin: 0;
+  font-size: 10px;
+}
+
+.walk__dial dt {
+  color: var(--graphite);
+}
+
+.walk__dial dd {
+  margin: 0;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* race pace: the clock, a timing-screen strip under the dials */
+.walk--car .walk__dash:has(.walk__clock:not([hidden])) {
+  grid-template-areas: 'wheel gauge' 'wheel dial' 'wheel clock';
+}
+
+.walk__clock {
+  grid-area: clock;
+  margin: 4px 0 0;
+  padding: 3px 8px;
+  background: #050506;
+  border-left: 4px solid var(--pk-orange);
+  color: var(--pk-yellow);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.walk--car .walk__pace[aria-pressed='true'] {
+  background: var(--pk-orange);
+  border-color: var(--pk-orange);
+  color: #0c0d0f;
+}
+
+/* ---------- smaller screens ---------- */
+
+@media (max-width: 1100px) {
+  .pk-gauge {
+    display: none;
+  }
+
+  /* the dash moves to the middle, just above the buttons; the sign card
+     moves up above it */
+  .walk--car .walk__dash {
+    left: 50%;
+    bottom: 80px;
+    grid-template-columns: auto auto;
+    grid-template-areas: 'gauge dial';
+    padding: 6px 12px;
+    transform: translateX(-50%);
+  }
+
+  .walk--car .walk__dash:has(.walk__clock:not([hidden])) {
+    grid-template-areas: 'gauge dial' 'clock clock';
+  }
+
+  .walk--car .walk__wheel {
+    display: none;
+  }
+
+  .walk--car .walk__gauge b {
+    font-size: 30px;
+  }
+
+  .walk--car .walk__card {
+    bottom: 150px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pk-drive__grid,
+  .pk-video {
+    grid-template-columns: 1fr;
+  }
+
+  .pk-drive__art {
+    order: -1;
+  }
+
+  .pk-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pk-records {
+    grid-template-columns: 1fr;
+  }
+
+  .pk-count {
+    grid-template-columns: 1fr;
+  }
+
+  .pk-rail__head {
+    grid-template-columns: 1fr auto;
+  }
+
+  .pk-rail__head .pk-note {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .pk-veil {
+    background: rgba(var(--paper-rgb), 0.7);
+  }
+}
+
+@media (max-width: 700px) {
+  /* the photo sits in the top half, the words under it */
+  .pk-hero__ph {
+    bottom: 38%;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
+  }
+
+  .pk-slide__credit {
+    top: calc(var(--nav-top, 80px) + 56px);
+    bottom: auto;
+    max-width: calc(100% - 2 * var(--sec-pad));
+  }
+
+  .pk-views__btn {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+
+  /* bottom up: the credit, the key, the hint */
+  .pk-map--3d .pk-map__legend {
+    bottom: 46px;
+  }
+
+  .pk-map__hint {
+    top: auto;
+    right: 8px;
+    bottom: 116px;
+    font-size: 9px;
+  }
+
+  .pk-map--3d .pk-map__over {
+    gap: 10px;
+  }
+
+  .pk-label {
+    font-size: 10px;
+  }
+
+  .pk-head {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'code' 'title' 'more';
+  }
+
+  .pk-more {
+    padding-bottom: 0;
+  }
+
+  .pk-hero__bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pk-segs .mono {
+    display: none;
+  }
+
+  .pk-segs button {
+    min-height: 24px;
+  }
+
+  .pk-hero__pause {
+    align-self: flex-end;
+  }
+
+  .pk-hero__scroll {
+    display: none;
+  }
+
+  .pk-map {
+    height: 680px;
+  }
+
+  .pk-map__list {
+    max-height: 300px;
+  }
+
+  .pk-map__card {
+    left: 12px;
+    right: 12px;
+    bottom: 76px;
+    width: auto;
+  }
+
+  .pk-map__legend {
+    left: 8px;
+    right: 8px;
+    bottom: 26px;
+    gap: 4px 10px;
+    font-size: 9px;
+  }
+
+  .pk-map__credit {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    padding: 2px 4px;
+    text-align: left;
+    font-size: 9px;
+    background: rgba(var(--paper-rgb), 0.9);
+  }
+
+  .pk-map__flag {
+    min-width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+
+  .pk-count__clock {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pk-facts > div {
+    grid-template-columns: 7ch 1fr;
+  }
+
+  .pk-king {
+    grid-template-columns: 3.5ch minmax(0, 1fr) auto;
+    grid-template-areas: 'pos name n' 'pos bar yrs';
+    row-gap: 4px;
+  }
+
+  .pk-king__pos {
+    grid-area: pos;
+  }
+
+  .pk-king__name {
+    grid-area: name;
+  }
+
+  .pk-king__bar {
+    grid-area: bar;
+    font-size: 14px;
+  }
+
+  .pk-king__n {
+    grid-area: n;
+  }
+
+  .pk-king__yrs {
+    grid-area: yrs;
+    text-align: right;
+  }
+
+  .pk-events__list li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .walk--car .walk__dash {
+    bottom: 88px; /* the buttons sit higher here: the credit wraps */
+    width: max-content;
+    max-width: calc(100% - 16px);
+    grid-template-columns: auto;
+    grid-template-areas: 'gauge' 'dial';
+    justify-items: center;
+    padding: 6px 10px;
+  }
+
+  .walk--car .walk__gauge b {
+    font-size: 24px;
+  }
+
+  .walk--car .walk__blocks {
+    font-size: 10px;
+  }
+
+  .walk--car .walk__dial {
+    gap: 0 10px;
+    font-size: 9px;
+  }
+
+  .walk--car .walk__dial dd {
+    max-width: 12ch;
+  }
+
+  .walk--car .walk__card {
+    bottom: 170px;
+  }
+}

@@ -1,0 +1,219 @@
+/* Sound mixer (src/modules/mixer.js): a panel of level sliders, opened from
+   the button beside the sound toggle, the site menu (phones) or the walk's
+   toolbar. Loaded by mixer.js itself, so no page has to link it. */
+
+.mixer-btn svg,
+.menu__mixer svg {
+  display: block;
+}
+
+/* phones: the nav has room for four round buttons only; the mixer is in the menu */
+@media (max-width: 720px) {
+  .nav__actions .mixer-btn {
+    display: none;
+  }
+}
+
+.menu__mixer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mixer {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--nav-top, 24px) + 58px);
+  right: var(--pad, 24px);
+  z-index: 200;
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  margin: 0;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card, 14px);
+  background: var(--card-solid, #f6f8f4);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+}
+
+.mixer[hidden] {
+  display: none;
+}
+
+/* over the walk: under its toolbar */
+.mixer--in-dialog {
+  top: 74px;
+  right: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mixer:popover-open {
+    animation: mixer-in 0.28s var(--ease, ease-out);
+  }
+}
+
+@keyframes mixer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.mixer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.mixer__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.mixer__icon svg {
+  display: block;
+}
+
+.mixer__close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mixer__close:hover {
+  border-color: var(--ink);
+}
+
+.mixer__off {
+  margin: 0 0 10px;
+  font-size: var(--fs-mono, 11px);
+  letter-spacing: 0.06em;
+  color: var(--graphite);
+}
+
+.mixer__on {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.mixer__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mixer__row {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.mixer__row label {
+  grid-column: 1 / -1;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono, 11px);
+  letter-spacing: var(--track-mono, 0.14em);
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+
+.mixer__row--master {
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mixer__row--master label {
+  color: var(--ink);
+}
+
+.mixer__row input[type='range'] {
+  width: 100%;
+  height: 28px; /* a comfortable target for a thumb */
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.mixer__row output {
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mixer__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.mixer__foot p {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--graphite);
+}
+
+.mixer__reset {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.mixer__reset:hover {
+  border-color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .mixer {
+    top: auto;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .mixer--in-dialog {
+    top: auto;
+    bottom: 12px;
+  }
+}

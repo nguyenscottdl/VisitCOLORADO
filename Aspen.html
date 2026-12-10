@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day" class="op">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Aspen — Earth, Wind &amp; Fire Music Library</title>
+<meta name="description" content="Aspen's sub-site, staged as an opera house for records: the Maroon Bells trail, live mountain weather and a vinyl library of Colorado and Denver albums plus rock and roll of the Americas, drawn in characters.">
+<meta name="theme-color" content="#2b170b">
+<link rel="icon" type="image/x-icon" href="Assets/Icons/site_favicon/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="Assets/Icons/site_favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="Assets/Icons/site_favicon/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="Assets/Icons/site_favicon/apple-touch-icon.png">
+<link rel="manifest" href="Assets/Icons/site_favicon/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://itunes.apple.com" crossorigin>
+<link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
+<!-- the same font request as Denver.html: Cormorant Garamond is the house serif -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
+<link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  /* Theme and season before first paint, shared with the main site: stored
+     choice, else Colorado local time (06–18 = day) and the Colorado calendar. */
+  (function () {
+    var d = document.documentElement, t = null, s = null, now = new Date();
+    try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') {
+      var h = 12;
+      try { h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(now); } catch (e) {}
+      t = h >= 6 && h < 18 ? 'day' : 'night';
+    }
+    if (!/^(autumn|winter|spring|summer)$/.test(s || '')) {
+      var m = now.getMonth() + 1;
+      try { m = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', month: 'numeric' }).format(now); } catch (e) {}
+      s = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    }
+    d.setAttribute('data-theme', t);
+    d.setAttribute('data-season', s);
+    d.className += ' js';
+  })();
+</script>
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/sections.css">
+<link rel="stylesheet" href="src/styles/aspen.css">
+<script type="module" src="src/aspen.js"></script>
+</head>
+<body class="ew-page">
+
+<a class="skip" href="#library">Skip to the music library</a>
+
+<div class="cursor" id="cursor" aria-hidden="true">
+  <span class="cursor__ring"></span>
+  <span class="cursor__dot"></span>
+  <span class="cursor__label"></span>
+</div>
+
+<!-- ===================== NAV ===================== -->
+<header class="nav op-nav" id="nav">
+  <a class="nav__brand" href="#top" aria-label="Aspen, Earth, Wind and Fire: top of page">
+    <svg class="op-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path d="M1.5 1.5h21v21h-21z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M3.5 3.5h6.5l-3 8.5 3 8.5H3.5zM20.5 3.5H14l3 8.5-3 8.5h6.5z" fill="currentColor"/>
+    </svg>
+    <span class="nav__name">Aspen</span>
+    <span class="nav__mark" aria-hidden="true">EWF</span>
+    <span class="nav__loc">· Earth, Wind &amp; Fire</span>
+  </a>
+  <nav class="op-nav__links" aria-label="On this page">
+    <a href="#acts">Programme</a>
+    <a href="#library">The library</a>
+    <a href="#crateHome">Colorado</a>
+    <a href="#crateRock">The Americas</a>
+  </nav>
+  <div class="nav__actions">
+    <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button class="icon-btn theme-btn" id="themeToggle" type="button" aria-label="Switch to night">
+      <span class="theme-btn__glyph" aria-hidden="true">☼</span>
+    </button>
+    <button class="icon-btn season-btn" id="seasonToggle" type="button" aria-label="Season colours">
+      <span class="season-btn__glyph" aria-hidden="true">❄&#xFE0E;</span>
+      <span class="season-btn__name" aria-hidden="true"></span>
+    </button>
+    <button class="icon-btn ew-now-btn" id="nowPlaying" type="button" aria-label="Go to the music library">
+      <span class="ew-now-btn__glyph" aria-hidden="true">♪</span>
+    </button>
+    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> Rocky Mountains</a>
+    <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
+  </div>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Site menu">
+  <div class="menu__inner">
+    <div class="menu__top">
+      <span class="nav__brand"><span class="nav__name">Aspen</span> <span class="nav__loc">· Earth, Wind &amp; Fire</span></span>
+      <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
+    </div>
+    <nav class="menu__links" aria-label="Sections">
+      <a href="./"><span class="mono">RM—00</span><span class="menu__label">Rocky Mountains</span></a>
+      <a href="#earth"><span class="mono">Act I</span><span class="menu__label">Earth · <em>trails</em></span></a>
+      <a href="#wind"><span class="mono">Act II</span><span class="menu__label">Wind · <em>weather</em></span></a>
+      <a href="#library"><span class="mono">Act III</span><span class="menu__label">Fire · <em>the library</em></span></a>
+      <a href="#crateHome"><span class="mono">AS—04</span><span class="menu__label">Colorado &amp; Denver</span></a>
+      <a href="#crateRock"><span class="mono">AS—05</span><span class="menu__label">Rock of the Americas</span></a>
+    </nav>
+    <div class="menu__aside">
+      <p class="kicker">/ main site</p>
+      <a class="menu__sub" href="./">
+        <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
+        <span>Rocky Mountains</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ sub-sites</p>
+      <a class="menu__sub" href="ColoradoSprings.html">
+        <img src="Assets/Icons/icon.png" alt="" width="28" height="28">
+        <span>Colorado Springs</span>
+        <span class="mono" aria-hidden="true">↗</span>
+      </a>
+      <a class="menu__sub" href="Denver.html">
+        <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
+        <span>Denver</span>
+        <span class="mono" aria-hidden="true">↗</span>
+      </a>
+      <p class="kicker">/ local time · <span data-clock>--:--</span> MT</p>
+    </div>
+  </div>
+</dialog>
+
+<main id="main">
+
+  <!-- ===================== THE STAGE ===================== -->
+  <section class="op-hero" id="top" aria-labelledby="heroTitle">
+    <canvas class="op-hero__wood" id="heroWood" aria-hidden="true"></canvas>
+    <span class="op-hero__floor" aria-hidden="true"></span>
+    <span class="op-lamps" aria-hidden="true"></span>
+
+    <div class="op-hero__stage">
+      <p class="mono op-plate op-hero__kicker" data-units>/ Aspen · 7,908 ft · the music library · an opera house for records</p>
+      <figure class="op-frame" id="peak" data-cursor="Snow">
+        <canvas id="peakArt" aria-hidden="true"></canvas>
+        <span class="mono op-frame__tag op-frame__tag--l">AS—00 · the backdrop</span>
+        <span class="mono op-frame__tag op-frame__tag--r">Elk Mountains · CO</span>
+        <figcaption class="mono op-frame__cap" data-units>+ Maroon Bells · 14,163 ft · click to let it snow</figcaption>
+      </figure>
+      <h1 class="op-title" id="heroTitle"><span class="op-title__a">Earth, Wind</span> <span class="op-title__b">&amp; Fire.</span></h1>
+    </div>
+
+    <div class="op-hero__foot">
+      <p class="op-hero__blurb">Aspen's music library, staged as an opera house. Two crates of records, spine out: one of Colorado and Denver, and an endless one of rock and roll from across the Americas. Then out to the Maroon Bells.</p>
+      <span class="op-hero__rule" aria-hidden="true"></span>
+      <p class="mono op-plate op-board"><span class="op-board__lamp" aria-hidden="true"></span><span data-board>House open</span> <span aria-hidden="true">·</span> Aspen <span data-clock>--:--</span> MT</p>
+      <div class="op-hero__ctas">
+        <a class="pill pill--acid" href="#library">Open the library <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+        <a class="pill op-pill--plate" href="#acts">The programme <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+
+    <div class="op-curtain" aria-hidden="true">
+      <span class="op-drape op-drape--l"></span>
+      <span class="op-drape op-drape--r"></span>
+      <span class="op-tie op-tie--l"></span>
+      <span class="op-tie op-tie--r"></span>
+    </div>
+    <div class="op-valance" aria-hidden="true"></div>
+  </section>
+
+  <!-- ===================== THE PROGRAMME ===================== -->
+  <section class="op-house op-acts" id="acts" aria-labelledby="actsTitle">
+    <div class="op-house__drapes" aria-hidden="true"><span></span><span></span></div>
+    <div class="op-valance op-valance--thin" aria-hidden="true"></div>
+    <header class="op-head" data-reveal>
+      <div>
+        <p class="kicker">/ tonight's programme · in three acts</p>
+        <h2 class="op-h2" id="actsTitle">Earth, wind, <em>and the fire inside.</em></h2>
+      </div>
+      <span class="op-steps" aria-hidden="true"></span>
+    </header>
+    <div class="ew-elements">
+      <article class="ew-el op-sheet" id="earth" tabindex="-1" aria-labelledby="earthTitle" data-reveal>
+        <span class="op-numeral" aria-hidden="true">I</span>
+        <header class="ew-el__bar"><span class="mono ew-el__code">Act I · AS—01</span><span class="kicker">/ earth</span></header>
+        <h3 class="ew-el__title" id="earthTitle">Maroon Bells</h3>
+        <div class="ew-el__body" id="earthBody"><p class="mono ew-muted">Reading the trail…</p></div>
+      </article>
+      <article class="ew-el op-sheet" id="wind" tabindex="-1" aria-labelledby="windTitle" data-reveal style="--d:1">
+        <span class="op-numeral" aria-hidden="true">II</span>
+        <header class="ew-el__bar"><span class="mono ew-el__code">Act II · AS—02</span><span class="kicker">/ wind</span></header>
+        <h3 class="ew-el__title" id="windTitle">Aspen right now</h3>
+        <div class="ew-el__body" id="windBody" aria-live="polite"><p class="mono ew-muted"><span class="ew-spin" aria-hidden="true">|</span> reading the sky</p></div>
+      </article>
+      <article class="ew-el ew-el--fire op-sheet" id="fire" aria-labelledby="fireTitle" data-reveal style="--d:2">
+        <span class="op-numeral" aria-hidden="true">III</span>
+        <header class="ew-el__bar"><span class="mono ew-el__code">Act III · AS—03</span><span class="kicker">/ fire</span></header>
+        <h3 class="ew-el__title" id="fireTitle">Music in the valley</h3>
+        <div class="ew-el__body">
+          <p>John Denver made Aspen his home and wrote it into <em>Rocky Mountain High</em>. Every summer the Aspen Music Festival fills the valley with orchestras, chamber music and students, and the town's opera house has stood at Hyman and Mill since 1889.</p>
+          <p>The band this page is named for has Colorado roots too: Philip Bailey and Larry Dunn grew up in Denver.</p>
+          <a class="pill pill--sm" href="#library">Take your seat in the library <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===================== THE LIBRARY ===================== -->
+  <section class="section ew-library op-house" id="library" tabindex="-1" aria-labelledby="libTitle">
+    <div class="op-house__drapes" aria-hidden="true"><span></span><span></span></div>
+    <div class="op-valance op-valance--thin" aria-hidden="true"></div>
+    <div class="section__head op-head" data-reveal>
+      <div>
+        <p class="kicker">/ fire · the stalls · two crates, spine out</p>
+        <h2 class="section__title op-h2" id="libTitle" data-scramble>The library</h2>
+      </div>
+      <p class="op-lede"><em>Take a seat.</em> Press a spine to turn the record to its face. While it plays, the house keeps quiet.</p>
+    </div>
+
+    <form class="ew-search" id="search" role="search" aria-label="Search albums">
+      <label class="kicker ew-search__label" for="searchInput">/ search</label>
+      <input type="search" id="searchInput" name="q" placeholder="Artist or album…" autocomplete="off" spellcheck="false" aria-describedby="searchNote">
+      <span class="mono ew-search__hint" aria-hidden="true">↵</span>
+    </form>
+    <p class="mono ew-search__note" id="searchNote">Searches go to Apple's music catalogue. Albums you add stay on this device.</p>
+    <div class="ew-found" id="found" hidden></div>
+    <p class="ew-sr" id="ewLive" role="status" aria-live="polite"></p>
+
+    <div class="ew-crate-wrap" id="crateSearchWrap" hidden>
+      <div class="ew-crate-head">
+        <h3 class="ew-crate-title" id="crateSearchTitle">Search results</h3>
+        <p class="kicker" id="crateSearchMeta">/ from Apple Music</p>
+      </div>
+      <div id="crateSearch"></div>
+    </div>
+
+    <div class="ew-crate-wrap" id="crateHome" tabindex="-1">
+      <div class="ew-crate-head">
+        <h3 class="ew-crate-title" id="crateHomeTitle">Colorado &amp; Denver</h3>
+        <p class="kicker">/ made, raised or recorded here</p>
+      </div>
+      <div id="crateHomeMount"><p class="mono ew-muted"><span class="ew-spin" aria-hidden="true">|</span> pulling records</p></div>
+    </div>
+
+    <div class="ew-crate-wrap" id="crateRock" tabindex="-1">
+      <div class="ew-crate-head">
+        <h3 class="ew-crate-title" id="crateRockTitle">Rock &amp; roll of the Americas</h3>
+        <p class="kicker">/ endless · keep scrolling · add your own</p>
+      </div>
+      <p class="mono ew-undo" id="rockUndo" role="status" hidden></p>
+      <div id="crateRockMount"><p class="mono ew-muted"><span class="ew-spin" aria-hidden="true">|</span> pulling records</p></div>
+    </div>
+
+    <p class="mono attribution ew-credit">Album data, covers and 30-second previews: <a href="https://www.apple.com/apple-music/" target="_blank" rel="noopener noreferrer">Apple Music</a>. Album notes are our own. A fan-made page, not affiliated with Earth, Wind &amp; Fire, their labels or Apple.</p>
+  </section>
+
+</main>
+
+<!-- ===================== PLAYER ===================== -->
+<section class="ew-player" id="player" aria-label="Now playing" hidden>
+  <div class="ew-player__inner">
+    <canvas class="ew-player__art" id="playerArt" width="48" height="48" aria-hidden="true"></canvas>
+    <div class="ew-player__meta">
+      <p class="ew-player__track" id="playerTrack">—</p>
+      <p class="mono ew-player__artist" id="playerArtist"></p>
+    </div>
+    <div class="ew-player__controls">
+      <button class="icon-btn" id="playerPrev" type="button" aria-label="Previous track">⏮&#xFE0E;</button>
+      <button class="icon-btn ew-player__play" id="playerPlay" type="button" aria-label="Pause">⏸&#xFE0E;</button>
+      <button class="icon-btn" id="playerNext" type="button" aria-label="Next track">⏭&#xFE0E;</button>
+    </div>
+    <div class="ew-player__seek">
+      <div class="mono ew-player__bar" id="playerSeek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="0:00 of 0:30">[··························]</div>
+      <span class="mono ew-player__time" id="playerTime" aria-hidden="true">0:00 / 0:30</span>
+    </div>
+    <pre class="ew-player__eq" id="playerEq" aria-hidden="true"></pre>
+    <button class="icon-btn ew-player__close" id="playerClose" type="button" aria-label="Stop and close the player">✕</button>
+  </div>
+</section>
+
+<!-- ===================== CURTAIN DOWN / FOOTER ===================== -->
+<footer class="band op-band" aria-labelledby="bandTitle">
+  <canvas class="band__art" id="bandArt" aria-hidden="true"></canvas>
+  <div class="op-house__drapes" aria-hidden="true"><span></span><span></span></div>
+  <div class="op-valance" aria-hidden="true"></div>
+  <div class="band__inner">
+    <p class="kicker band__kicker" data-reveal>/ aspen / roaring fork valley / curtain</p>
+    <h2 class="band__title" id="bandTitle" data-reveal>
+      <a href="./">Back to the <span class="nowrap">Rockies <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+    </h2>
+    <p class="band__lead" data-reveal>Live conditions, trail news and routes across the range live on the main field guide.</p>
+    <ul class="band__links" data-reveal>
+      <li><a class="pill pill--band" href="./">Rocky Mountains home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="ColoradoSprings.html">Colorado Springs <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="Denver.html">Denver <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://www.apple.com/apple-music/" target="_blank" rel="noopener noreferrer">Album data · Apple Music <span aria-hidden="true">↗</span></a></li>
+    </ul>
+    <div class="band__foot">
+      <div class="band__based">
+        <p class="kicker">Sub-site of</p>
+        <p>Rocky Mountains field guide</p>
+        <p>Local time · <span data-clock>--:--</span> MT</p>
+      </div>
+      <p class="mono band__copy">© 2026 · Aspen · fan-made</p>
+      <a class="mono band__back" href="#top">← Back to top <span>AS / 00</span></a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

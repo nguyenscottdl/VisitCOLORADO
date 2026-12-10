@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Colorado Springs — South Park Episode Picker</title>
+<meta name="description" content="A South Park episode picker and watch tracker: random picks that follow story arcs, every season and movie in order, and a watch log you can back up.">
+<meta name="theme-color" content="#fdf6ec">
+<link rel="icon" type="image/x-icon" href="Assets/Icons/site_favicon/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="Assets/Icons/site_favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="Assets/Icons/site_favicon/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="Assets/Icons/site_favicon/apple-touch-icon.png">
+<link rel="manifest" href="Assets/Icons/site_favicon/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://api.tvmaze.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
+<link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  /* Theme and season before first paint, shared with the main site: stored
+     choice, else Colorado local time (06–18 = day) and the Colorado calendar.
+     This page's own South Park colours lie over the season, and are its
+     default: only a stored sp-palette 'off' turns them off. */
+  (function () {
+    var d = document.documentElement, t = null, s = null, sp = null, now = new Date();
+    try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); sp = localStorage.getItem('sp-palette'); } catch (e) {}
+    if (sp !== 'off') d.setAttribute('data-sp-palette', '');
+    if (t !== 'day' && t !== 'night') {
+      var h = 12;
+      try { h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(now); } catch (e) {}
+      t = h >= 6 && h < 18 ? 'day' : 'night';
+    }
+    if (!/^(autumn|winter|spring|summer)$/.test(s || '')) {
+      var m = now.getMonth() + 1;
+      try { m = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', month: 'numeric' }).format(now); } catch (e) {}
+      s = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    }
+    d.setAttribute('data-theme', t);
+    d.setAttribute('data-season', s);
+    d.className += ' js';
+  })();
+</script>
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/sections.css">
+<link rel="stylesheet" href="src/styles/springs.css">
+<script type="module" src="src/springs.js"></script>
+</head>
+<body class="sp-page">
+
+<a class="skip" href="#app">Skip to the episode picker</a>
+
+<!-- Random photo from Assets/Background, blurred under a paper veil; over it a
+     fine cross-dot paper pattern and a few twinkling stars in the margins -->
+<div class="sp-backdrop" aria-hidden="true"></div>
+<div class="sp-pattern" aria-hidden="true"></div>
+<div class="sp-sparkles" id="sparkles" aria-hidden="true"></div>
+
+<!-- South Park colours: gradient maps for the ASCII scenes (springs.css).
+     Luminance in; navy, blue, red, orange, sky blue and cream out. -->
+<svg class="sp-filters" aria-hidden="true" focusable="false" width="0" height="0">
+  <filter id="sp-tone-day" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  0 0 0 1 0"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0.078 0.078 0.078 0.078 0.078 0.082 0.089 0.108 0.128 0.144 0.159 0.175 0.451 0.859 0.878 0.9 0.915 0.925 0.934 0.943 0.953 0.831 0.31 0.31 0.31 0.305 0.301 0.296 0.292 0.319 0.366 0.413 0.46 0.512 0.583 0.654 0.725 0.796 0.867 0.867 0.867"/>
+      <feFuncG type="table" tableValues="0.129 0.129 0.129 0.129 0.129 0.141 0.161 0.248 0.318 0.337 0.357 0.376 0.293 0.166 0.21 0.331 0.425 0.466 0.508 0.55 0.593 0.607 0.525 0.525 0.525 0.519 0.513 0.507 0.501 0.519 0.554 0.588 0.623 0.661 0.711 0.76 0.81 0.86 0.91 0.91 0.91"/>
+      <feFuncB type="table" tableValues="0.239 0.239 0.239 0.239 0.239 0.271 0.323 0.519 0.67 0.697 0.725 0.752 0.53 0.166 0.148 0.122 0.119 0.136 0.152 0.177 0.24 0.405 0.863 0.863 0.863 0.857 0.852 0.847 0.841 0.848 0.862 0.876 0.891 0.905 0.921 0.937 0.953 0.968 0.984 0.984 0.984"/>
+    </feComponentTransfer>
+  </filter>
+  <filter id="sp-tone-night" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  0 0 0 1 0"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0.769 0.776 0.783 0.79 0.797 0.804 0.811 0.819 0.826 0.836 0.86 0.884 0.91 0.936 0.96 0.984 0.996 1 1 1 1 1 1 0.435 0.435 0.435 0.435 0.459 0.498 0.537 0.574 0.605 0.637 0.705 0.916 1 1 1 1 1 1"/>
+      <feFuncG type="table" tableValues="0.114 0.117 0.121 0.124 0.128 0.132 0.135 0.139 0.142 0.149 0.171 0.196 0.233 0.271 0.339 0.416 0.505 0.552 0.569 0.586 0.604 0.634 0.665 0.62 0.62 0.62 0.62 0.639 0.671 0.702 0.73 0.752 0.775 0.811 0.904 0.944 0.949 0.954 0.964 0.982 1"/>
+      <feFuncB type="table" tableValues="0.157 0.16 0.164 0.168 0.171 0.175 0.178 0.182 0.185 0.192 0.212 0.224 0.206 0.188 0.172 0.157 0.162 0.176 0.196 0.216 0.235 0.28 0.324 0.961 0.961 0.961 0.961 0.968 0.98 0.993 1 1 1 0.978 0.868 0.832 0.845 0.859 0.889 0.944 1"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+
+<div class="cursor" id="cursor" aria-hidden="true">
+  <span class="cursor__ring"></span>
+  <span class="cursor__dot"></span>
+  <span class="cursor__label"></span>
+</div>
+
+<!-- ===================== NAV ===================== -->
+<header class="nav" id="nav">
+  <a class="nav__brand" href="#top" aria-label="Colorado Springs — top of page">
+    <span class="nav__name">Colorado Springs</span>
+    <span class="nav__mark" aria-hidden="true">CS</span>
+    <span class="nav__loc">· Rocky Mountains</span>
+  </a>
+  <div class="nav__actions">
+    <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button class="icon-btn theme-btn" id="themeToggle" type="button" aria-label="Switch to night">
+      <span class="theme-btn__glyph" aria-hidden="true">☼</span>
+    </button>
+    <button class="icon-btn season-btn" id="seasonToggle" type="button" aria-label="Season colours">
+      <span class="season-btn__glyph" aria-hidden="true">❄&#xFE0E;</span>
+      <span class="season-btn__name" aria-hidden="true"></span>
+    </button>
+    <button class="icon-btn music-btn" id="musicToggle" type="button" aria-label="Open music player" aria-expanded="false" aria-controls="musicPlayer">
+      <span class="music-btn__glyph" aria-hidden="true">♪</span>
+    </button>
+    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> Rocky Mountains</a>
+    <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
+  </div>
+</header>
+
+<div class="sp-music" id="musicPlayer" role="dialog" aria-label="Music player" hidden>
+  <div class="sp-music__head">
+    <span class="kicker">/ music</span>
+    <button class="sp-music__close" id="musicClose" type="button" aria-label="Close player"><span aria-hidden="true">✕</span></button>
+  </div>
+  <p class="music-status" id="musicStatus">Loading playlist…</p>
+  <div class="music-controls" id="musicControls" hidden>
+    <p class="music-track-name" id="musicTrackName"></p>
+    <div class="sp-music__buttons">
+      <button class="icon-btn" id="musicPrev" type="button" aria-label="Previous track">⏮&#xFE0E;</button>
+      <button class="icon-btn" id="musicPlayPause" type="button" aria-label="Play">▶&#xFE0E;</button>
+      <button class="icon-btn" id="musicNext" type="button" aria-label="Next track">⏭&#xFE0E;</button>
+    </div>
+  </div>
+</div>
+
+<dialog class="menu" id="menu" aria-label="Site menu">
+  <div class="menu__inner">
+    <div class="menu__top">
+      <span class="nav__brand"><span class="nav__name">Colorado Springs</span> <span class="nav__loc">· Rocky Mountains</span></span>
+      <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
+    </div>
+    <nav class="menu__links" aria-label="Sections">
+      <a href="./"><span class="mono">RM—00</span><span class="menu__label">Rocky Mountains</span></a>
+      <a href="#pick"><span class="mono">CS—01</span><span class="menu__label">Random pick</span></a>
+      <a href="#episodes"><span class="mono">CS—02</span><span class="menu__label">All episodes</span></a>
+      <a href="#log"><span class="mono">CS—03</span><span class="menu__label">Watch log</span></a>
+      <a href="#progress"><span class="mono">CS—04</span><span class="menu__label">Progress</span></a>
+      <a href="PikesPeak.html"><span class="mono">PP—00</span><span class="menu__label">Pikes Peak racing</span></a>
+    </nav>
+    <div class="menu__aside">
+      <p class="kicker">/ main site</p>
+      <a class="menu__sub" href="./">
+        <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
+        <span>Rocky Mountains</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ local time · <span data-clock>--:--</span> MT</p>
+    </div>
+  </div>
+</dialog>
+
+<main id="main">
+
+  <!-- ===================== HERO: the key visual ===================== -->
+  <section class="hero sp-hero sp-kv" id="top" aria-labelledby="heroTitle">
+    <!-- the ASCII Pikes Peak behind a row of cut slats, with the wordmark on a paper fade -->
+    <figure class="sp-kv__frame" id="peak" data-cursor="Snow">
+      <canvas id="peakArt" aria-hidden="true"></canvas>
+      <div class="sp-kv__slats" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i></div>
+      <div class="sp-kv__fade" aria-hidden="true"></div>
+      <div class="sp-kv__sweep" aria-hidden="true"></div>
+      <div class="sp-kv__mark">
+        <p class="kicker sp-kv__kicker" data-units>/ sub-site · 6,035 ft · foot of Pikes Peak</p>
+        <h1 class="sp-kv__title" id="heroTitle"><span class="sp-kv__word">Colorado</span> <span class="sp-kv__word sp-kv__word--2">Springs</span></h1>
+        <p class="sp-kv__badge" aria-hidden="true"><b data-count="6035" data-count-unit="ft" data-counted="1">6,035</b><small data-unit-label>ft</small></p>
+      </div>
+      <span class="sp-kv__star sp-kv__star--tl" aria-hidden="true"></span>
+      <span class="sp-kv__star sp-kv__star--tr" aria-hidden="true"></span>
+      <span class="sp-kv__star sp-kv__star--bl" aria-hidden="true"></span>
+      <span class="sp-kv__star sp-kv__star--br" aria-hidden="true"></span>
+      <span class="mono sp-kv__tag sp-kv__tag--l">CS—00</span>
+      <span class="mono sp-kv__tag sp-kv__tag--r">Front Range · CO</span>
+      <figcaption class="mono sp-kv__cap sp-kv__cap--link"><a href="PikesPeak.html"><span aria-hidden="true">+</span> <span data-units>Pikes Peak · 14,115 ft</span> <span class="sp-kv__go">· Racing <span aria-hidden="true">↗</span></span></a></figcaption>
+    </figure>
+    <p class="sp-kv__sub" aria-hidden="true"><span class="sp-beads"></span><span class="sp-kv__subtext">The Front Range Episode Picker</span><span class="sp-beads"></span></p>
+    <div class="hero__foot">
+      <span class="hero__mark" aria-hidden="true">+</span>
+      <p class="mono hero__readout">Now · Colorado Springs · <span data-clock>--:--</span> MT</p>
+      <p class="mono hero__hint" aria-hidden="true"><span>+</span> Click the peak to let it snow <span>+</span></p>
+      <p class="mono hero__coords">38°50′N · 104°49′W · El Paso Co.</p>
+      <span class="hero__mark" aria-hidden="true">+</span>
+    </div>
+  </section>
+
+  <!-- ===================== INTRO ===================== -->
+  <section class="sp-intro" aria-labelledby="introTitle">
+    <div class="sp-intro__burst" aria-hidden="true"></div>
+    <svg class="sp-ribbon sp-ribbon--l" viewBox="0 0 160 120" aria-hidden="true" focusable="false"><path pathLength="1" d="M4 96c22-6 40-30 30-52-8-18-34-14-30 6 4 22 44 26 64 8 16-14 14-40 40-46 18-4 34 6 44 18"/></svg>
+    <svg class="sp-ribbon sp-ribbon--r" viewBox="0 0 160 120" aria-hidden="true" focusable="false"><path pathLength="1" d="M156 20c-26 2-44 24-36 46 6 18 32 16 30-4-2-22-42-28-62-12-18 14-16 42-42 50-18 6-34-2-42-14"/></svg>
+    <p class="kicker sp-intro__kicker" data-reveal>/ every season · every film · in watch order</p>
+    <h2 class="sp-intro__title" id="introTitle" data-reveal style="--d:1">Random picks that <em>follow the story</em></h2>
+    <p class="sp-intro__lead" data-reveal style="--d:2">A South Park episode picker for the Front Range. Random picks that follow story arcs, every season and movie in watch order, and a watch log you can back up.</p>
+    <div class="hero__ctas sp-intro__ctas" data-reveal style="--d:3">
+      <a class="pill pill--dark" href="#app">Pick an episode <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+      <a class="pill" href="https://www.southparkstudios.com" target="_blank" rel="noopener noreferrer" title="Watch everything South America — go to southparkstudios.com">Watch everything · SouthParkStudios <span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+
+  <!-- ===================== PICKER APP ===================== -->
+  <div class="sp-app" id="app" tabindex="-1">
+
+    <p class="mono sp-status" id="status" role="status"><span class="sp-status__spin" aria-hidden="true">/</span> Loading the episode list…</p>
+    <div id="errorBox" role="alert"></div>
+
+    <div class="sp-search" id="searchCardWrap" hidden>
+      <label class="kicker sp-search__label" for="searchInput">/ search</label>
+      <input type="search" id="searchInput" placeholder="Episode name, or S3E07…" autocomplete="off" spellcheck="false">
+      <span class="mono sp-search__hint" aria-hidden="true">S3E07</span>
+    </div>
+
+    <div class="sp-layout" id="mainContent" hidden>
+      <div class="sp-main">
+
+        <!-- CS—01 · Random pick -->
+        <section class="sp-block" id="pick" aria-labelledby="pickTitle">
+          <div class="section__head sp-head" data-reveal>
+            <div class="sp-head__lead">
+              <h2 class="section__title sp-title" id="pickTitle">Random pick</h2>
+              <span class="mono sp-tag" aria-hidden="true">CS—01 <i>→</i></span>
+            </div>
+            <div class="section__meta">
+              <p class="kicker">/ story arcs come first</p>
+            </div>
+          </div>
+          <div class="sp-card picker-card" data-reveal style="--d:1">
+            <div class="sp-card__bar">
+              <span class="mono sp-code">CS—01</span>
+              <span class="kicker">/ unseen pool</span>
+            </div>
+            <div class="sp-picker__row">
+              <button class="pill pill--dark sp-random" id="randomBtn" type="button" disabled>Get a random episode <span class="sp-random__die" aria-hidden="true">⚄</span></button>
+              <p class="mono picker-sub" id="pickerSub" aria-live="polite"></p>
+            </div>
+            <div id="nowPlaying" class="sp-now" aria-live="polite">
+              <div class="sp-now__top">
+                <span class="mono tag" id="npTag"></span>
+                <span class="mono meta" id="npMeta"></span>
+              </div>
+              <h3 class="sp-now__title" id="npTitle"></h3>
+              <p class="summary" id="npSummary"></p>
+              <p class="np-series" id="npSeries"></p>
+              <div class="sp-now__actions">
+                <button class="pill pill--dark watch-link" id="npWatch" type="button">Watch episode page</button>
+                <p class="mono np-status" id="npStatus"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CS—02 · All episodes -->
+        <section class="sp-block" id="episodes" aria-labelledby="episodesTitle">
+          <div class="section__head sp-head" data-reveal>
+            <div class="sp-head__lead">
+              <h2 class="section__title sp-title" id="episodesTitle">All episodes</h2>
+              <span class="mono sp-tag" aria-hidden="true">CS—02 <i>→</i></span>
+            </div>
+            <div class="section__meta">
+              <p class="kicker">/ seasons · movies · specials</p>
+            </div>
+          </div>
+          <p class="sp-note" data-reveal>Everything pulled in, grouped by season — movies and specials appear where they fit chronologically.</p>
+          <div class="sp-card browse-card" data-reveal style="--d:1">
+            <div class="sp-card__bar">
+              <span class="mono sp-code">CS—02</span>
+              <span class="kicker">/ hover a row to mark it</span>
+            </div>
+            <div id="seasonGroups"></div>
+          </div>
+        </section>
+
+      </div>
+
+      <aside class="sp-side" aria-label="Your progress">
+
+        <!-- CS—03 · Watch log -->
+        <section class="sp-card log-card" id="log" aria-labelledby="logTitle">
+          <div class="sp-card__bar">
+            <span class="mono sp-code">CS—03</span>
+            <span class="mono log-toggle-count" id="logCount"></span>
+          </div>
+          <div class="log-toggle" id="logToggleWrap" aria-expanded="false">
+            <button class="log-toggle-arrow" id="logToggleArrow" type="button" aria-label="Expand watch log" aria-expanded="false" aria-controls="logBody"><span aria-hidden="true">+</span></button>
+            <h2 class="sp-card__title" id="logTitle">Watch log</h2>
+          </div>
+          <div class="log-card-buttons">
+            <button class="pill pill--sm sync-btn" id="syncBtn" type="button">Sync</button>
+            <button class="pill pill--sm folder-btn" id="folderBtn" type="button">Connect Documents folder</button>
+          </div>
+          <p class="folder-status" id="folderStatus">Saves your count locally. Connect a folder to back it up outside the browser.</p>
+          <div class="log-body" id="logBody">
+            <div class="log-body__inner">
+              <ul id="watchLog"><li class="empty">No episodes picked yet.</li></ul>
+              <button class="mono reset-link" id="resetBtn" type="button">Start over</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CS—04 · Progress -->
+        <section class="sp-card progress-card" id="progress" aria-labelledby="progressTitle">
+          <div class="sp-card__bar">
+            <span class="mono sp-code">CS—04</span>
+            <span class="kicker">/ by season</span>
+          </div>
+          <h2 class="sp-card__title" id="progressTitle">Progress</h2>
+          <div class="overall">
+            <span class="big" id="overallCount">0</span>
+            <span class="mono of" id="overallOf"></span>
+          </div>
+          <div class="sp-bars" id="seasonBars"></div>
+        </section>
+
+      </aside>
+    </div>
+  </div>
+
+</main>
+
+<!-- ===================== BAND / FOOTER ===================== -->
+<footer class="band" aria-labelledby="bandTitle">
+  <canvas class="band__art" id="bandArt" aria-hidden="true"></canvas>
+  <div class="band__inner">
+    <p class="kicker band__kicker" data-reveal>/ colorado springs / pikes peak region</p>
+    <h2 class="band__title" id="bandTitle" data-reveal>
+      <a href="./">Back to the <span class="nowrap">Rockies <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+    </h2>
+    <p class="band__lead" data-reveal>Live conditions, trail news and routes across the range live on the main field guide.</p>
+    <ul class="band__links" data-reveal>
+      <li><a class="pill pill--band" href="./">Rocky Mountains home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="https://www.southparkstudios.com" target="_blank" rel="noopener noreferrer">SouthParkStudios <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">Episode data · TVmaze <span aria-hidden="true">↗</span></a></li>
+    </ul>
+    <div class="band__foot">
+      <div class="band__based">
+        <p class="kicker">Sub-site of</p>
+        <p>Rocky Mountains field guide</p>
+        <p>Local time · <span data-clock>--:--</span> MT</p>
+      </div>
+      <p class="mono band__copy">© 2026 · Colorado Springs</p>
+      <a class="mono band__back" href="#top">← Back to top <span>CS / 00</span></a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,387 @@
+/* ==========================================================================
+   Rocky Mountains — design tokens
+   Day = pale sage paper + pine ink. Night = dark forest + lichen ink.
+   The bottom band is always dark forest.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../../Assets/Fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-display: 'Nunito', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Outfit', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --pad: clamp(20px, 4vw, 64px);
+  --sec-pad: max(var(--pad), calc(var(--pad) + (100vw - 1512px) * 0.31));
+  --nav-top: clamp(16px, 3vh, 32px);
+  --sec-space: clamp(96px, 14vh, 168px);
+
+  --fs-hero: clamp(40px, 5.6vw, 96px);
+  --fs-h2: clamp(36px, 4.6vw, 72px);
+  --fs-h3: clamp(22px, 2.2vw, 32px);
+  --fs-lead: clamp(17px, 1.3vw, 20px);
+  --fs-body: 16px;
+  --fs-mono: 11px;
+  --track-mono: 0.14em;
+
+  --radius-card: 14px;
+  --radius-pill: 999px;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur: 0.6s;
+
+  --grad-accent: linear-gradient(90deg, var(--pine) 0%, var(--moss) 45%, var(--aspen) 100%);
+}
+
+:root,
+[data-theme='day'] {
+  color-scheme: light;
+  --paper: #eef2ec;
+  --paper-2: #e3eadf;
+  --paper-rgb: 238, 242, 236;
+  --ink: #13201a;
+  --ink-rgb: 19, 32, 26;
+  --graphite: #5a685f;
+  --pine: #1e4d33;
+  --moss: #3f7a45;
+  --sage: #9cb89a;
+  --lichen: #cfe0c3;
+  --aspen: #d9a325;
+  --aspen-ink: #8a6210;
+  --snow: #a9bcc4;
+  --accent: var(--pine);
+  --on-accent: #f3f7f1;
+  --line: rgba(19, 32, 26, 0.16);
+  --line-strong: rgba(19, 32, 26, 0.34);
+  --card: rgba(255, 255, 255, 0.58);
+  --card-solid: #f6f8f4;
+  --veil: rgba(238, 242, 236, 0.86);
+  --live: #2f9e57;
+  --warn: #b86e12;
+
+  --band: #0c1510;
+  --band-2: #142019;
+  --band-ink: #e4eee3;
+  --band-graphite: #92a597;
+  --band-line: rgba(228, 238, 227, 0.16);
+}
+
+[data-theme='night'] {
+  color-scheme: dark;
+  --paper: #0b140f;
+  --paper-2: #101b15;
+  --paper-rgb: 11, 20, 15;
+  --ink: #e4eee3;
+  --ink-rgb: 228, 238, 227;
+  --graphite: #8fa294;
+  --pine: #7fcb8f;
+  --moss: #4e9a5c;
+  --sage: #5e7f62;
+  --lichen: #22362a;
+  --aspen: #e9b949;
+  --aspen-ink: #e9b949;
+  --snow: #eef4f1;
+  --accent: #7fcb8f;
+  --on-accent: #0b140f;
+  --line: rgba(228, 238, 227, 0.14);
+  --line-strong: rgba(228, 238, 227, 0.32);
+  --card: rgba(18, 30, 23, 0.66);
+  --card-solid: #121e17;
+  --veil: rgba(11, 20, 15, 0.82);
+  --live: #5fd38a;
+  --warn: #e9b949;
+
+  --band: #132019;
+  --band-2: #1a2a21;
+  --band-ink: #e4eee3;
+  --band-graphite: #92a597;
+  --band-line: rgba(228, 238, 227, 0.16);
+}
+
+:root {
+  --band-ink-rgb: 228, 238, 227;
+  --band-accent: #7fcb8f;
+}
+
+/* ==========================================================================
+   Seasons — <html data-season>, set before first paint and by the season
+   button (src/modules/season.js). Each season has a day and a night palette.
+     autumn  orange and gold on warm paper
+     winter  dark slate and snow white
+     spring  light green with pink
+     summer  full green with river blue
+   ========================================================================== */
+
+[data-season='autumn'][data-theme='day'] {
+  --paper: #f5efe6;
+  --paper-2: #ece2d3;
+  --paper-rgb: 245, 239, 230;
+  --ink: #2a1b10;
+  --ink-rgb: 42, 27, 16;
+  --graphite: #6c5b4c;
+  --pine: #a4461a;
+  --moss: #d07a2c;
+  --sage: #d9b48c;
+  --lichen: #f1dcc3;
+  --aspen: #e0a526;
+  --aspen-ink: #8c4a0e;
+  --snow: #a99d90;
+  --accent: var(--pine);
+  --on-accent: #fbf5ee;
+  --line: rgba(42, 27, 16, 0.16);
+  --line-strong: rgba(42, 27, 16, 0.34);
+  --card: rgba(255, 252, 247, 0.6);
+  --card-solid: #faf5ee;
+  --veil: rgba(245, 239, 230, 0.86);
+  --live: #2f9e57;
+  --warn: #b86e12;
+  --band: #1c120b;
+  --band-2: #26180e;
+  --band-ink: #f4e7d8;
+  --band-ink-rgb: 244, 231, 216;
+  --band-graphite: #b49d86;
+  --band-line: rgba(244, 231, 216, 0.16);
+  --band-accent: #f2944a;
+}
+
+[data-season='autumn'][data-theme='night'] {
+  --paper: #150d08;
+  --paper-2: #1d130b;
+  --paper-rgb: 21, 13, 8;
+  --ink: #f4e7d8;
+  --ink-rgb: 244, 231, 216;
+  --graphite: #b29b85;
+  --pine: #f2944a;
+  --moss: #c96a2a;
+  --sage: #7d5a3c;
+  --lichen: #3b2617;
+  --aspen: #f3bd4f;
+  --aspen-ink: #f3bd4f;
+  --snow: #f6eee6;
+  --accent: #f2944a;
+  --on-accent: #150d08;
+  --line: rgba(244, 231, 216, 0.14);
+  --line-strong: rgba(244, 231, 216, 0.32);
+  --card: rgba(33, 21, 13, 0.66);
+  --card-solid: #21150d;
+  --veil: rgba(21, 13, 8, 0.82);
+  --live: #5fd38a;
+  --warn: #f3bd4f;
+  --band: #1f140c;
+  --band-2: #2a1b10;
+  --band-ink: #f4e7d8;
+  --band-ink-rgb: 244, 231, 216;
+  --band-graphite: #b49d86;
+  --band-line: rgba(244, 231, 216, 0.16);
+  --band-accent: #f2944a;
+}
+
+[data-season='winter'][data-theme='day'] {
+  --paper: #f1f3f6;
+  --paper-2: #e4e8ee;
+  --paper-rgb: 241, 243, 246;
+  --ink: #121821;
+  --ink-rgb: 18, 24, 33;
+  --graphite: #566271;
+  --pine: #2b3b4e;
+  --moss: #51677e;
+  --sage: #a8b5c3;
+  --lichen: #d8e0ea;
+  --aspen: #8aa4bf;
+  --aspen-ink: #36506b;
+  --snow: #93a6ba;
+  --accent: var(--pine);
+  --on-accent: #f6f8fb;
+  --line: rgba(18, 24, 33, 0.16);
+  --line-strong: rgba(18, 24, 33, 0.34);
+  --card: rgba(255, 255, 255, 0.62);
+  --card-solid: #f8f9fb;
+  --veil: rgba(241, 243, 246, 0.86);
+  --live: #2f9e57;
+  --warn: #b86e12;
+  --band: #0d1218;
+  --band-2: #151c25;
+  --band-ink: #eef2f7;
+  --band-ink-rgb: 238, 242, 247;
+  --band-graphite: #98a4b3;
+  --band-line: rgba(238, 242, 247, 0.16);
+  --band-accent: #ffffff;
+}
+
+[data-season='winter'][data-theme='night'] {
+  --paper: #0a0d12;
+  --paper-2: #10151c;
+  --paper-rgb: 10, 13, 18;
+  --ink: #f2f5f9;
+  --ink-rgb: 242, 245, 249;
+  --graphite: #97a2b0;
+  --pine: #ffffff;
+  --moss: #8ea3ba;
+  --sage: #4b5869;
+  --lichen: #1b222c;
+  --aspen: #c9d6e3;
+  --aspen-ink: #c9d6e3;
+  --snow: #ffffff;
+  --accent: #ffffff;
+  --on-accent: #0a0d12;
+  --line: rgba(242, 245, 249, 0.14);
+  --line-strong: rgba(242, 245, 249, 0.32);
+  --card: rgba(18, 24, 32, 0.66);
+  --card-solid: #121820;
+  --veil: rgba(10, 13, 18, 0.82);
+  --live: #5fd38a;
+  --warn: #e9b949;
+  --band: #10151c;
+  --band-2: #18202a;
+  --band-ink: #f2f5f9;
+  --band-ink-rgb: 242, 245, 249;
+  --band-graphite: #98a4b3;
+  --band-line: rgba(242, 245, 249, 0.16);
+  --band-accent: #ffffff;
+}
+
+[data-season='spring'][data-theme='day'] {
+  --paper: #f3f8ef;
+  --paper-2: #e7f1e0;
+  --paper-rgb: 243, 248, 239;
+  --ink: #17281a;
+  --ink-rgb: 23, 40, 26;
+  --graphite: #576a59;
+  --pine: #3a7a2c;
+  --moss: #7cc160;
+  --sage: #b3d89e;
+  --lichen: #dcefcf;
+  --aspen: #e46a9c;
+  --aspen-ink: #ac346a;
+  --snow: #a9bcc4;
+  --accent: var(--pine);
+  --on-accent: #f6fbf3;
+  --line: rgba(23, 40, 26, 0.15);
+  --line-strong: rgba(23, 40, 26, 0.32);
+  --card: rgba(255, 255, 255, 0.6);
+  --card-solid: #f8fbf5;
+  --veil: rgba(243, 248, 239, 0.86);
+  --live: #2f9e57;
+  --warn: #b86e12;
+  --band: #0f1a12;
+  --band-2: #17241a;
+  --band-ink: #eaf4e6;
+  --band-ink-rgb: 234, 244, 230;
+  --band-graphite: #9bb09a;
+  --band-line: rgba(234, 244, 230, 0.16);
+  --band-accent: #f49ac0;
+}
+
+[data-season='spring'][data-theme='night'] {
+  --paper: #0c140f;
+  --paper-2: #121d16;
+  --paper-rgb: 12, 20, 15;
+  --ink: #ebf4e7;
+  --ink-rgb: 235, 244, 231;
+  --graphite: #98ab96;
+  --pine: #a5e08a;
+  --moss: #6fae58;
+  --sage: #4e6d48;
+  --lichen: #1f3023;
+  --aspen: #f49ac0;
+  --aspen-ink: #f49ac0;
+  --snow: #eef4f1;
+  --accent: #a5e08a;
+  --on-accent: #0c140f;
+  --line: rgba(235, 244, 231, 0.14);
+  --line-strong: rgba(235, 244, 231, 0.32);
+  --card: rgba(18, 30, 22, 0.66);
+  --card-solid: #131e17;
+  --veil: rgba(12, 20, 15, 0.82);
+  --live: #5fd38a;
+  --warn: #e9b949;
+  --band: #121d16;
+  --band-2: #1a291f;
+  --band-ink: #ebf4e7;
+  --band-ink-rgb: 235, 244, 231;
+  --band-graphite: #98ab96;
+  --band-line: rgba(235, 244, 231, 0.16);
+  --band-accent: #f49ac0;
+}
+
+[data-season='summer'][data-theme='day'] {
+  --paper: #ecf4ec;
+  --paper-2: #dfeadf;
+  --paper-rgb: 236, 244, 236;
+  --ink: #0f2216;
+  --ink-rgb: 15, 34, 22;
+  --graphite: #53675a;
+  --pine: #17602f;
+  --moss: #2e8b47;
+  --sage: #93c09a;
+  --lichen: #c9e3cc;
+  --aspen: #2d86c4;
+  --aspen-ink: #1d5f92;
+  --snow: #8fb4c9;
+  --accent: var(--pine);
+  --on-accent: #f1f8f1;
+  --line: rgba(15, 34, 22, 0.16);
+  --line-strong: rgba(15, 34, 22, 0.34);
+  --card: rgba(255, 255, 255, 0.58);
+  --card-solid: #f4f9f4;
+  --veil: rgba(236, 244, 236, 0.86);
+  --live: #2f9e57;
+  --warn: #b86e12;
+  --band: #0a1710;
+  --band-2: #10221a;
+  --band-ink: #e2f1e5;
+  --band-ink-rgb: 226, 241, 229;
+  --band-graphite: #8fa996;
+  --band-line: rgba(226, 241, 229, 0.16);
+  --band-accent: #5bb4ea;
+}
+
+[data-season='summer'][data-theme='night'] {
+  --paper: #07130c;
+  --paper-2: #0d1b12;
+  --paper-rgb: 7, 19, 12;
+  --ink: #e1f1e4;
+  --ink-rgb: 225, 241, 228;
+  --graphite: #8aa491;
+  --pine: #5fd384;
+  --moss: #2f9a4f;
+  --sage: #4b7a56;
+  --lichen: #173022;
+  --aspen: #5bb4ea;
+  --aspen-ink: #5bb4ea;
+  --snow: #eaf4f8;
+  --accent: #5fd384;
+  --on-accent: #07130c;
+  --line: rgba(225, 241, 228, 0.14);
+  --line-strong: rgba(225, 241, 228, 0.32);
+  --card: rgba(14, 30, 20, 0.66);
+  --card-solid: #0f1e15;
+  --veil: rgba(7, 19, 12, 0.82);
+  --live: #5fd38a;
+  --warn: #e9b949;
+  --band: #0d1d14;
+  --band-2: #13271b;
+  --band-ink: #e1f1e4;
+  --band-ink-rgb: 225, 241, 228;
+  --band-graphite: #8fa996;
+  --band-line: rgba(225, 241, 228, 0.16);
+  --band-accent: #5bb4ea;
+}
+
+/* palettes crossfade when the season or the time of day changes */
+html.is-recolouring,
+html.is-recolouring body,
+html.is-recolouring body * {
+  transition:
+    background-color 0.7s var(--ease),
+    border-color 0.7s var(--ease),
+    color 0.7s var(--ease),
+    fill 0.7s var(--ease) !important;
+}
