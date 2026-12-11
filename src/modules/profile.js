@@ -1,5 +1,4 @@
-/* Elevation profile panel: an ASCII chart of the route's height, its numbers,
-   and a scrubber that moves a marker along the route in the 3D view. */
+// Elevation profile panel
 
 import { esc } from './util.js';
 import { routeLines, project } from './routes.js';
@@ -19,11 +18,6 @@ const isDrive = (t) => /drive|byway/i.test(t.type || '');
 // a road or a boat crossing, not a footpath
 const notOnFoot = (name) => /highway|road|\b(US|CO) \d|boat/i.test(name || '');
 
-/**
- * @param {HTMLElement} el panel to fill
- * @param {object} t tours.json entry
- * @param {{onScrub?: (at: {line: number, p: number}) => void}} [o]
- */
 export function mountProfile(el, t, o = {}) {
   el.innerHTML = `<p class="profile__status mono" role="status">Reading terrain along the route…</p>`;
   let data = null;
@@ -136,8 +130,7 @@ export function mountProfile(el, t, o = {}) {
       ctx.globalAlpha = 1;
     }
 
-    // surface, the classic way: '_' on the flats, '/' where the next column is
-    // higher, '\' where the last one was (stacked for steep steps)
+    // surface: '_' flat, '/' rising, '\' falling
     const clampR = (r) => Math.max(0, Math.min(rows - 1, Math.round(r)));
     const ri = Array.from({ length: cols }, (_, k) => clampR(((eleOn(l, (k + 0.5) / cols) - lo) / (hi - lo)) * (rows - 1)));
     ctx.textAlign = 'center';

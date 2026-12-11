@@ -1,6 +1,4 @@
-/* Conditions & my trip log panel. Live conditions nearby and the official
-   sources first; then a private log of the visitor's own trips on this
-   route, kept only in this browser (hikes.js). */
+// Conditions & my trip log panel
 
 import { esc, safeUrl, isExternal } from './util.js';
 import { CONDITIONS, GEAR, condLabel, gearLabel, canStore, reportsFor, addReport, removeReport, restoreReport } from './hikes.js';
@@ -20,11 +18,6 @@ function linkPill(l) {
   return `<a class="pill pill--sm" href="${safeUrl(l.url)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)} <span class="arrow" aria-hidden="true">↗</span></a>`;
 }
 
-/**
- * @param {HTMLElement} el panel to fill
- * @param {object} t tours.json entry
- * @param {{nowText: () => string}} o
- */
 export function mountReports(el, t, o) {
   const id = t.id;
   const ok = canStore();

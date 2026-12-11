@@ -1,17 +1,4 @@
-/* Ambient soundscape, all synthesised with WebAudio (no audio files):
-
-   - a river: a babbling brook by day; at night a stronger, deeper river
-     (more rush, more low end). Spring snowmelt swells it, winter ice quiets it;
-   - wind, stronger in winter;
-   - birds and animals of the Rocky Mountains, picked for day or night and
-     for the season, plus the species of the route that's open in the route
-     panel (pikas and ptarmigan on the tundra, sandhill cranes in Jackson Hole,
-     loons and varied thrushes in Glacier…).
-
-   Every call is a few oscillators / filtered noise shaped to the real call's
-   pitch contour and rhythm, placed at a random spot in the stereo field and at
-   a random distance, with a little synthetic mountain reverb. Each call also
-   dispatches `rm:critter` so the ASCII sky can show a bird crossing. */
+// Ambient soundscape, all synthesised with WebAudio (no audio files)
 
 const root = document.documentElement;
 const isNight = () => root.dataset.theme === 'night';
@@ -92,11 +79,6 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 /* ---------- the engine ---------- */
 
-/**
- * @param {AudioContext} AC
- * @param {AudioNode} out
- * @param {{bus(name: string, dest: AudioNode): GainNode}} [mix] the sound mixer's channels (sound.js)
- */
 export function createAmbience(AC, out, mix) {
   let running = false;
   let place = null;
@@ -226,8 +208,7 @@ export function createAmbience(AC, out, mix) {
     mixBeds(2.5);
   }
 
-  /** Day: a babbling brook. Night: a stronger, deeper river. Both kept well
-      under the birds (about 8 dB lower than at first: the river was too loud). */
+  // Day: a babbling brook
   function mixBeds(fade = 2) {
     if (!nodes) return;
     const night = isNight();

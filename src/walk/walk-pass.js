@@ -1,17 +1,4 @@
-/* Walk mode: the ASCII post-pass for the first-person scene.
-
-   A subclass of the site's AsciiPass (src/three/ascii-pass.js): same grid,
-   same render target (2 texels a cell), same mosaic rules — a tinted block
-   per cell with a glyph on top, the same density ramp, ridge strokes, tree,
-   meadow and snow glyph families — with the classes a walk needs on top of
-   the route view's: path, water, sky and clouds, sun/moon/stars, flowers,
-   signs, falling rain and snow (precip.js: drops and flakes in the world,
-   not a screen overlay), and the guide line as marching dashes in the
-   season's route accent.
-
-   Classes ride in alpha as twentieths (biome.js CLS). The scene uses a
-   logarithmic depth buffer (centimetres at your feet, 50 km to the horizon),
-   so depth is linearised with log2 here instead of the perspective formula. */
+// Walk mode: the ASCII post-pass for the first-person scene
 
 import * as THREE from 'three';
 import { AsciiPass } from '../three/ascii-pass.js';
@@ -62,7 +49,7 @@ float clsOf(float a) { return a < 0.025 ? 0.0 : floor(a * 20.0 + 0.5); }
 vec4 texel(ivec2 p) { return texelFetch(tScene, clamp(p, ivec2(0), ivec2(uCells) * 2 - 1), 0); }
 bool flatCls(float c) { return c == ${F(CLS.SKY)} || c == ${F(CLS.CLOUD)} || c == ${F(CLS.LIGHT)} || c == ${F(CLS.WATER)}; }
 bool fallCls(float c) { return c == ${F(CLS.RAIN)} || c == ${F(CLS.FLAKE)}; }
-// luminance of a neighbouring cell's nearest texel, or -1 for sky, light, water, rain, snow or guide
+// luminance of a neighbouring cell's nearest texel
 float nLum(ivec2 p) {
   vec4 t = texel(p);
   float c = clsOf(t.a);
@@ -75,8 +62,7 @@ float dist(vec2 cell) {
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float glyph(float gi, vec2 inCell) { return texture2D(tGlyphs, vec2((gi + inCell.x) / uAtlas, inCell.y)).a; }
 
-// falling snow and rain are things in the scene (precip.js); their ink shows on what is
-// behind them: pale over ground, trees and the night, slate over a bright sky
+// falling snow and rain are things in the scene (precip.js)
 vec3 fallInk(vec3 bg, bool flake) {
   if (lum(bg) > 0.6) return flake ? vec3(0.4, 0.48, 0.55) : vec3(0.27, 0.35, 0.45);
   return flake ? vec3(0.95, 0.97, 0.97) : vec3(0.72, 0.8, 0.88);
@@ -126,9 +112,7 @@ void main() {
     return;
   }
 
-  // the glyph for what is falling here, or -1: a flake * + ' . by how near it is,
-  // a drop | / \\ by how it slants on screen
-  // (never '.': the ground's own ramp is full of dots, and far flakes would vanish into it)
+  // the glyph for what is falling here, or -1: a flake * + '
   float fl = flakeNear < 0.0 ? -1.0 : ${F(OFF.snow)} + (flakeNear > 0.5 ? 2.0 : flakeNear > 0.2 ? 3.0 : 1.0);
   float sl = rainSlant * 2.0 - 1.0;
   float rd = rainNear < 0.0 ? -1.0 : uRamp + (sl > 0.3 ? 3.0 : sl < -0.3 ? 2.0 : 1.0);
@@ -190,7 +174,6 @@ void main() {
   else if (cls == ${F(CLS.GRASS)}) gi = ${F(OFF.grass)} + floor(h * 4.0); // tufts: upright strokes
 
   // (wind shows in the 3D grass and trees themselves, not as glyph waves across the field)
-  // rain splashing on the ground and rings on water
   if (uRain > 0.05 && !isFlat || (uRain > 0.05 && cls == ${F(CLS.WATER)})) {
     float sp = hash(cell + floor(t * 9.0 + h * 5.0) * 0.37);
     if (sp > 1.0 - 0.035 * uRain) gi = cls == ${F(CLS.WATER)} ? ${F(OFF.light)} : 1.0;
@@ -198,7 +181,7 @@ void main() {
 
   bool ridge = false;
   if (!isFlat) {
-    // occluding edges: the depth jumps where a ridge, a trunk or a boulder hides what is behind it
+    // occluding edges: the depth jumps where a ridge
     float d0 = dist(cell);
     float dl = dist(cell + vec2(-1.0, 0.0));
     float dr = dist(cell + vec2(1.0, 0.0));

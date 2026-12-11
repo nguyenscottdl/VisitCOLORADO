@@ -1,7 +1,4 @@
-/* Pikes Peak racing sub-site: the sections that are built from data.js.
-   The hero carousel, the countdown to the next running, the counters, the
-   corner names, the record timeline, the Kings of the Mountain, the Hall of
-   Fame, the video (YouTube only on a press) and racing around Colorado. */
+// Pikes Peak racing sub-site: the sections that are built from data.js
 
 import { esc } from '../modules/util.js';
 import { isMetric } from '../modules/units.js';
@@ -267,8 +264,7 @@ export function renderTracks(el, tracks) {
   for (const c of el.querySelectorAll('[data-map]')) drawTrackMap(c, tracks[+c.dataset.map].map);
 }
 
-/* A track outline in characters: north up, the start/finish line as a
-   checkered mark, on a faint dot grid. Redrawn when its box changes size. */
+// A track outline in characters
 export function drawTrackMap(canvas, ways) {
   const ctx = canvas.getContext('2d');
   const pts = ways.flat();

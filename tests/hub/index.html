@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>hub tests</title>
+<style>body { font: 13px/1.4 ui-monospace, Consolas, monospace; margin: 16px; }</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+  import { run } from './run.js';
+  // ?only=geo runs one file.
+  const FILES = ['geo', 'terrain', 'relief', 'links', 'map', 'life', 'places', 'radio', 'transitions', 'copy', 'under', 'stations', 'terminal-gst', 'terminal-login', 'terminal-screen', 'terminal-shell', 'terminal-flow', 'terminal-page', 'terminal-entry', 'terminal-fs', 'terminal-commands', 'terminal-singularity', 'mixer-settings', 'terminal-motion', 'terminal-cosmos', 'terminal-sky', 'terminal-render', 'terminal-eras', 'terminal-bodies'];
+  const only = new URLSearchParams(location.search).get('only');
+  const errors = [];
+  for (const f of FILES.filter((f) => !only || f === only)) {
+    try {
+      await import(`./${f}.test.js`);
+    } catch (e) {
+      errors.push({ file: f, message: e && e.message ? e.message : String(e) });
+    }
+  }
+  await run(errors);
+</script>
+</body>
+</html>

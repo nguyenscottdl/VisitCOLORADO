@@ -1,5 +1,4 @@
-/* Field gallery: photos rendered as live ASCII that develop into the real
-   image on hover, plus procedural ASCII plates. Lightbox with arrows/Esc. */
+// Field gallery: photos rendered as live ASCII that develop into the real image on hover
 
 import { fetchJSON, esc, pad2 } from './util.js';
 import { observe } from './reveal.js';

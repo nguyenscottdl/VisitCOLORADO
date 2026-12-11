@@ -1,7 +1,4 @@
-/* Colorado Springs sub-site — entry.
-   Reuses the main site's modules (theme, season, sound, nav, cursor, reveal,
-   clock, units) and its ASCII engine; the episode picker, music player and
-   random backdrop live in src/springs/. */
+// Colorado Springs sub-site — entry
 
 import { AsciiField } from './ascii/field.js';
 import { initTheme } from './modules/theme.js';
@@ -22,8 +19,7 @@ const THEME_SOUNDS = { night: 'Assets/Sounds/day_to_night.mp3', day: 'Assets/Sou
 
 initUnits(); // the Pikes Peak caption follows the main site's °F / °C choice
 
-/* Sound is an optional extra here: the picker must keep working even if the
-   shared sound module fails to start. */
+// Sound is an optional extra here
 let sound = null;
 try {
   sound = initSound();
@@ -38,8 +34,7 @@ initCursor();
 initReveal();
 initClock();
 
-/* The sub-site has always played its own day/night sound on every switch.
-   theme.js has already applied the new theme when this listener runs. */
+// The sub-site has always played its own day/night sound on every switch
 document.getElementById('themeToggle')?.addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'night' ? 'night' : 'day';
   try {

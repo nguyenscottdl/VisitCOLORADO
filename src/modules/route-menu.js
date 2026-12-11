@@ -1,11 +1,4 @@
-/* The route menu: pressing a route (its card, a station's temperature or a
-   station's route name) opens this small panel first. It shows the route at a
-   glance and offers what to do next: explore it in 3D, read the trail guide,
-   see the elevation profile, log a trip, save it, get directions or a GPX.
-
-   A popover beside the trigger on wide screens, a bottom sheet on phones.
-   Keyboard: ↑/↓, Home/End and the first letter move between items, Enter or
-   Space picks, Esc closes; focus goes back to the trigger. */
+// The route menu: the panel a route opens first
 
 import { esc } from './util.js';
 import { getStationNow, temp, unitLabel } from './weather.js';
@@ -20,9 +13,6 @@ const fmtDay = (iso) => {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-/**
- * @param {{tours: object[], code: (i: number) => string, onOpen: (i: number, tab: string, anchor: HTMLElement | null) => void}} o
- */
 export function createRouteMenu({ tours, code, onOpen }) {
   const el = document.getElementById('routeMenu');
   if (!el || !('showPopover' in el)) return null;

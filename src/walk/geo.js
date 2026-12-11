@@ -1,15 +1,4 @@
-/* Walk mode: the ground under the walker.
-
-   A flat local frame (metres east = +x, north = -z, up = +y) centred on the
-   walk's start, and a height sampler over the same open elevation tiles the
-   route view uses (Mapzen Terrain Tiles on AWS, Terrarium PNG encoding), so
-   no new data source is involved and the browser cache is shared.
-
-   Heights come from the finest zoom loaded for a point (13 ≈ 15 m a pixel,
-   then 11, 9, 7). `ground()` is the surface actually drawn near the walker:
-   a 16 m lattice of z13 samples, split into triangles exactly like the near
-   terrain mesh (terrain.js), so feet, trees and signs sit on the drawn
-   surface rather than on a slightly different interpolation of it. */
+// Walk mode: the ground under the walker
 
 const DEG = Math.PI / 180;
 const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
@@ -19,7 +8,7 @@ const MAX_INFLIGHT = 6;
 // Earth curvature with standard refraction: a point d metres away sits d²·K lower
 export const CURVE = (1 - 0.13) / (2 * 6371008.8);
 
-/** Local tangent frame at lat0/lon0 (equirectangular: fine over the tens of km a walk sees). */
+// Local tangent frame at lat0/lon0 (equirectangular: fine over the tens of km a walk sees)
 export function makeFrame(lat0, lon0) {
   const p = lat0 * DEG;
   const mLat = 111132.954 - 559.822 * Math.cos(2 * p) + 1.175 * Math.cos(4 * p);
@@ -34,10 +23,6 @@ export function makeFrame(lat0, lon0) {
   };
 }
 
-/**
- * @param {ReturnType<typeof makeFrame>} frame
- * @param {{onLoad?: (tile: {z: number}) => void}} [o]
- */
 export function createHeights(frame, o = {}) {
   const tiles = new Map(); // key -> { z, x, y, state: 0 queued | 1 loading | 2 ready | 3 failed, h }
   const queue = [];
@@ -90,7 +75,7 @@ export function createHeights(frame, o = {}) {
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
   }
 
-  /** Height (m) at local x/z from the finest loaded zoom ≤ maxZoom; NaN if nothing covers it yet. */
+  // Height (m) at local x/z from the finest loaded zoom ≤ maxZoom
   function sample(x, z, maxZoom = 13) {
     const lat = frame.lat(z);
     const lon = frame.lon(x);
@@ -129,7 +114,7 @@ export function createHeights(frame, o = {}) {
     return out;
   }
 
-  /** Ask for every tile at zoom z within r metres of x/z. Coarse zooms load first. */
+  // Ask for every tile at zoom z within r metres of x/z
   function need(x, zz, r, z) {
     let all = true;
     for (const [tx, ty] of cover(x, zz, r, z)) {
@@ -199,10 +184,7 @@ export function createHeights(frame, o = {}) {
   };
 }
 
-/**
- * The near surface as drawn: z13 heights on a 16 m lattice, triangulated
- * like terrain.js (each square split along its (i+1, j)–(i, j+1) diagonal).
- */
+// The near surface as drawn
 export function createGround(heights) {
   const cache = new Map();
   const S = LATTICE;

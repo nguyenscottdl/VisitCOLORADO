@@ -1,11 +1,4 @@
-/* Seasonal colour themes: autumn (orange), winter (dark slate and white),
-   spring (light green and pink), summer (full green and river blue).
-
-   Defaults to the season in Colorado right now (meteorological seasons on
-   the America/Denver calendar: Dec–Feb is winter, and so on); a choice made
-   with the season button is remembered. Sets <html data-season> and
-   broadcasts `rm:season` on document so the ASCII scenes, the 3D view and the
-   ambient sound can follow. */
+// Seasonal colour themes
 
 export const SEASONS = ['autumn', 'winter', 'spring', 'summer'];
 const KEY = 'rm-season';

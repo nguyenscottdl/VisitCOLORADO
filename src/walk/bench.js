@@ -1,33 +1,7 @@
-/* The drive (vehicle 'car' only): the road benched into the mountain.
-
-   The near ground is a 16 m lattice (geo.js), and a 7.5 m road laid on it
-   took the slope of whatever it crossed: high on the peak, where the road
-   runs across 30–40° scree, it leaned like a roof. A real mountain road is
-   cut into the slope and built up on the outside, nearly level across, and
-   it climbs steadily rather than with every bump of the elevation model.
-
-   So, for the car:
-   - smoothRoad() gives the line back its hairpins and makes every bend a curve
-     (trail.js uses it for drives);
-   - the road has its own height (roadHeight): the elevation along its line,
-     averaged over ±SMOOTH metres and graded to MAX_GRADE, so it climbs
-     steadily. The road, its paint and rails and the car are drawn there,
-     level across and never under the ground (surface());
-   - the ground is reshaped around it before anything is built on it (at(),
-     through geo.js): lattice points within FLAT metres take the road's height,
-     and from FLAT to FADE it goes back to the natural slope (a cut bank
-     uphill, a fill slope downhill). Where the switchbacks bring other legs
-     within reach, the ground is also kept from rising over any of them.
-
-   FLAT covers the farthest a point can be from its nearest lattice point
-   (11.3 m), so every triangle the road crosses has its near corners on the
-   shelf. */
+// The drive (vehicle 'car' only): the road benched into the mountain
 
 const STEP = 8; // between height samples along the road (m)
-// The highway is graded to about 10% (7% on average). The simplified line runs
-// shorter than the road and strays off it on steep ground, so its elevation
-// climbs faster in places (1 in 20 of it over 17%); 15% keeps the drive gentle
-// without cutting the road deep into the mountain.
+// The highway is graded to about 10% (7% on average)
 const MAX_GRADE = 0.15;
 const SMOOTH = 40; // the climb is averaged over this much road either side (m)
 const FLAT = 14; // level out to here from the centre line (m)
@@ -40,27 +14,14 @@ const HAIRPIN = (135 * Math.PI) / 180; // a corner sharper than this was a hairp
 const TURN_R = 12; // the hairpin's radius (m)
 const EVERY = 3; // the smoothed road's point spacing (m)
 
-/**
- * The road as a car drives it. The site's route lines are simplified OSM
- * polylines with points ~55 m apart: a hairpin is left as one sharp corner
- * (up to 169° at the W's), which a 7.5 m road cannot turn, its inside edge
- * folding over itself. So:
- *  1. a corner sharper than HAIRPIN gets its turn back, a half circle of
- *     TURN_R round the tip (the simplification kept the tip and dropped the
- *     round end), joined to the legs;
- *  2. the line is rounded (three passes of corner cutting) so every bend is
- *     a curve, then
- *  3. resampled every EVERY metres.
- * @returns {{xs: Float64Array, zs: Float64Array, ms: Float64Array, n: number, length: number}}
- */
+// The road as a car drives it
 export function smoothRoad(xs0, zs0) {
   const P = [];
   for (let i = 0; i < xs0.length; i++) {
     const q = P[P.length - 1];
     if (!q || Math.hypot(xs0[i] - q[0], zs0[i] - q[1]) > 0.5) P.push([xs0[i], zs0[i]]);
   }
-  // a hairpin the simplification left as two corners a short way apart, turning
-  // the same way (98° and 81° at the W's): one corner, at their middle
+  // a hairpin the simplification left as two corners a short way apart
   const turnAt = (Q, i) => {
     const [ax, az] = Q[i - 1];
     const [vx, vz] = Q[i];
@@ -97,9 +58,7 @@ export function smoothRoad(xs0, zs0) {
       out.push(P[i]);
       continue;
     }
-    // the centre lies back between the legs; the half circle runs through the
-    // tip, and the legs run straight from their far ends to its two ends: they
-    // spread apart toward the turn (2R across it) instead of meeting at a point
+    // the centre lies back between the legs
     let cx = uox - uix;
     let cz = uoz - uiz;
     const cl = Math.hypot(cx, cz) || 1;
@@ -163,11 +122,6 @@ export function smoothRoad(xs0, zs0) {
   return { xs, zs, ms, n, length: ms[n - 1] };
 }
 
-/**
- * @param {{xs: Float64Array, zs: Float64Array, ms: Float64Array, n: number, length: number}} line
- *   the road, in the walk's local frame (trail.lines[i])
- * @param {{sample: (x: number, z: number, zoom: number) => number}} heights
- */
 export function createBench(line, heights) {
   const length = line.ms[line.n - 1] || line.length;
   // the road every STEP metres is plenty for the ground (the line itself is denser)
@@ -205,8 +159,7 @@ export function createBench(line, heights) {
     }
   }
 
-  // the road's height every STEP metres (the profile), worked out for the whole
-  // road at once: see profile()
+  // the road's height every STEP metres (the profile), worked out for the whole road at once
   const N = n;
   const W = Math.round(SMOOTH / STEP);
   let prof = null;
@@ -231,14 +184,7 @@ export function createBench(line, heights) {
     }
     return out;
   }
-  /**
-   * The road's profile: the elevation along it (the finest loaded; the
-   * mountain's coarse tiles always cover it), averaged over ±SMOOTH metres,
-   * then held to MAX_GRADE either way, as a highway is graded: a bump the
-   * elevation model puts under the line (a hairpin swinging out over a spur,
-   * the line a few metres off the real road on a steep slope) becomes a cut,
-   * a dip a fill. Null until there is elevation for the whole road.
-   */
+  // The road's profile: the elevation along it
   function profile() {
     if (prof) return prof;
     const raw = new Float64Array(N);
@@ -268,24 +214,19 @@ export function createBench(line, heights) {
 
   return {
     roadHeight,
-    /** What the road is drawn on at x/z, m metres along it: its own height, never under the ground. */
+    // What the road is drawn on at x/z, m metres along it
     surface(x, z, ground, m) {
       const g = ground.height(x, z);
       const hr = roadHeight(m);
       return hr === hr ? Math.max(g, hr) : g;
     },
-    /**
-     * The ground height at x/z, given the natural height h there: the shelf
-     * near the road, h elsewhere, NaN while the road's height isn't known.
-     */
+    // The ground height at x/z, given the natural height h there
     at(x, z, h) {
       const a = grid.get(gk(Math.floor(x / CELL), Math.floor(z / CELL)));
       if (!a) return h;
       let best = FADE;
       let bm = 0;
-      // the switchbacks: other legs of the road pass within reach too. The
-      // ground must not rise over any of them (the road is drawn at its own
-      // height, never below the ground, so a leg it rose over would tilt and drop)
+      // the switchbacks: other legs of the road pass within reach too
       let cap = Infinity;
       for (const s of a) {
         const ax = xs[s];

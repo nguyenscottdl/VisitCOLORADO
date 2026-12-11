@@ -1,7 +1,4 @@
-/* BLK-01 · Places: a filterable list from Assets/Data/denver-places.json and
-   a map of central Denver (src/denver/placemap.js) with a lettered pin for
-   each place. Hovering or focusing a card lights its pin; a pin points back to
-   its card. The map is decoration (aria-hidden): every fact is in the list. */
+// BLK-01 · Places: a filterable list and a map
 
 import { fetchJSON, esc, safeUrl } from '../modules/util.js';
 import { observe } from '../modules/reveal.js';

@@ -1,15 +1,4 @@
-/* Pikes Peak racing sub-site — the facts, in one place.
-
-   Sources (read December 2026):
-   - PPIHC history page and all-time "Kings of the Mountain" list (1916–2025),
-     ppihc.org; 2026 winner from the same history page.
-   - PPIHC Hall of Fame page, 2024 and 2027 inductee announcements.
-   - PPIHC "Course Reference Point Name Origins" (corner names, paraphrased).
-   - Visit Colorado Springs: Pikes Peak and Pikes Peak Highway pages.
-   - Drive notes for the in-between mile markers: pikespeak.us.com.
-   - Climbkhana: Motor1, 25 Sep 2017 (video id, car, directors).
-   - Colorado tracks: RMPBS, NASCAR.com, CBS Colorado, Denver Gazette.
-   Times are as the race lists them. Where a source left a gap, the gap stays. */
+// Pikes Peak racing sub-site — the facts, in one place
 
 export const RACE = {
   next: { running: 105, date: '2027-06-27T07:30:00-06:00', label: 'Sunday, June 27, 2027', week: 'June 21–27' },
@@ -29,8 +18,7 @@ export const ROAD = {
   built: 1915,
 };
 
-/* Stops up the Pikes Peak Highway, by mile marker. `mi` places them on the
-   OSM line (scaled to the road's 19 miles). The flags on the map are these. */
+// Stops up the Pikes Peak Highway, by mile marker
 export const STOPS = [
   { mi: 0, name: 'Gateway', kind: 'junction', ft: 7400, note: 'The toll gate in Cascade, just west of Colorado Springs. The road starts at about 7,400 ft.' },
   { mi: 2, name: 'Crowe Gulch', kind: 'camp', note: 'A picnic ground just past Mile 2, soon after your first look at the summit.' },
@@ -46,8 +34,7 @@ export const STOPS = [
   { mi: 19, name: 'Summit', kind: 'summit', ft: 14115, race: true, note: 'The Summit Visitor Center (opened 2021) and the donuts made above 14,000 ft. About 30 °F colder than town.' },
 ];
 
-/* The race course's named corners and places, in order, with where the names
-   came from (paraphrased from the PPIHC's own notes). */
+// The race course's named corners and places
 export const CORNERS = [
   ['Start Line', 'At 9,390 ft, just past Mile 7.'],
   ["Engineer's Corner", 'So many drivers missed it that people said you had to be an engineer to get round.'],
@@ -75,8 +62,7 @@ export const CORNERS = [
   ['Finish Line', 'The summit, 14,115 ft.'],
 ];
 
-/* Timestamps: the winning runs that set course records, and the moments
-   around them (from the all-time Kings of the Mountain list). */
+// Timestamps: the winning runs that set course records
 export const TIMELINE = [
   { y: 1916, t: '20:55.600', who: 'Rea Lentz', car: 'Romano Special', tag: 'First race', note: 'Spencer Penrose races cars up his new highway to bring visitors. A homemade car wins.' },
   { y: 1917, tag: 'No race', note: 'No race in 1917–1919 (World War I) or 1942–1945 (World War II).' },
@@ -108,8 +94,7 @@ export const TIMELINE = [
   { y: 2027, tag: 'Next', note: '105th running: Sunday, June 27, 2027, from 7:30 a.m.' },
 ];
 
-/* King of the Mountain titles (overall wins), counted from the official
-   all-time list, 1916–2025, plus 2026. */
+// King of the Mountain titles (overall wins)
 export const KINGS = [
   ['Bobby Unser', 10, '1956–1986'],
   ['Louis Unser', 9, '1934–1953'],
@@ -123,7 +108,7 @@ export const KINGS = [
 ];
 export const UNSER_TITLES = 26; // Louis 9, Bobby 10, Al 2, Al Jr. 1, Robby 4
 
-/* The Hill Climb Hall of Fame, by class. `note` only where a source gives one. */
+// The Hill Climb Hall of Fame, by class
 export const HALL = [
   { y: 2027, people: [
     { n: 'Butch Hardman', note: '28 runs up the mountain. In 1987 he drove an Open Wheel car to the top, then took a helicopter down to race a Stock Car.' },
@@ -165,11 +150,7 @@ export const HALL = [
   ] },
 ];
 
-/* Racing in Colorado, beyond the mountain.
-   `map`: the track as drawn in OpenStreetMap (highway=raceway ways, read
-   December 2026; © OpenStreetMap contributors, ODbL), simplified to a few
-   metres and given in metres east/north of the track's middle.
-   `photo`: a freely licensed photo in photos.js, where Commons has one. */
+// Racing in Colorado, beyond the mountain
 export const TRACKS = [
   { name: 'Pikes Peak International Raceway', where: 'Fountain', kind: '1-mile oval', note: 'Opened in 1997; IndyCar raced here until 2005. It is set to close after the 2026 season.', photo: 'ppir-aerial',
     map: [[[-195,136],[-208,92],[-210,69],[-206,24],[-190,-42],[-166,-107],[-139,-161],[-67,-264],[-36,-298],[17,-341],[58,-360],[102,-368],[124,-367],[169,-356],[208,-334],[240,-301],[261,-263],[271,-219],[269,-174],[246,-111],[86,165],[54,197],[15,220],[-29,230],[-74,229],[-117,215],[-155,190],[-195,136]],[[-208,92],[-162,136],[-138,142],[-120,137],[-105,115],[-108,64],[-101,41],[-75,25],[-47,28],[-30,23],[-19,12],[-10,-19],[-1,-33],[71,-83],[88,-86],[109,-80],[120,-69],[127,-43],[124,-28],[-13,105],[-35,141],[-36,167],[-18,186],[6,184],[140,75]],[[30,-348],[-209,75]],[[38,-352],[108,-349],[170,-318],[200,-288],[221,-251],[233,-211],[237,-169],[234,-90]],[[-23,118],[-50,124],[-105,101]],[[-46,123],[-48,103],[-32,79],[-37,65],[-42,62],[-55,66],[-77,83],[-106,85]],[[-13,105],[37,111],[82,79],[114,20],[113,11],[101,-4]],[[55,40],[29,44],[7,36],[-11,15],[-14,-4]],[[0,186],[-36,194],[-95,186],[-134,167],[-162,136]]] },

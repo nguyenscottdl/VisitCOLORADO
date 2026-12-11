@@ -1,0 +1,10 @@
+Planet and Moon images used by cyn.bat (the singularity view). All are NASA imagery.
+NASA does not endorse this site.
+
+land_ocean_ice_2048.jpg  Earth surface, Blue Marble 2002   NASA Goddard Space Flight Center (Reto Stöckli; enhancements Robert Simmon)
+cloud_combined_2048.jpg  Earth clouds, Blue Marble 2002    NASA Goddard Space Flight Center (Reto Stöckli; enhancements Robert Simmon)
+lroc_color_2k.jpg        Moon colour, CGI Moon Kit         NASA's Scientific Visualization Studio
+ldem_3_8bit.jpg          Moon relief, CGI Moon Kit         NASA's Scientific Visualization Studio
+PIA07782.jpg             Jupiter map, Cassini              NASA/JPL/Space Science Institute
+Mars.jpg                 Mars map, Viking                  NASA/JPL-Caltech (Viking images processed at USGS)
+Saturn.jpg               Saturn globe map                  NASA/JPL-Caltech (NASA 3D Resources)

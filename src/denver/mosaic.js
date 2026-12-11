@@ -1,14 +1,4 @@
-/* The coloured ASCII mosaic of the gallery plates (src/ascii/photo.js) and the
-   3D hike view (src/three/ascii-pass.js), for the Denver page: every cell is a
-   block of its own colour, inset by a hairline gap so the grid shows, with a
-   glyph on top in a darker (day) or lighter (night) shade of the same colour.
-
-   Glyphs follow what a cell is, as the hike view picks them by land cover:
-   lit and dark windows, glass, trees, snow, water, edges. Anything else takes
-   the density ramp from its brightness and the contrast with its neighbours.
-
-   Scenes are built as a grid of colours (Cells) and painted once into an
-   offscreen canvas; a frame then only moves those canvases around. */
+// The coloured ASCII mosaic of the gallery plates
 
 export const FONT = '"JetBrains Mono", ui-monospace, Consolas, monospace';
 
@@ -43,7 +33,7 @@ const B = (c) => c & 255;
 const pack = (r, g, b) => ((clamp8(r) << 16) | (clamp8(g) << 8) | clamp8(b)) >>> 0;
 const clamp8 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 
-/** a → b by t (0..1). Accepts '#rrggbb' or integers. */
+// a → b by t (0..1)
 export function mix(a, b, t) {
   if (typeof a === 'string') a = hex(a);
   if (typeof b === 'string') b = hex(b);
@@ -90,11 +80,6 @@ export function mulberry32(a) {
 /* ---------- the grid ---------- */
 
 export class Cells {
-  /**
-   * @param {number} cols
-   * @param {number} rows
-   * @param {boolean} wrap  columns wrap around (seamless strips)
-   */
   constructor(cols, rows, wrap = false) {
     this.cols = cols;
     this.rows = rows;
@@ -197,19 +182,7 @@ export function lumsOf(g) {
   return lums;
 }
 
-/**
- * Paint a grid into a 2D context (already scaled to CSS px).
- * @param {CanvasRenderingContext2D} ctx
- * @param {Cells} g
- * @param {{cw: number, ch: number, paper: string, night: boolean, font: string,
- *          alpha?: number, opaque?: boolean, x0?: number, y0?: number, seed?: number,
- *          c0?: number, c1?: number, lums?: Float32Array}} o
- *   alpha:  how much of the block's own colour shows over the paper
- *   opaque: paper under every filled cell, so it hides the layers behind
- *   c0, c1: paint only these columns, so a big grid can be painted in slices
- *           (by columns: a glyph never spills sideways, so slices don't seam)
- *   lums:   lumsOf(g), when painting in slices
- */
+// Paint a grid into a 2D context (already scaled to CSS px)
 export function paint(ctx, g, o) {
   const { cw, ch, night, font } = o;
   const x0 = o.x0 || 0;
@@ -293,10 +266,7 @@ export function paintCell(ctx, g, i, o) {
   ctx.fillText(s, x, y + ch / 2);
 }
 
-/**
- * Cell size for a font size, snapped to whole device pixels so blocks stay crisp.
- * @returns {{cw: number, ch: number, font: string}}
- */
+// Cell size for a font size, snapped to whole device pixels so blocks stay crisp
 export function cellSize(fs, dpr) {
   const probe = document.createElement('canvas').getContext('2d');
   const font = `${fs}px ${FONT}`;
@@ -353,10 +323,7 @@ export function sign(g, c, r, s, color, kind = K.LIT) {
   });
 }
 
-/**
- * Block letters scaled up, each dot sx × sy cells: shop signs and painted
- * walls seen up close. color may be a function (c, r, colourUnder) → colour.
- */
+// Block letters scaled up, each dot sx × sy cells
 export function bigSign(g, c, r, s, sx, sy, color, kind = K.LIT, glyph = '#') {
   [...s.toUpperCase()].forEach((chr, k) => {
     const rows = LETTERS[chr] || LETTERS[' '];

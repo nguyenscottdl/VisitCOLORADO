@@ -1,6 +1,4 @@
-/* Sound mixer (src/modules/mixer.js): a panel of level sliders, opened from
-   the button beside the sound toggle, the site menu (phones) or the walk's
-   toolbar. Loaded by mixer.js itself, so no page has to link it. */
+/* Sound mixer (src/modules/mixer.js) */
 
 .mixer-btn svg,
 .menu__mixer svg {
@@ -215,5 +213,81 @@
   .mixer--in-dialog {
     top: auto;
     bottom: 12px;
+  }
+}
+
+/* Picture settings: on/off switches under the sliders */
+.mixer__sets {
+  margin: 4px 0 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.mixer__sets[hidden] {
+  display: none;
+}
+
+.mixer__group {
+  margin: 0 0 4px;
+  font-size: var(--fs-mono, 11px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+
+.mixer__switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mixer__switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper-2, rgba(127, 127, 127, 0.15));
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.mixer__switch input::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--graphite);
+  transition: transform 0.2s;
+}
+
+.mixer__switch input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.mixer__switch input:checked::before {
+  background: var(--card-solid, #fff);
+  transform: translateX(16px);
+}
+
+.mixer__switch input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mixer__switch input,
+  .mixer__switch input::before {
+    transition: none;
   }
 }

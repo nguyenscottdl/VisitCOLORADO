@@ -1,5 +1,4 @@
-/* "My crate": albums the visitor adds from search. Private first: kept in
-   this browser's localStorage only, never sent anywhere. */
+// "My crate": albums the visitor adds from search
 
 const KEY = 'ewf-crate';
 const FIELDS = ['id', 'artistId', 'artist', 'title', 'year', 'date', 'label', 'genre', 'count', 'art100', 'url', 'cc'];
@@ -50,7 +49,7 @@ export const inMyCrate = (id) => read().adds.some((a) => a.id === id);
 
 const slim = (a) => Object.fromEntries(FIELDS.filter((k) => a[k] != null && a[k] !== '').map((k) => [k, a[k]]));
 
-/** Add an album. Returns false when storage is blocked. */
+// Add an album
 export function addAlbum(a) {
   const cur = read();
   if (cur.adds.some((x) => x.id === a.id)) return true;

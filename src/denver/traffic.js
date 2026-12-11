@@ -1,8 +1,4 @@
-/* Denver traffic, two ways:
-   1. "Typical for this hour" — a model of a usual day on the main roads
-      (weekday rush hours, calmer weekends, quiet nights), worked out on this
-      page from the Denver clock. No outside calls. Not live.
-   2. A live Waze map, loaded only when the visitor asks for it. */
+// Denver traffic: a typical-for-this-hour board and an on-demand Waze map
 
 import { esc } from '../modules/util.js';
 import { denverTime } from '../modules/clock.js';

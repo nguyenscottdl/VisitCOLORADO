@@ -1,25 +1,4 @@
-/* The mountain face up close, for the main page's scroll zoom (closeup.js).
-
-   Scrolling the main page zooms in on the range until one face of it fills the
-   screen; this is that face: a strip about two and a half screens tall and a
-   few wide. From the top: sky (clouds by day, stars by night) and a far range,
-   summits with a cairn, snowfields cut by couloirs and rock ribs, banded cliffs
-   with ledges and mountain goats, a tarn spilling into a waterfall, talus and
-   tundra with a switchback trail, the treeline with krummholz, a forest of big
-   conifers and aspen groves, and at the bottom a meadow with a river, a tent,
-   a campfire and elk.
-
-   Each cell holds what a cell of the hero's scene holds (src/ascii/sim.js): a
-   glyph, a colour bucket and a block bucket, coloured by the same palettes
-   (src/ascii/palettes.js), so the close-up reads as the same picture, nearer.
-   A few things those palettes have no colour for (fire, the tent, elk hide,
-   headlamps) take theirs from EXTRA below.
-
-   Seasons change the scene as they do on the hero: winter buries everything
-   above the trees, bares the aspens, freezes the water and loads the conifers
-   with snow; spring and summer bring flowers; autumn turns the aspens and
-   scatters leaves. The strip wraps sideways (periodic noise, wrapped
-   features), so it can drift without a seam. */
+// The mountain face up close, for the main page's scroll zoom (closeup.js)
 
 import { hash2, clamp, mulberry32 } from '../ascii/noise.js';
 import { C, B, NC, NB, PAL_LIST, paletteIndex } from '../ascii/palettes.js';
@@ -35,8 +14,7 @@ const ASPENS = codes('o*°o%@');
 const NEEDLES = codes('A^AY^A*A');
 const TALL = codes('|/\\|Y|v/');
 
-/* Extra colours: foreground ones come after the palette's NC buckets, blocks
-   after its NB blocks, so one Uint8 per cell still holds either. */
+// Extra colours: foreground ones come after the palette's NC buckets
 export const X = { FIRE: NC, EMBER: NC + 1, TENT: NC + 2, LAMP: NC + 3, HIDE: NC + 4 };
 export const XB = { GLOW: NB, TENT: NB + 1, HIDE: NB + 2, LAMP: NB + 3 };
 const EXTRA = {
@@ -188,14 +166,7 @@ class Grid {
   }
 }
 
-/**
- * Generate the face.
- * @param {object} o
- * @param {number} o.cols, o.rows  strip size in cells
- * @param {number} o.Rs  rows in one screen height; o.Ws  columns in one screen width
- * @param {number} o.A   cell width / cell height
- * @param {() => Promise<void>} [o.pause]  awaited now and then, to keep tasks short
- */
+// Generate the face
 export async function genFace({ cols, rows, Rs, Ws, A, seed = 14, season = 'summer', night = false, pause = null }) {
   const fx = SEASON[season] || SEASON.summer;
   const g = new Grid(cols, rows);
@@ -326,7 +297,7 @@ export async function genFace({ cols, rows, Rs, Ws, A, seed = 14, season = 'summ
       } else {
         const d = yr - R;
         const sl = (at(ridge, c + 1) - at(ridge, c - 1)) / 2;
-        // the arêtes wander as they come down, so the lit and shaded faces don't meet in a straight line
+        // the arêtes wander as they come down
         const lc = at(lean, c + (pn(r / (9 * S), 0.5, 997, seed + 2) - 0.5) * Math.min(d, 60) * 0.9);
         const ln = clamp(lc * 2.4, -1.2, 1.2); // columns per row the fall line leans
         const xr = c - d * ln;
@@ -889,12 +860,7 @@ export async function genFace({ cols, rows, Rs, Ws, A, seed = 14, season = 'summ
 
 const RUN_GAP = 8; // blank cells allowed inside one fillText run
 
-/**
- * Paint columns c0..c1 of the face: the blocks, then one fillText per
- * (row, colour) run.
- * @param {CanvasRenderingContext2D} ctx  already scaled to CSS pixels
- * @param {{cw:number, ch:number, font:string, fgCols:string[], bgCols:string[]}} o
- */
+// Paint columns c0..c1 of the face: the blocks, then one fillText per (row, colour) run
 export function paintFace(ctx, g, o, c0 = 0, c1 = g.cols) {
   const { cw, ch, font, fgCols, bgCols } = o;
   const { cols, rows } = g;

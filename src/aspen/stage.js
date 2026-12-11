@@ -1,21 +1,4 @@
-/* The house itself, drawn in the site's coloured characters: dark wood
-   panelling and velvet, painted procedurally into canvases (no image files).
-   Every cell is a block of its own colour, inset by a hairline so the grid
-   shows, with a glyph on top in a lighter or darker shade of it: the same
-   mosaic as the gallery plates and the Denver skyline.
-
-   - The hero's wall: walnut boards whose grain bends round knots, brutal
-     raised panels in double-line frames, a stepped surround behind the
-     painted backdrop (the Maroon Bells frame), the spotlight's cone and the
-     footlights' glow. It is kept dark enough for ivory text anywhere on it.
-   - Two seamless tiles handed to the CSS as blob URLs, with their sizes:
-     --op-wood-tile and --op-velvet-tile. The drapes, the pelmets, the shelf,
-     the programme sheets and the page itself are made from them.
-   - The curtain goes up once the wall is painted (at once, and without
-     movement, for reduced motion; after 3 s whatever happens).
-   - The house board in the hero follows the soundscape's cues (op:cue,
-     src/aspen/operahouse.js) and the record player (ewf:player).
-   Day and night are the house lights: the wood repaints lighter or darker. */
+// The house itself, drawn in the site's coloured characters
 
 const root = document.documentElement;
 const FONT = '"JetBrains Mono", ui-monospace, Consolas, monospace';
@@ -90,10 +73,7 @@ function cellSize(fs, dpr) {
 
 /* ---------- wood ---------- */
 
-/**
- * Vertical boards of width B; the grain's rings run along each board and wave
- * with y (period P, so a tile repeats seamlessly), and bend round knots.
- */
+// Vertical boards of width B
 function woodField(seed, P, Bw) {
   const boards = new Map();
   const board = (i) => {
@@ -183,10 +163,7 @@ function woodCell(F, x, y, c, r, seed, pal, cw, ch, o, lit = 1) {
 
 /* ---------- painting a grid ---------- */
 
-/**
- * Blocks first, then glyphs, so no block covers a neighbour's glyph.
- * cell(c, r, o) sets o.bg, o.ch ('' for none) and o.ink.
- */
+// Blocks first, then glyphs, so no block covers a neighbour's glyph
 function paintCells(g, cols, rows, cs, paper, cell) {
   const { cw, ch, font } = cs;
   const n = cols * rows;

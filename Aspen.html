@@ -20,8 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
 <link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-  /* Theme and season before first paint, shared with the main site: stored
-     choice, else Colorado local time (06–18 = day) and the Colorado calendar. */
+  // Theme and season before first paint, shared with the main site
   (function () {
     var d = document.documentElement, t = null, s = null, now = new Date();
     try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); } catch (e) {}
@@ -87,7 +86,7 @@
     <button class="icon-btn ew-now-btn" id="nowPlaying" type="button" aria-label="Go to the music library">
       <span class="ew-now-btn__glyph" aria-hidden="true">♪</span>
     </button>
-    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> Rocky Mountains</a>
+    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> VisitCOLORADO</a>
     <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
   </div>
 </header>
@@ -99,7 +98,7 @@
       <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
     </div>
     <nav class="menu__links" aria-label="Sections">
-      <a href="./"><span class="mono">RM—00</span><span class="menu__label">Rocky Mountains</span></a>
+      <a href="./"><span class="mono">VC—00</span><span class="menu__label">VisitCOLORADO</span></a>
       <a href="#earth"><span class="mono">Act I</span><span class="menu__label">Earth · <em>trails</em></span></a>
       <a href="#wind"><span class="mono">Act II</span><span class="menu__label">Wind · <em>weather</em></span></a>
       <a href="#library"><span class="mono">Act III</span><span class="menu__label">Fire · <em>the library</em></span></a>
@@ -107,13 +106,18 @@
       <a href="#crateRock"><span class="mono">AS—05</span><span class="menu__label">Rock of the Americas</span></a>
     </nav>
     <div class="menu__aside">
-      <p class="kicker">/ main site</p>
+      <p class="kicker">/ home</p>
       <a class="menu__sub" href="./">
+        <img src="Assets/Icons/vc-mark.svg" alt="" width="28" height="28">
+        <span>VisitCOLORADO</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ more sites</p>
+      <a class="menu__sub" href="RockyMountains.html">
         <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
         <span>Rocky Mountains</span>
         <span class="mono" aria-hidden="true">↖</span>
       </a>
-      <p class="kicker">/ sub-sites</p>
       <a class="menu__sub" href="ColoradoSprings.html">
         <img src="Assets/Icons/icon.png" alt="" width="28" height="28">
         <span>Colorado Springs</span>
@@ -285,19 +289,19 @@
   <div class="band__inner">
     <p class="kicker band__kicker" data-reveal>/ aspen / roaring fork valley / curtain</p>
     <h2 class="band__title" id="bandTitle" data-reveal>
-      <a href="./">Back to the <span class="nowrap">Rockies <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+      <a href="./">Back to Visit<wbr><span class="nowrap">COLORADO <span class="band__arrow" aria-hidden="true">↖</span></span></a>
     </h2>
-    <p class="band__lead" data-reveal>Live conditions, trail news and routes across the range live on the main field guide.</p>
+    <p class="band__lead" data-reveal>Every site on one live map, with the weather and Colorado radio.</p>
     <ul class="band__links" data-reveal>
-      <li><a class="pill pill--band" href="./">Rocky Mountains home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="RockyMountains.html">Rocky Mountains <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="ColoradoSprings.html">Colorado Springs <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="Denver.html">Denver <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://www.apple.com/apple-music/" target="_blank" rel="noopener noreferrer">Album data · Apple Music <span aria-hidden="true">↗</span></a></li>
     </ul>
     <div class="band__foot">
       <div class="band__based">
-        <p class="kicker">Sub-site of</p>
-        <p>Rocky Mountains field guide</p>
+        <p class="kicker">Part of</p>
+        <p>VisitCOLORADO</p>
         <p>Local time · <span data-clock>--:--</span> MT</p>
       </div>
       <p class="mono band__copy">© 2026 · Aspen · fan-made</p>

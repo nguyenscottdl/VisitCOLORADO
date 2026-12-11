@@ -1,7 +1,4 @@
-/* Denver weather and air: Open-Meteo forecast + air quality (no key), for the
-   City and County Building. Cached for 15 minutes in sessionStorage, and only
-   refreshed while the tab is visible — the same pattern as Aspen's town.js.
-   Units follow the site-wide °F · mi / °C · km switch (localStorage rm-unit). */
+// Denver weather and air
 
 import { esc } from '../modules/util.js';
 import { describe } from '../modules/weather.js';

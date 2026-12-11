@@ -1,19 +1,4 @@
-/* Walk mode: light and weather shared by every surface.
-
-   One set of uniforms (U) that the trees, grass, path, signs and terrain all
-   read, so a gust, a shower or a snowfall reaches all of them at once:
-
-   - wind: direction, strength and the time; trees bend with the square of
-     their height, grass from the root, and both sway in travelling gusts;
-   - fresh snow (uCover): settles on whatever faces up, flattens the grass;
-   - wet (uWet): darkens everything after rain;
-   - baked light: terrain.js bakes where the sun (or moon) is hidden behind
-     the mountains into a small map around the walker (uSunMap), and flora.js
-     paints every tree's shadow onto another (uCanopy); surfaces read both and
-     dim only their direct light, so shade stays coloured by the sky.
-
-   surfaced() teaches a stock Lambert material all of that, plus the
-   land-cover class the walk pass reads from alpha (like materials.classed). */
+// Walk mode: light and weather shared by every surface
 
 import * as THREE from 'three';
 import { CLS } from './biome.js';
@@ -61,30 +46,20 @@ float rmLit(vec2 xz, float canopy) {
 
 const SNOW_RGB = 'vec3(0.86, 0.89, 0.93)'; // linear
 
-/** Three's light loop with the sun's (or moon's) direct light scaled by a GLSL
-    expression: baked shadow dims the sun, never a lantern (point lights). */
+// Three's light loop with the sun's (or moon's) direct light scaled by a GLSL expression
 const SUN_HOOK = 'getDirectionalLightInfo( directionalLight, directLight );';
 export function lightsWithSun(expr) {
   const src = THREE.ShaderChunk.lights_fragment_begin;
   if (!src.includes(SUN_HOOK)) return null;
   return src.replace(SUN_HOOK, `${SUN_HOOK}\n\t\tdirectLight.color *= ${expr};`);
 }
-/** Apply the sun's shadow factor `expr` to a fragment shader (falls back to all direct light). */
+// Apply the sun's shadow factor `expr` to a fragment shader (falls back to all direct light)
 export function shadeSun(frag, expr) {
   const loop = lightsWithSun(expr);
   if (loop) return frag.replace('#include <lights_fragment_begin>', loop);
   return frag.replace('#include <aomap_fragment>', `reflectedLight.directDiffuse *= ${expr};\n#include <aomap_fragment>`);
 }
 
-/**
- * @param {THREE.Material} m a MeshLambertMaterial
- * @param {number} cls land-cover class
- * @param {{wind?: 0|1|2, canopy?: number, cover?: number, coverCls?: boolean, flatten?: boolean, raw?: boolean, key?: string}} [o]
- *   wind 1 = a tree, 2 = grass; canopy: how much tree shadow falls on it (0..1);
- *   cover: how readily fresh snow settles on it; coverCls: snow-covered parts draw as snow;
- *   flatten: snow presses it down (grass); raw: vertices with aRaw = 1 keep their own
- *   colour instead of taking the instance's (bark under a tinted crown)
- */
 export function surfaced(m, cls, o = {}) {
   const uCls = { value: cls / 20 };
   m.userData.uCls = uCls;

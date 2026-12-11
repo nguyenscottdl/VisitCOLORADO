@@ -1,7 +1,4 @@
-/* Walk mode: input. Keyboard (WASD / arrows), mouse drag to look, and on
-   touch screens a floating joystick (left part of the screen) plus drag
-   anywhere else to look. No pointer lock: Escape always reaches the dialog,
-   so it always exits. */
+// Walk mode: input
 
 const MOVE = {
   KeyW: ['fwd', 1], ArrowUp: ['fwd', 1],
@@ -17,12 +14,6 @@ const ACTIONS = {
   KeyP: 'pace', // the car only: race pace
 };
 
-/**
- * @param {HTMLElement} root the walk dialog
- * @param {HTMLCanvasElement} canvas
- * @param {HTMLElement} stick the joystick element (shown while a thumb holds it)
- * @param {{onAction: (name: string) => void, onInput?: () => void}} cb
- */
 export function createControls(root, canvas, stick, cb) {
   const down = new Map(); // code -> [axis, value]
   const look = { x: 0, y: 0 };

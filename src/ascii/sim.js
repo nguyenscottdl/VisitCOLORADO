@@ -1,13 +1,4 @@
-/* FieldSim — the simulation half of an ASCII scene: terrain, weather,
-   particles and wildlife, classified into (glyph, colour bucket, block bucket)
-   per cell. No DOM here, so it runs in a worker (sim.worker.js) and keeps the
-   page's main thread free; field.js paints what it produces.
-
-   Seasons change the scene, not just its colours:
-     winter  low snowline, snow-laden trees, bare aspens, iced river, white meadows
-     spring  snow on the high peaks, swollen river, pink flowers, falling petals
-     summer  high snowline, columbines in the meadows, deep green, blue river
-     autumn  gold and orange aspens, falling leaves, leaf litter, tawny grass */
+// FieldSim — the simulation half of an ASCII scene
 
 import { hash2, noise2, fbm2, clamp } from './noise.js';
 import { Terrain } from './terrain.js';
@@ -36,10 +27,6 @@ const SEASON_FX = {
 };
 
 export class FieldSim {
-  /**
-   * @param {object} o seed, scene, landmark, valley, drift, labels, stars,
-   *   critters (birds / shooting stars), reduced (prefers-reduced-motion)
-   */
   constructor(o = {}) {
     this.o = { seed: 7, scene: 'panorama', landmark: null, valley: undefined, drift: 0.8, labels: false, stars: true, critters: false, reduced: false, ...o };
     this.reduced = !!this.o.reduced;
@@ -64,12 +51,6 @@ export class FieldSim {
     this.labels = [];
   }
 
-  /**
-   * @param {number} cols
-   * @param {number} rows
-   * @param {number} k cells per reference cell
-   * @param {number} aspect cell width / cell height
-   */
   resize(cols, rows, k, aspect) {
     this.cols = cols;
     this.rows = rows;
@@ -729,9 +710,7 @@ export class FieldSim {
     }
   }
 
-  /* Big conifers standing on the mid and near ridgelines: tiered silhouettes
-     with "/" "\" flanks and a "^" tip, painted over whatever lies behind them
-     (sky, farther ridges) but never over anything nearer. */
+  // Big conifers standing on the mid and near ridgelines
   drawTrees() {
     const { cols, rows, k, chars, fg, bg, layerOf, wake } = this;
     const layers = this.terrain.layers;

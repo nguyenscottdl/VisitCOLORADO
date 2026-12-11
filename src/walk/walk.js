@@ -1,36 +1,4 @@
-/* "Walk this hike": a calm first-person walk along a route, on its real
-   terrain, drawn through the site's coloured character mosaic.
-
-   Opened from the route dialog's 3D view (tours.js), lazily: nothing here
-   loads until someone presses the button. It is a modal <dialog> of its own,
-   so focus stays inside, Escape closes it, and focus goes back to the button.
-
-   - The ground: open elevation tiles (geo.js) as nested grids (terrain.js).
-   - What grows: forest, aspen, krummholz, meadow, talus and snow from the
-     elevation, slope, aspect, the route's tree line and the season
-     (biome.js), as instanced trees, grass, flowers, boulders (flora.js).
-   - The route: the OSM line as a path on the ground and a guide line of
-     marching dashes (trail.js); stay near it (a soft leash), follow it on
-     your own (F), or jump between stops (N / B).
-   - Stops: the route's waypoints get trail signs; walk up and look at one
-     for its card. Summits (or the trail's end) get a moment of their own.
-   - Distant peaks from the route view are labelled on the horizon.
-   - Sky, sun, moon and stars follow the site's day/night theme (sky.js);
-     the sun and moon stand where they really are and the moon's light is
-     as strong as its phase. Mountains cast baked shadows (terrain.js), trees
-     cast theirs on the ground (flora.js).
-   - Weather (weather.js): live at the route's station, typical for the
-     season, or picked (R): wind in the trees and grass, rain, snow that
-     settles, thunderstorms.
-   - At night a torch (T) throws a cone of light where you look; the trail
-     signs carry lanterns.
-   - Each stop's notes (E, or "About this place"): the life zone, the trees
-     and peaks around it, animals likely here now with their calls, and
-     local things to know (lore.js).
-   - Sound only while the site's sound toggle is on (audio.js).
-   - Reduced motion: no head bob, still clouds, water, dashes, trees and
-     grass, no lightning flashes, no camera pans, instant jumps. Pixel ratio
-     capped at 1.5. The loop pauses while the tab is hidden. */
+// "Walk this hike": a calm first-person walk along a route
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -89,10 +57,7 @@ function dist(m) {
   return ft < 1000 ? `${Math.round(ft / 10) * 10} ft` : `${(m / 1609.344).toFixed(1)} mi`;
 }
 
-/* The car (vehicle: 'car', from the Pikes Peak page): the same world from a
-   driver's seat. It keeps to its lane on the route's first line; W/S (or the
-   stick) are throttle and brake, A/D and the arrows turn your head, F is
-   cruise, which slows for the bends by itself. */
+// The car (vehicle: 'car', from the Pikes Peak page): the same world from a driver's seat
 const CAR_KEYS_TOUCH = [
   ['Left thumb', 'up: throttle · down: brake · sideways: look'],
   ['Drag elsewhere', 'look around'],
@@ -245,10 +210,6 @@ function template(route, code, touch, car = false) {
   <p class="walk__sr" aria-live="polite" data-announce></p>`;
 }
 
-/**
- * @param {{route: object, sound?: {on: boolean} | null, opener?: HTMLElement | null,
- *          start?: {line: number, p: number} | null, code?: string, onClose?: () => void}} o
- */
 export function openWalk(o) {
   const { route, sound = null, opener = null, start = null, code = '', onClose, vehicle = '' } = o;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -345,9 +306,7 @@ export function openWalk(o) {
     else world?.action(a);
   });
   dlg.addEventListener('close', teardown);
-  // Escape leaves the walk only. Left to the browser, a dialog opened without
-  // user activation (a slow first load can outlast it) shares its close
-  // request with the route dialog beneath, and one Escape would close both.
+  // Escape leaves the walk only
   dlg.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
@@ -431,9 +390,7 @@ export function openWalk(o) {
 
     let tilesDirty = false;
     let lastTileAt = 0;
-    // Where the tiles loaded since the last refresh changed the heights (local
-    // x0, z0, x1, z1, a pixel wider for the sampling across tile edges): the
-    // trees, trail and roadside are placed again only if that reaches them.
+    // Where the tiles loaded since the last refresh changed the heights
     let tileBox = null;
     let tileFailed = false;
     const tileArea = (t) => {
@@ -472,8 +429,7 @@ export function openWalk(o) {
 
     const terrain = createTerrain({ heights, ground, scene, env, fallbackH: ground.fallback || 3000 });
     const trail = createTrail({ scene, frame, lines, ground, heights, env, drive });
-    // the car only: the road cut level into the slope (before anything reads the ground),
-    // then paint, guardrails and reflector posts along it
+    // the car only: the road cut level into the slope (before anything reads the ground)
     const bench = car ? createBench(trail.lines[li0], heights) : null;
     if (bench) {
       ground.carve = bench;
@@ -482,7 +438,6 @@ export function openWalk(o) {
     // what the car rides on: the road's own surface on its road, else the ground
     const roadY = (x, z, li, m) => (bench && li === li0 ? bench.surface(x, z, ground, m) : ground.height(x, z));
     const roadside = car ? createRoadside({ scene, trail, ground, heights, bench, line: li0 }) : null;
-    if (location.search.includes('dbgwalk')) window.__walk = { scene, trail, ground, heights, roadside, terrain, renderer, bench, li0, pass, get flora() { return flora; }, get sky() { return sky; }, get audio() { return audio; }, get precip() { return precip; }, get P() { return P; }, get camera() { return camera; } }; // TEMP debug, remove
     const flora = createFlora({
       scene,
       ground,
@@ -526,7 +481,7 @@ export function openWalk(o) {
       })
       .sort((a, b) => a.li - b.li || a.m - b.m);
     for (const p of pois) if (p.kind === 'lake') terrain.addLake(p);
-    // the moment: summits; else a pass with a height; else, on a hike, the last stop on the main line
+    // the moment: summits; else a pass with a height
     let goals = pois.filter((p) => p.kind === 'summit').map((p) => ((p.goal = 'summit'), p));
     if (!goals.length) goals = pois.filter((p) => p.kind === 'pass' && p.ft).map((p) => ((p.goal = 'pass'), p));
     if (!goals.length && !drive) {
@@ -1072,11 +1027,7 @@ export function openWalk(o) {
       stopsEl.textContent = pois.length ? `Stops ${seen} / ${pois.length}` : '';
     }
 
-    // Reading the strip's size and the page's colours after the frame's style
-    // writes forced a style and layout pass of the whole page under the dialog
-    // every frame (7 ms of a frame on the drive): the size comes from a
-    // ResizeObserver, the colours once per theme or season (applyLook), and
-    // the strip is drawn only when it changes.
+    // strip size and page colours are cached, not read each frame
     const compassMemo = { W: compassCv.clientWidth, H: compassCv.clientHeight, look: true, ink: '', graphite: '', key: '' };
     const compassRo = new ResizeObserver(() => {
       compassMemo.W = compassCv.clientWidth;
@@ -1216,7 +1167,7 @@ export function openWalk(o) {
     }
 
     /* ---------- look: theme and season ---------- */
-    // the light before the weather has its say (applyLook), and with it (applyWeather, each frame)
+    // the light before the weather has its say (applyLook)
     const look = { fog: 1 / 34000, hemi: 0.75, sun: 2.6, shadow: 0.55 };
     let lastOvercast = -1;
     function applyLook() {
@@ -1485,10 +1436,7 @@ export function openWalk(o) {
     const CAR_EYE = 1.2; // a driver's eyes, a little lower than a walker's
     const CRUISE = 11.2; // m/s, about 25 mph
     const VMAX = 24.6; // m/s, about 55 mph
-    /* Race pace: an unlimited-class car. Grip with downforce near 1.6 g in the
-       bends, about 240 km/h flat out, hard acceleration and braking; cruise then
-       drives the racing pace by itself. The clock runs from the start line at
-       Mile 7 to the finish at the summit, going up. */
+    // Race pace: an unlimited-class car
     const RACE = { grip: 15.5, vmax: 66, acc: 9, accHard: 13, brake: 17, eye: 0.95 };
     const race = { on: false, t0: 0, best: 0, startM: NaN, running: false, shown: '' };
     const RECORD = 477.148; // 7:57.148, Romain Dumas, 2018
@@ -1512,8 +1460,7 @@ export function openWalk(o) {
       if (!race.on || !clockEl || !(race.startM === race.startM)) return;
       const L = trail.lines[P.li];
       const up = P.dir > 0;
-      // the clock starts on crossing the line going up, or on pulling away from a car
-      // standing on it (the drive can start right on the line)
+      // the clock starts on crossing the line going up
       if (!race.running && up && P.s > prevS && prevS <= race.startM + 25 && P.s >= race.startM) {
         race.running = true;
         race.t0 = now;
@@ -1680,8 +1627,7 @@ export function openWalk(o) {
           next: dashEl.querySelector('[data-d-next]'),
         }
       : null;
-    // the wheel turns with the steering: set on the wheel alone (on the dash,
-    // the whole dash was restyled every frame), and only when it moves
+    // the wheel turns with the steering
     const wheelEl = dashEl?.querySelector('.walk__wheel') || dashEl;
     let wheelAt = '';
     function updateDash(nextStop) {
@@ -1710,8 +1656,7 @@ export function openWalk(o) {
     function updateLamps(dt, t) {
       const target = lampOn && isNight() ? 1 : 0;
       lampLevel = reduced ? target : lampLevel + (target - lampLevel) * Math.min(1, dt * 6);
-      // held at the chest, a little right of centre, aimed where you look (a touch lower,
-      // onto the path ahead); the beam sways a little with each stride
+      // held at the chest, a little right of centre
       if (car) {
         // headlights: low on the car's nose, along the road, not where you look
         const hx = -Math.sin(P.head);
@@ -1768,7 +1713,6 @@ export function openWalk(o) {
       }
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      const __T = window.__walkT; let __t = __T ? performance.now() : 0; const __m = __T ? (k) => { const n = performance.now(); __T[k] = (__T[k] || 0) + n - __t; __t = n; } : () => {}; // TEMP debug, remove
 
       if (car) stepCar(dt, now);
       else stepWalker(dt, now);
@@ -1776,7 +1720,6 @@ export function openWalk(o) {
         const a = `${clamp(P.steer * 95, -200, 200).toFixed(1)}deg`;
         if (a !== wheelAt) wheelEl.style.setProperty('--steer', (wheelAt = a));
       }
-      __m('step'); // TEMP debug, remove
 
       // keep the world around the walker; one heavy rebuild a frame at most
       if (Math.hypot(P.x - reqX, P.z - reqZ) > 300) requestAround(P.x, P.z);
@@ -1801,34 +1744,27 @@ export function openWalk(o) {
       if (!busy) busy = flora.update(P.x, P.z);
       // (the roadside waits for a frame without a trail rebuild)
       if (!busy && !trail.update(P.x, P.z)) roadside?.update(P.x, P.z);
-      __m('world'); // TEMP debug, remove
 
       sky.update(camera, now / 1000);
       pass.time = now / 1000;
       if (!reduced) SHARED.uTime.value = now / 1000; // wind in the trees and grass
       applyWeather(dt, now / 1000);
       updateLamps(dt, now / 1000);
-      __m('weather'); // TEMP debug, remove
       camera.updateMatrixWorld();
       pass.render(scene, camera);
-      __m('render'); // TEMP debug, remove
 
       if (now - lastSense > 450) {
         lastSense = now;
         sense();
       }
-      __m('sense'); // TEMP debug, remove
       if (now - lastPeaks > 900) {
         lastPeaks = now;
         checkPeaks();
       }
-      __m('peaks'); // TEMP debug, remove
       const nextStop = nextStopOf();
       updateMarks(nextStop);
-      __m('marks'); // TEMP debug, remove
       const bearing = bearingOf(-Math.sin(P.yaw), -Math.cos(P.yaw));
       drawCompass(bearing, nextStop);
-      __m('compass'); // TEMP debug, remove
 
       // the stop in front of you
       let best = null;
@@ -1891,7 +1827,6 @@ export function openWalk(o) {
         lastMap = now;
         drawMap();
       }
-      __m('rest'); // TEMP debug, remove
       raf = requestAnimationFrame(loop);
     }
     const kick = () => {

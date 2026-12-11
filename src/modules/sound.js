@@ -1,21 +1,10 @@
-/* Optional sound: soft UI ticks, snow chimes and the ambient soundscape
-   (river, wind, birds and animals: ambience.js). Off by default; nothing plays
-   until toggled. The day/night switch is deliberately silent. Every part goes
-   through a slider of the sound mixer (mixer.js): all sound, clicks, and the
-   soundscape's own channels. */
+// Optional sound: soft UI ticks
 
 import { createAmbience } from './ambience.js';
 import { bus, declare, initMixer } from './mixer.js';
 
 const SILENT = '#soundToggle, #themeToggle, #mixerToggle';
 
-/**
- * @param {{ambience?: (AC: AudioContext, out: AudioNode, mix?: {bus(name: string, dest: AudioNode): GainNode}) => {start(): void, stop(): void, setPlace(id: string | null): void}}} [o]
- *   another soundscape in place of the mountain one (Denver.html uses the city's, src/denver/cityscape.js).
- *   A soundscape that lists its mixer channels (`factory.channels = ['water', 'wind']`) gets
- *   `mix.bus(name, dest)` to route each part through its slider; one that doesn't is one
- *   "Soundscape" slider (src/modules/mixer.js).
- */
 export function initSound({ ambience: makeAmbience = createAmbience } = {}) {
   const btn = document.getElementById('soundToggle');
   let on = false;

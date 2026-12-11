@@ -1,21 +1,4 @@
-/* Walk mode: sky, sun, moon and stars, following the site's day/night theme
-   (<html data-theme>), the season and the weather.
-
-   Day: the sun where it really stands over the route right now when it is
-   up (else a mid-afternoon sun). Its disc darkens towards the rim, a glow
-   and a ring of ray glyphs surround it, and when it is low the horizon on its
-   side turns gold and its light warms (the light colour comes from here).
-
-   Night: the moon where it really is, when it is up (else high in the
-   south-east of the sun's opposite side), lit from the real sun so its
-   phase and the tilt of its terminator are right, with darker maria, faint
-   earthshine and a halo. Its light is as strong as its phase: bright at full
-   moon, faint at a new moon (when the lantern earns its keep). Stars, and
-   the Milky Way on dark nights.
-
-   Weather greys and covers the sky, hides the sun or moon behind thick
-   cloud, and lightning lights it for a moment. Everything here writes the
-   walk pass's SKY, CLOUD or LIGHT class. */
+// Walk mode: sky, sun, moon and stars
 
 import * as THREE from 'three';
 import { CLS } from './biome.js';

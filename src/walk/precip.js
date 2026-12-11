@@ -1,28 +1,11 @@
-/* Walk mode: rain and snow as things in the world, not a screen effect.
-
-   Drops are short line segments and flakes are points, scattered through a
-   box that travels with the walker (each wraps around inside it, so the
-   weather never runs out). They fall at their own speeds, the wind slants
-   and carries them, the ground and trees hide the ones behind them, and the
-   near ones look bigger and faster than the far ones, because they are.
-
-   Everything moves in the vertex shader; the CPU only adds up how far the
-   wind has carried the weather. The walk pass draws them as glyphs: a drop
-   as a streak ('|', '/' or '\', the way it slants on screen), a flake as '*',
-   '+', a tick or a dot by how near it is. They write the RAIN / FLAKE class,
-   in red how near they are and, for rain, in green its slant on screen; they
-   don't write depth, so they never draw outlines in the mosaic. A drop is a
-   texel wide (half a cell) and a far flake one texel, so what is behind
-   still colours the cell; a near flake can fill a cell or two. Under reduced
-   motion they hang still. */
+// Walk mode: rain and snow as things in the world, not a screen effect
 
 import * as THREE from 'three';
 import { CLS } from './biome.js';
 
 const N_RAIN = 7000;
 const N_SNOW = 16000;
-// metres around the walker, mostly above (from a quarter of the height below the eyes);
-// snow drifts slowly and is seen nearer, so its box is smaller and denser
+// precipitation boxes around the walker, in metres
 const RAIN_BOX = new THREE.Vector3(48, 24, 48);
 const SNOW_BOX = new THREE.Vector3(40, 20, 40);
 
@@ -94,8 +77,7 @@ void main() {
   vec3 p = p0 + dir * aEnd * 0.7;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vNear = clamp(1.0 - length(p - uCam) / 28.0, 0.0, 1.0);
-  // which way it slants on screen: pixels across per pixel down (the projection's
-  // own scales turn clip space into square pixels)
+  // which way it slants on screen
   vec4 c0 = projectionMatrix * modelViewMatrix * vec4(p0, 1.0);
   vec4 c1 = projectionMatrix * modelViewMatrix * vec4(p0 + dir * 0.7, 1.0);
   vec2 d = c1.xy / max(c1.w, 0.01) - c0.xy / max(c0.w, 0.01);
@@ -147,8 +129,7 @@ void main() {
 
   scene.add(rain, snow);
 
-  // the wind carries drops less than flakes, relative to their weight; the
-  // offset wraps (the box does too), so it never grows past float precision
+  // the wind carries drops less than flakes, relative to their weight
   let t0 = null;
   const carry = (o, d, dt) => {
     const c = o.uCarry.value;
@@ -158,12 +139,6 @@ void main() {
   };
 
   return {
-    /**
-     * @param {THREE.Camera} camera
-     * @param {number} dt seconds since the last frame
-     * @param {number} t seconds
-     * @param {{rain: number, snow: number, gust: number, dirX: number, dirZ: number}} s the weather
-     */
     update(camera, dt, t, s) {
       u.uCam.value.copy(camera.position);
       ru.uAmount.value = s.rain;

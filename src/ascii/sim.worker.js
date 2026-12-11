@@ -1,6 +1,4 @@
-/* Runs the ASCII scene simulations off the main thread. One worker hosts every
-   field on the page; field.js sends settings and pointer input, asks for a
-   frame, and gets back the classified grid (transferred, not copied). */
+// Runs the ASCII scene simulations off the main thread
 
 import { FieldSim } from './sim.js';
 

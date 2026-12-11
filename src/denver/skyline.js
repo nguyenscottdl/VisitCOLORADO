@@ -1,23 +1,4 @@
-/* Denver's skyline as coloured ASCII pixel art, in the style of the hike
-   backgrounds: a tight grid of tinted blocks with a glyph on each
-   (src/denver/mosaic.js). The towers are big: the tallest stand most of the
-   screen high, so every floor, mullion and lit window shows.
-
-   Four layers slide past at their own speed, like the view from a train
-   window: the Front Range far behind, distant towers and cranes, downtown
-   (Republic Plaza, the Wells Fargo Center's arched crown, the D&F Tower's clock,
-   the Capitol's gold dome, stepped Art Deco tops) and a near street of brick
-   blocks, shopfronts, trees, lamps, Union Station's sign, the big blue bear at
-   the convention centre and moving cars. By night the windows light up and
-   now and then one goes dark.
-
-   Colours: Denver blue and gold, with the season in the trees, the snow and the
-   sky. Each layer is painted once into a seamless offscreen strip; a frame is
-   a few drawImage calls plus the cars.
-
-   With `close`, scrolling past the hero zooms in on the towers until a close-up
-   of building faces (facade.js) takes over; further down the page the view
-   slides down those faces from the rooftops to the street. */
+// Denver's skyline as coloured ASCII pixel art, in the style of the hike backgrounds
 
 import { Cells, K, paint, paintCell, cellSize, mix, scale, hex, hash, mulberry32, sign, signWidth, css, lum, lumsOf } from './mosaic.js';
 import { genFacade, toggleUnit, makeTraffic } from './facade.js';
@@ -162,10 +143,7 @@ function register(units, key, i, lit, dark, on) {
   u.cells.push(i);
 }
 
-/**
- * A block with a facade: glass curtain wall, punched windows or ribbon
- * windows; a shaded side, outlines and a roof line.
- */
+// A block with a facade: glass curtain wall, punched windows or ribbon windows
 function building(g, P, o) {
   const { x, w, h } = o;
   const base = o.base || 0;
@@ -535,7 +513,7 @@ function lamp(g, P, x, base, hRows) {
 
 /* ---------- the layers ---------- */
 
-/** The Front Range far behind: snow, ridges and foothills. Seamless. */
+// The Front Range far behind: snow, ridges and foothills
 function genRange(cols, rows, R, rnd, P, A) {
   const g = new Cells(cols, rows, true);
   const waves = [1, 2, 3, 5, 8, 13, 21].map((f, k) => ({ f, a: 1 / (1 + k * 0.9), p: rnd() * Math.PI * 2 }));
@@ -769,14 +747,6 @@ const BUS = ['rwwrwwrwwrwwrwwrwwrr', 'tbobbbbbbbbbbbbbobbh'];
 /* ---------- the skyline ---------- */
 
 export class Skyline {
-  /**
-   * @param {HTMLCanvasElement} canvas
-   * @param {{ theme?: 'day'|'night', fade?: boolean, close?: boolean, rise?: boolean, seed?: number }} o
-   *   theme: force a palette (the footer band is always night)
-   *   fade:  dim a little as the page scrolls past the hero
-   *   close: zoom in to the building faces as the page scrolls
-   *   rise:  play the arrival (layers rise into place)
-   */
   constructor(canvas, o = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -964,16 +934,11 @@ export class Skyline {
     return true;
   }
 
-  /**
-   * The building faces up close: a strip about two and a half screens wide and
-   * two high, at a bigger cell than the skyline, painted in column slices so
-   * no task runs long. Memory is capped by lowering its pixel ratio.
-   */
+  // The building faces up close
   async buildClose(id, geo = this.geo) {
     if (!geo) return null;
     const { W, H, lk } = geo;
-    // about 15 M device pixels at most (iOS refuses a canvas past ~16.7 M); keep the
-    // skyline's pixel ratio so the copy stays sharp, and narrow the strip instead
+    // about 15 M device pixels at most (iOS refuses a canvas past ~16.7 M)
     const hCss = H * 2.05;
     let dpr = geo.dpr;
     let wCss = Math.min(clamp(W * 2.4, 1800, 4200), 15e6 / (dpr * dpr * hCss));
@@ -1234,11 +1199,7 @@ export class Skyline {
     }
   }
 
-  /**
-   * The close-up, at opacity a and scale s about (fx, fy); it slides down the
-   * faces with the page and drifts slowly sideways, like the rest of the city.
-   * Only the part on screen is copied, pixel for pixel once it is in place.
-   */
+  // The close-up, at opacity a and scale s about (fx, fy)
   drawClose(close, a, s, fx, fy, red) {
     const { ctx, W, H } = this;
     const d = close.dpr;

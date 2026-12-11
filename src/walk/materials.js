@@ -1,16 +1,7 @@
-/* Walk mode: stock three.js materials taught to write a land-cover class into
-   alpha, which the walk pass (walk-pass.js) reads to pick glyph families.
-   Optional: drop vertices with the Earth's curvature (with refraction), so
-   far lakes and trail sit on the curved terrain. Only for meshes whose model
-   matrix is the identity (positions are world positions). */
+// Walk mode: stock three.js materials taught to write a land-cover class into alpha
 
 import { CURVE } from './geo.js';
 
-/**
- * @param {import('three').Material} m
- * @param {number} cls land-cover class (biome.js CLS)
- * @param {{curve?: boolean}} [o]
- */
 export function classed(m, cls, o = {}) {
   const uCls = { value: cls / 20 };
   m.userData.uCls = uCls;

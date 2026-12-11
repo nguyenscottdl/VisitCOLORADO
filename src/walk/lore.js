@@ -1,16 +1,4 @@
-/* Walk mode: what the checkpoint notes say about a place.
-
-   Nothing here is fetched: it is a small field guide to the ranges the
-   routes cross (Colorado, the Tetons in Wyoming, Glacier in Montana), and
-   the notes are put together for each stop from its own data:
-   - its height (life zone, oxygen, the boiling point of water), the route's
-     tree line, what grows around it (flora.js), what peaks are in view;
-   - the animals likely there: by life zone, habitat (rock, meadow, forest,
-     water), season, day or night, and state (grizzlies only in Wyoming and
-     Montana, Abert's squirrels only in Colorado's ponderosa…), with what
-     they are doing this time of year;
-   - local things: plants, care for the place, and safety that fits the
-     stop, the season and the height. */
+// Walk mode: what the checkpoint notes say about a place
 
 export const ZONES = {
   foothills: {
@@ -39,8 +27,7 @@ export function zoneOf(h, T) {
   return 'foothills';
 }
 
-/* zones, habitats (rock, meadow, forest, water: any match counts), states (default all),
-   present: seasons it is around (default all), night: true = mostly at night, 'any' = both */
+// zones, habitats (rock, meadow, forest, water: any match counts)
 const ANIMALS = [
   {
     id: 'pika', name: 'American pika', zones: ['alpine', 'subalpine'], hab: ['rock'], call: 'pika',
@@ -222,10 +209,7 @@ export function stateOf(route) {
   return m ? m[1] : 'CO';
 }
 
-/**
- * Animals for a stop, best first.
- * @param {{zone: string, hab: Set<string>, season: string, night: boolean, state: string, seed: number}} c
- */
+// Animals for a stop, best first
 export function animalsFor(c, n = 4) {
   const scored = [];
   for (const a of ANIMALS) {
@@ -294,15 +278,12 @@ const ROUTE_NOTES = {
   'going-to-the-sun': 'Around 150 glaciers lay in this park in 1850; by 2015, 26 were still big enough to count as active glaciers.',
 };
 
-/** Share of sea-level air pressure (so of oxygen per breath) at h metres (standard atmosphere). */
+// Share of sea-level air pressure
 export const airAt = (h) => Math.pow(1 - 2.25577e-5 * h, 5.25588);
 /** Boiling point of water at h metres, °F (about 1 °F lower per 500 ft). */
 export const boilF = (h) => 212 - h / 0.3048 / 500;
 
-/**
- * Local notes for a stop.
- * @param {{kind: string, zone: string, season: string, night: boolean, h: number, T: number, route: any, cold: boolean}} c
- */
+// Local notes for a stop
 export function localFor(c) {
   const out = [];
   const plants = PLANTS[c.zone]?.[c.season];

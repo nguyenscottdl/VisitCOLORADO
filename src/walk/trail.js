@@ -1,23 +1,4 @@
-/* Walk mode: the route on the ground.
-
-   The OSM line (routes.js) becomes two things around the walker:
-   - a trodden path (a road on drives): a ribbon a metre and a half wide,
-     laid on the drawn ground, class PATH;
-   - the guide: the route line itself, a thin line just above the path that
-     the walk pass draws as marching dashes in the season's route accent,
-     reaching out to the horizon (lifted a little with distance so the coarser
-     far terrain can't swallow it).
-   Plus the queries the walker needs: nearest point on the route, a point at
-   a distance along a line, and "is this spot on the trail" for the flora.
-
-   The path itself is built like a real one: a worn tread that narrows and
-   widens, loose edges fading into the ground beside it, patches of gravel,
-   mud in the dips and roots across it in the forest, rockier above the tree
-   line. After rain, puddles stand in the tread (drawn as water); on snow,
-   footprints run along it. Near the walker the trail crew's work shows:
-   stones along the edges, log water bars across steep pitches (a row of
-   stones above the trees), timber steps on the steepest, and cairns marking
-   the way across the tundra. */
+// Walk mode: the route on the ground
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -114,9 +95,6 @@ function paintGeo(g, rgb) {
   return n;
 }
 
-/**
- * @param {{scene: THREE.Scene, frame: any, lines: any[], ground: any, heights: any, env: any, drive: boolean}} o
- */
 export function createTrail(o) {
   const { scene, frame, ground, heights } = o;
   let env = o.env;
@@ -136,8 +114,7 @@ export function createTrail(o) {
     if (o.drive) return { index: ln.index, name: ln.name, ...smoothRoad(xs, zs) };
     return { index: ln.index, name: ln.name, length: ln.length, n, xs, zs, ms };
   });
-  // a drive: a road's own height by metres along it (bench.js), per line; the
-  // tread is drawn there, never under the ground, so it lies level across
+  // a drive: a road's own height by metres along it (bench.js), per line
   const roadH = [];
 
   const grid = new Map();
@@ -151,7 +128,7 @@ export function createTrail(o) {
     }
   });
 
-  /** Nearest point on any line to x/z: { li, line, i, t, x, z, m, d, tx, tz } (t: unit tangent). */
+  // Nearest point on any line to x/z: { li, line, i, t, x, z, m, d, tx, tz } (t: unit tangent)
   function nearest(x, z, out = {}) {
     let best = Infinity;
     const ci = Math.floor(x / GRID);
@@ -239,7 +216,7 @@ export function createTrail(o) {
   let pathMesh = null;
   const B = {};
 
-  // the tread across: verge, edge, centre, edge, verge (offsets in half-widths, the verge beyond)
+  // the tread across: verge, edge, centre, edge, verge
   const COLS = [-1, -0.5, 0, 0.5, 1];
   function buildPath(px, pz) {
     const pos = [];
@@ -317,8 +294,7 @@ export function createTrail(o) {
               const Bq = prev[c + 1];
               const C = cur[c];
               const D = cur[c + 1];
-              // wound to face up (counter-clockwise seen from above): the other way
-              // round the ribbon was culled as a back face and never drawn
+              // wound to face up (counter-clockwise seen from above)
               for (const V of [A, Bq, C, Bq, D, C]) {
                 pos.push(V[0], V[1], V[2]);
                 col.push(V[3], V[4], V[5]);
@@ -440,7 +416,7 @@ export function createTrail(o) {
         const gr = grade(m);
         if (gr < 0.1 || hash2(s, li + 41) > 0.7) continue;
         const h = ground.height(pa.x, pa.z);
-        // a shape's local x axis turned by yaw points along (cos, -sin): atan2(tx, tz) lays it across the tread
+        // a shape's local x axis turned by yaw points along (cos, -sin)
         const yaw = Math.atan2(pa.tx, pa.tz) + 0.6; // diagonal, to shed the water off the side
         if (h < T - 20) add('log', pa.x, h + 0.04, pa.z, yaw, width + 0.9, 0.11, 0.11);
         else {

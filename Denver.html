@@ -19,8 +19,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
 <link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-  /* Theme and season before first paint, shared with the main site: stored
-     choice, else Colorado local time (06–18 = day) and the Colorado calendar. */
+  // Theme and season before first paint, shared with the main site
   (function () {
     var d = document.documentElement, t = null, s = null, now = new Date();
     try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); } catch (e) {}
@@ -37,6 +36,32 @@
     d.setAttribute('data-theme', t);
     d.setAttribute('data-season', s);
     d.className += ' js';
+  })();
+</script>
+<script>
+  // Page-to-page crossfades (cross-document view transitions)
+  (function () {
+    var no = function () {};
+    var quiet = function (vt) {
+      ['ready', 'updateCallbackDone', 'finished'].forEach(function (k) {
+        if (vt[k] && vt[k].catch) vt[k].catch(no);
+      });
+    };
+    var TAKING_PART = /\/(index\.html|Denver\.html|RockyMountains\.html)?$/;
+    addEventListener('unhandledrejection', function (e) {
+      var r = e.reason;
+      if (r && r.name === 'InvalidStateError' && /^Transition was aborted/.test(r.message || '')) e.preventDefault();
+    });
+    addEventListener('pagereveal', function (e) {
+      if (e.viewTransition) quiet(e.viewTransition);
+    });
+    addEventListener('pageswap', function (e) {
+      var vt = e.viewTransition, to = '';
+      if (!vt) return;
+      quiet(vt);
+      try { to = new URL(e.activation.entry.url).pathname; } catch (err) { /* no destination */ }
+      if (!to || !TAKING_PART.test(to)) vt.skipTransition();
+    });
   })();
 </script>
 <link rel="stylesheet" href="src/styles/tokens.css">
@@ -76,7 +101,7 @@
       <span class="season-btn__glyph" aria-hidden="true">❄&#xFE0E;</span>
       <span class="season-btn__name" aria-hidden="true"></span>
     </button>
-    <a class="pill pill--dark nav__cta" href="./" data-zoom="in"><span class="arrow" aria-hidden="true">←</span> Rocky Mountains</a>
+    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> VisitCOLORADO</a>
     <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
   </div>
 </header>
@@ -88,7 +113,7 @@
       <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
     </div>
     <nav class="menu__links" aria-label="Sections">
-      <a href="./" data-zoom="in"><span class="mono">DN—00</span><span class="menu__label">Rocky Mountains</span></a>
+      <a href="./"><span class="mono">VC—00</span><span class="menu__label">VisitCOLORADO</span></a>
       <a href="#places"><span class="mono">DN—01</span><span class="menu__label">Places</span></a>
       <a href="#weather"><span class="mono">DN—02</span><span class="menu__label">Weather &amp; air</span></a>
       <a href="#traffic"><span class="mono">DN—03</span><span class="menu__label">Traffic</span></a>
@@ -96,13 +121,18 @@
       <a href="#around"><span class="mono">DN—05</span><span class="menu__label">Getting around</span></a>
     </nav>
     <div class="menu__aside">
-      <p class="kicker">/ main site</p>
-      <a class="menu__sub" href="./" data-zoom="in">
+      <p class="kicker">/ home</p>
+      <a class="menu__sub" href="./">
+        <img src="Assets/Icons/vc-mark.svg" alt="" width="28" height="28">
+        <span>VisitCOLORADO</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ more sites</p>
+      <a class="menu__sub" href="RockyMountains.html" data-zoom="in">
         <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
         <span>Rocky Mountains</span>
         <span class="mono" aria-hidden="true">↖</span>
       </a>
-      <p class="kicker">/ sub-sites</p>
       <a class="menu__sub" href="ColoradoSprings.html">
         <img src="Assets/Icons/icon.png" alt="" width="28" height="28">
         <span>Colorado Springs</span>
@@ -159,9 +189,7 @@
     </div>
   </section>
 
-  <!-- ===================== THE BLOCKS =====================
-       A street grid: blocks of content, avenues between the rows and
-       street names down the gutters. -->
+  <!-- THE BLOCKS -->
   <div class="dn-city" id="blocks">
 
     <div class="dn-ave" aria-hidden="true"><span>E 16TH AVE</span></div>
@@ -294,19 +322,19 @@
   <div class="band__inner">
     <p class="kicker band__kicker" data-reveal>/ denver / the mile high city</p>
     <h2 class="band__title" id="bandTitle" data-reveal>
-      <a href="./" data-zoom="in">Back to the <span class="nowrap">Rockies <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+      <a href="./">Back to Visit<wbr><span class="nowrap">COLORADO <span class="band__arrow" aria-hidden="true">↖</span></span></a>
     </h2>
-    <p class="band__lead" data-reveal>Zoom back into the forest: live conditions, trail news and routes across the range are on the main field guide.</p>
+    <p class="band__lead" data-reveal>Every site on one live map, with the weather and Colorado radio.</p>
     <ul class="band__links" data-reveal>
-      <li><a class="pill pill--band" href="./" data-zoom="in">Rocky Mountains home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="RockyMountains.html" data-zoom="in">Rocky Mountains <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://www.denvergov.org/" target="_blank" rel="noopener noreferrer">City of Denver <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://www.visitdenver.com/" target="_blank" rel="noopener noreferrer">VISIT DENVER <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather · Open-Meteo <span aria-hidden="true">↗</span></a></li>
     </ul>
     <div class="band__foot">
       <div class="band__based">
-        <p class="kicker">Sub-site of</p>
-        <p>Rocky Mountains field guide</p>
+        <p class="kicker">Part of</p>
+        <p>VisitCOLORADO</p>
         <p>Local time · <span data-clock>--:--</span> MT</p>
       </div>
       <p class="mono band__copy">© 2026 · Denver</p>

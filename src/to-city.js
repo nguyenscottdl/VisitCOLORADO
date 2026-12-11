@@ -1,11 +1,4 @@
-/* Main page → Denver. Kept apart from main.js so the main page's own code is
-   untouched; index.html loads it as a second module.
-
-   - The menu's "Denver" item and the "Go to Denver" button zoom out of the
-     forest to the city (src/denver/zoom.js), then open Denver.html.
-   - At the very bottom of the page, scrolling a little further (wheel, swipe
-     or the keyboard) fills a meter; when it is full the zoom plays. The meter
-     drains when you stop. */
+// Main page → Denver
 
 import { bindZoomLinks, playZoom, paintWorld, lookFor, bandCam } from './denver/zoom.js';
 

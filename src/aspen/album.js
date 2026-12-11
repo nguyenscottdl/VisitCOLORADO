@@ -1,6 +1,4 @@
-/* An open record: its cover face (ASCII, or the photo), the vinyl that slides
-   out while it plays, and the album panel under the crate: release line, our
-   note, the songs (30-second previews) and the Apple Music link. */
+// An open record: its cover face (ASCII, or the photo)
 
 import { esc, safeUrl } from '../modules/util.js';
 import { PhotoAscii } from '../ascii/photo.js';
@@ -15,7 +13,7 @@ const mmss = (ms) => {
 
 export function releaseLine(a) {
   const parts = [];
-  // a full date only when it is the original one (Apple's 1 January means "some time that year")
+  // a full date only when it is the original one
   if (a.date && a.date.length === 10 && Number(a.date.slice(0, 4)) === a.year && !a.date.endsWith('-01-01')) {
     const d = new Date(`${a.date}T12:00:00Z`);
     parts.push(`Released ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`);
@@ -83,12 +81,6 @@ function drawDisc(canvas, rgb) {
   g.fill();
 }
 
-/**
- * @param {object} a  album
- * @param {{li: HTMLElement, face: HTMLElement, detail: HTMLElement, flipMs: number, close: () => void}} ctx
- * @param {{player: object, kind: 'curated'|'feed'|'search'|'mine', inCrate?: (a) => boolean,
- *          onAdd?: (a, panel) => void, onRemove?: (a) => void, onShow?: (a) => void}} o
- */
 export function openAlbum(a, ctx, o) {
   const { li, face, detail } = ctx;
   const { player } = o;

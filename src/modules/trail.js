@@ -1,7 +1,4 @@
-/* Trail guide panel: the route's stops in order (OpenStreetMap features we
-   picked along the line), with the distance from the start measured along
-   the line, their height and a short note. Picking a stop flies the 3D view
-   there and puts the marker on it. */
+// Trail guide panel: the route's stops in order
 
 import { esc } from './util.js';
 import { routeLines, project } from './routes.js';
@@ -34,11 +31,6 @@ const KIND = {
   town: 'Town',
 };
 
-/**
- * @param {HTMLElement} el panel to fill
- * @param {object} t tours.json entry
- * @param {{onPick?: (w: {name: string, lat: number, lon: number, ft?: number, line: number | null, p: number | null}) => void}} [o]
- */
 export function mountTrail(el, t, o = {}) {
   let wps = t.waypoints || [];
   if (!wps.length) {

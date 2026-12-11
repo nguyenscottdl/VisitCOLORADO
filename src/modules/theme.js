@@ -1,7 +1,4 @@
-/* Day / night theme. Defaults to Colorado local time (06:00–18:00 = day);
-   a manual choice is remembered. Broadcasts `rm:theme` on document.
-   The switch is silent: the ambient soundscape (ambience.js) follows the
-   theme on its own, so the button itself plays nothing. */
+// Day / night theme
 
 import { recolour, syncThemeColor } from './season.js';
 

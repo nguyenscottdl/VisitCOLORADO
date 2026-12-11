@@ -1,5 +1,4 @@
-/* Live conditions from Open-Meteo (free, no key, CC BY 4.0).
-   One request for all stations, cached for 15 minutes per session. */
+// Live conditions from Open-Meteo (free, no key, CC BY 4.0)
 
 import { fetchJSON, esc, safeUrl } from './util.js';
 import { denverTime } from './clock.js';
@@ -62,8 +61,7 @@ let unit = 'f';
 let fetchedAt = 0;
 let routesAt = {}; // station id → { near, list: [{ id, title }] }
 
-/* Routes per station: the ones that name it, else the nearest route (by its
-   3D focus point), so every temperature leads somewhere. */
+// Routes per station: the ones that name it
 function mapRoutes(tours) {
   const out = {};
   for (const s of stations) {

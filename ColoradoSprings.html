@@ -18,10 +18,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
 <link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-  /* Theme and season before first paint, shared with the main site: stored
-     choice, else Colorado local time (06–18 = day) and the Colorado calendar.
-     This page's own South Park colours lie over the season, and are its
-     default: only a stored sp-palette 'off' turns them off. */
+  // Theme and season before first paint, shared with the main site
   (function () {
     var d = document.documentElement, t = null, s = null, sp = null, now = new Date();
     try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); sp = localStorage.getItem('sp-palette'); } catch (e) {}
@@ -51,14 +48,12 @@
 
 <a class="skip" href="#app">Skip to the episode picker</a>
 
-<!-- Random photo from Assets/Background, blurred under a paper veil; over it a
-     fine cross-dot paper pattern and a few twinkling stars in the margins -->
+<!-- Random photo from Assets/Background, blurred under a paper veil -->
 <div class="sp-backdrop" aria-hidden="true"></div>
 <div class="sp-pattern" aria-hidden="true"></div>
 <div class="sp-sparkles" id="sparkles" aria-hidden="true"></div>
 
-<!-- South Park colours: gradient maps for the ASCII scenes (springs.css).
-     Luminance in; navy, blue, red, orange, sky blue and cream out. -->
+<!-- South Park colours: gradient maps for the ASCII scenes (springs.css) -->
 <svg class="sp-filters" aria-hidden="true" focusable="false" width="0" height="0">
   <filter id="sp-tone-day" color-interpolation-filters="sRGB">
     <feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  0 0 0 1 0"/>
@@ -105,7 +100,7 @@
     <button class="icon-btn music-btn" id="musicToggle" type="button" aria-label="Open music player" aria-expanded="false" aria-controls="musicPlayer">
       <span class="music-btn__glyph" aria-hidden="true">♪</span>
     </button>
-    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> Rocky Mountains</a>
+    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> VisitCOLORADO</a>
     <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
   </div>
 </header>
@@ -133,7 +128,7 @@
       <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
     </div>
     <nav class="menu__links" aria-label="Sections">
-      <a href="./"><span class="mono">RM—00</span><span class="menu__label">Rocky Mountains</span></a>
+      <a href="./"><span class="mono">VC—00</span><span class="menu__label">VisitCOLORADO</span></a>
       <a href="#pick"><span class="mono">CS—01</span><span class="menu__label">Random pick</span></a>
       <a href="#episodes"><span class="mono">CS—02</span><span class="menu__label">All episodes</span></a>
       <a href="#log"><span class="mono">CS—03</span><span class="menu__label">Watch log</span></a>
@@ -141,8 +136,14 @@
       <a href="PikesPeak.html"><span class="mono">PP—00</span><span class="menu__label">Pikes Peak racing</span></a>
     </nav>
     <div class="menu__aside">
-      <p class="kicker">/ main site</p>
+      <p class="kicker">/ home</p>
       <a class="menu__sub" href="./">
+        <img src="Assets/Icons/vc-mark.svg" alt="" width="28" height="28">
+        <span>VisitCOLORADO</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ more sites</p>
+      <a class="menu__sub" href="RockyMountains.html">
         <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
         <span>Rocky Mountains</span>
         <span class="mono" aria-hidden="true">↖</span>
@@ -324,18 +325,18 @@
   <div class="band__inner">
     <p class="kicker band__kicker" data-reveal>/ colorado springs / pikes peak region</p>
     <h2 class="band__title" id="bandTitle" data-reveal>
-      <a href="./">Back to the <span class="nowrap">Rockies <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+      <a href="./">Back to Visit<wbr><span class="nowrap">COLORADO <span class="band__arrow" aria-hidden="true">↖</span></span></a>
     </h2>
-    <p class="band__lead" data-reveal>Live conditions, trail news and routes across the range live on the main field guide.</p>
+    <p class="band__lead" data-reveal>Every site on one live map, with the weather and Colorado radio.</p>
     <ul class="band__links" data-reveal>
-      <li><a class="pill pill--band" href="./">Rocky Mountains home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="RockyMountains.html">Rocky Mountains <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://www.southparkstudios.com" target="_blank" rel="noopener noreferrer">SouthParkStudios <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">Episode data · TVmaze <span aria-hidden="true">↗</span></a></li>
     </ul>
     <div class="band__foot">
       <div class="band__based">
-        <p class="kicker">Sub-site of</p>
-        <p>Rocky Mountains field guide</p>
+        <p class="kicker">Part of</p>
+        <p>VisitCOLORADO</p>
         <p>Local time · <span data-clock>--:--</span> MT</p>
       </div>
       <p class="mono band__copy">© 2026 · Colorado Springs</p>

@@ -1,6 +1,4 @@
-/* Aspen's earth and wind: the Maroon Bells trail card (tours.json) and live
-   weather for the Aspen station (Open-Meteo, the same feed as the main site).
-   The °F · mi / °C · km toggle here is the site-wide one (localStorage rm-unit). */
+// Aspen's earth and wind
 
 import { fetchJSON, esc } from '../modules/util.js';
 import { describe } from '../modules/weather.js';
@@ -52,7 +50,7 @@ export async function initTown() {
           ${chip('Season', t.season)}
         </dl>
         <p class="ew-el__links">
-          <a class="pill pill--sm pill--dark" href="./#route=${esc(t.id)}">Open the route <span class="arrow" aria-hidden="true">↗</span></a>
+          <a class="pill pill--sm pill--dark" href="RockyMountains.html#route=${esc(t.id)}">Open the route <span class="arrow" aria-hidden="true">↗</span></a>
           <span class="mono ew-muted">3D view · trail guide · trip log</span>
         </p>`;
     })

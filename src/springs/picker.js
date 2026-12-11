@@ -1,11 +1,4 @@
-/* Colorado Springs — South Park episode picker.
-
-   Ported from the inline script the page used to carry: the same episode data
-   (TVmaze), picking rules, blocked episodes, movie order and prerequisites,
-   story arcs, 18-minute watch timer, storage keys and Documents-folder backup.
-   Only the markup it renders changed, for the Rocky Mountains design system.
-   Season and story colours are CSS variables (see springs.css), so they follow
-   day/night and any seasonal palette. */
+// Colorado Springs — South Park episode picker
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

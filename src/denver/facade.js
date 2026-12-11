@@ -1,23 +1,4 @@
-/* The close-up behind the Denver page: building faces near enough to see every
-   window. Scrolling past the hero, the skyline zooms in (skyline.js) and this
-   takes over, then slides down from the rooftops to the shopfronts and the
-   street as the page goes on.
-
-   A row of six kinds of building, side by side and seamless at the ends:
-   - a red-brick LoDo loft: arched windows, flower boxes, a fire escape;
-   - a glass office tower: offices behind the curtain wall, a window washer;
-   - an Art Deco tower in cream terracotta: gold chevrons, a sunburst crown and
-     the Colorado flag;
-   - a tan-brick warehouse: big steel windows, a faded painted sign, a water tank;
-   - flats with balconies: plants, bikes, chairs, lights strung in winter;
-   - a stone hotel with a neon blade sign.
-   By night rooms light up behind the glass (lamps, curtains, bookshelves, a cat
-   on the sill, the blue of a television); by day the glass holds the sky, the
-   clouds and the buildings across the street. The seasons bring flower boxes,
-   snow on the sills, icicles and wreaths.
-
-   Painted with the same mosaic as the skyline (mosaic.js). Rows count from the
-   top; the strip wraps left to right. */
+// The close-up behind the Denver page: building faces near enough to see every window
 
 import { Cells, K, mix, scale, hex, hash, mulberry32, bigSign, bigSignWidth, sign, signWidth } from './mosaic.js';
 
@@ -87,14 +68,6 @@ function palette(P) {
   };
 }
 
-/**
- * @param {{width: number, rows: number, Rs: number, P: object, A: number, seed: number, units: object[]|null}} o
- *   width: about how many columns; the strip ends where its last building does,
- *          so it may come out a little wider
- *   Rs: rows in one screen; A: a cell's width over its height;
- *   units: collects windows that can switch on and off (night only)
- * @returns {Cells}
- */
 export function genFacade({ width, rows, Rs, P, A, seed, units }) {
   let cols = width;
   let g = null;
@@ -146,10 +119,7 @@ export function genFacade({ width, rows, Rs, P, A, seed, units }) {
 
   /* ---------- rooms behind the glass ---------- */
 
-  /**
-   * A lit room seen through a window, by night; or the hints of one by day.
-   * The frame and the glazing bars are drawn afterwards.
-   */
+  // A lit room seen through a window, by night; or the hints of one by day
   function room(c0, r0, w, h, o = {}) {
     const R = mulberry32((hash(c0, r0, seed) * 4294967296) >>> 0);
     const chance = (p) => R() < p;
@@ -272,10 +242,7 @@ export function genFacade({ width, rows, Rs, P, A, seed, units }) {
 
   /* ---------- windows ---------- */
 
-  /**
-   * A punched window with its frame, glazing bars and sill.
-   * o: { frame, bars: [across, down], sill, arch, lit, box, deco }
-   */
+  // A punched window with its frame, glazing bars and sill
   function windowAt(c0, r0, w, h, o) {
     const rm = room(c0 + 1, r0 + 1, w - 2, h - 2, o);
     lights(rm, hash(c0, r0, seed + 1) < (o.lit ?? 0.55));
@@ -1079,10 +1046,7 @@ const BUS = [
   '....ooo.....................ooo.....',
 ];
 
-/**
- * Cars on the street of the close-up, in strip coordinates.
- * @returns {{x: number, v: number, lane: number, sprite: string[], body: number, bus: boolean}[]}
- */
+// Cars on the street of the close-up, in strip coordinates
 export function makeTraffic(w, P, level, rnd = Math.random) {
   const cars = [];
   const n = Math.round(2 + 5 * level);
@@ -1102,10 +1066,7 @@ export function makeTraffic(w, P, level, rnd = Math.random) {
   return cars;
 }
 
-/**
- * Switch a window's lights; returns the cells to repaint. A cell drawn over
- * since (glazing bars, a wreath, the fire escape in front) is left alone.
- */
+// Switch a window's lights; returns the cells to repaint
 export function toggleUnit(g, u) {
   const on = !u.on;
   const out = [];

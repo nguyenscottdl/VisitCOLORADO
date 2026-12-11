@@ -1,26 +1,4 @@
-/* Aspen's opera house: the indoor soundscape for Aspen.html, in place of the
-   mountain one. sound.js takes it as its `ambience`, so it starts and stops
-   with the site's sound button (off by default) and joins the site's mixer
-   through the same hook. Everything is synthesised with WebAudio, from
-   generated noise and oscillators: no audio files.
-
-   The hall: a long, warm wooden reverb (a convolver on a generated impulse
-   whose highs die first), the low hush of the air handling, and the
-   audience talking (a babble of synthetic voices, vowels through formants).
-
-   An evening runs in a loop, about three minutes round:
-   - house open: people find their seats. Seats creak, programmes rustle,
-     coughs (more in winter), steps on the boards, a door, glasses in the
-     foyer, and players in the pit warming up in a few keys at once;
-   - the foyer chime calls once, twice, three times; the house settles;
-   - the oboe gives the A and the orchestra tunes to it (the winds, the
-     brass, then the strings in fifths, slightly out and pulling in);
-   - applause as the conductor comes in, then the hush of the performance;
-   - the interval: the talk comes back, and the chime calls again.
-
-   While a record plays in the library (the player calls setPlace(null)) the
-   house keeps quiet and the evening waits: the record is the performance.
-   Each cue is announced as `op:cue` on document, so the page can show it. */
+// Aspen's opera house: the indoor soundscape for Aspen.html, in place of the mountain one
 
 const root = document.documentElement;
 const season = () => root.dataset.season || 'summer';
@@ -91,8 +69,7 @@ const COUGHS = { winter: 2.2, autumn: 1.5, spring: 1.2, summer: 1 };
 
 /* ---------- the orchestra ---------- */
 
-// wave, lowpass (× the note), body resonance [Hz, Q, dB], vibrato depth and rate,
-// attack, bow or breath noise, where it sits in the pit, and how loud it plays
+// per-instrument voice settings
 const INST = {
   violin: { lo: 55, hi: 88, wave: 'sawtooth', lp: 6, body: [2600, 1.2, 5], vib: 0.0045, vibF: 5.8, attack: 0.05, noise: 0.05, pan: -0.5, peak: 0.012 },
   viola: { lo: 48, hi: 76, wave: 'sawtooth', lp: 5, body: [1600, 1.1, 4], vib: 0.004, vibF: 5.5, attack: 0.06, noise: 0.04, pan: -0.1, peak: 0.012 },
@@ -256,8 +233,7 @@ export function createOperaHouse(AC, out) {
     for (const d of chans) for (let i = 0; i < d.length; i++) d[i] *= to / p;
   }
 
-  /** A crowd talking: synthetic voices, a buzz through two vowel formants,
-   *  syllable by syllable with pauses between phrases. Loops seamlessly. */
+  // A crowd talking: synthetic voices
   function babble(sec, talkers, seed) {
     const rnd = mulberry32(seed);
     const n = Math.floor(sec * SR);
@@ -330,8 +306,7 @@ export function createOperaHouse(AC, out) {
     return buf;
   }
 
-  /** Hands: each person claps at their own pace and pitch; they join over the
-   *  rise and stop over the fall. */
+  // Hands: each person claps at their own pace and pitch
   const clapCache = new Map();
   function applauseBuffer(sec, people) {
     const key = `${sec}:${people}`;
@@ -379,8 +354,7 @@ export function createOperaHouse(AC, out) {
     return buf;
   }
 
-  /** A wooden seat: stick-slip clicks that speed up or slow down, rung through
-   *  two resonances of the frame. */
+  // A wooden seat: stick-slip clicks that speed up or slow down
   function creakBuffer(sec) {
     const n = Math.floor(sec * SR);
     const buf = AC.createBuffer(1, n, SR);
@@ -528,14 +502,7 @@ export function createOperaHouse(AC, out) {
     }
   }
 
-  /**
-   * One player: a phrase of notes on one voice (the pitch steps or slides,
-   * the bow or breath dips between notes), so a whole run costs a few nodes.
-   * @param {string} name  INST key
-   * @param {number} t0
-   * @param {Array<[number, number]>} seq  [midi, seconds]
-   * @param {{peak?: number, pan?: number, detune?: number, detuneTo?: number, glide?: number, cresc?: number, release?: number, legato?: number}} o
-   */
+  // One player: a phrase of notes on one voice
   function phrase(name, t0, seq, o = {}) {
     const I = INST[name];
     const total = seq.reduce((a, s) => a + s[1], 0);
@@ -646,8 +613,7 @@ export function createOperaHouse(AC, out) {
     hiss(p, t0, 0.14, 200, 0.7, peak * 0.9, { attack: 0.003, buf: brown, type: 'lowpass' });
   }
 
-  /** Someone in the pit tries a passage: a run, an arpeggio, a trill, a long
-   *  note, a horn call, plucks, a harp glissando or the timpani. */
+  // Someone in the pit tries a passage
   function noodle(t0 = AC.currentTime + 0.05, loud = 1) {
     const name = pick(NOODLERS);
     const [key, kind] = KEYS[(Math.random() * KEYS.length) | 0];
@@ -725,9 +691,7 @@ export function createOperaHouse(AC, out) {
     src.start(t0);
   }
 
-  /** The oboe gives the A; the winds, the brass and then the strings tune to
-   *  it, a little out at first and pulling in; then everyone tries a
-   *  passage at once, and stops. */
+  // The oboe gives the A
   function tuning() {
     const t = AC.currentTime + 0.1;
     applause(2.8, 26, 0.05, t); // the leader of the orchestra stands

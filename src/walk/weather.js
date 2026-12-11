@@ -1,21 +1,4 @@
-/* Walk mode: the weather on the walk.
-
-   By default it is the live weather at the route's own station (the site's
-   conditions feed already caches it for the session in rm-wx-v1; nothing new
-   is fetched from outside, only the site's own stations list). Without a
-   fresh reading it falls back to typical weather for the season. The walker
-   can also pick one: clear, windy, rain, a thunderstorm or snow.
-
-   It produces a handful of numbers that everything else reads:
-   - rain, snow: how hard it falls now (0..1);
-   - wind: strength with gusts (0..1), and its direction (a westerly that
-     wanders a little: the prevailing wind over the Rockies);
-   - cloud: how overcast (0..1), which dims the sun and softens shadows;
-   - cover: fresh snow that has settled (builds while it snows, melts after);
-   - wet: how wet the ground is (rises in rain, dries slowly);
-   - flash: a lightning flash in a storm (never under reduced motion).
-   Changes ease in over a few seconds, so a shower arrives rather than
-   switches on. */
+// Walk mode: the weather on the walk
 
 import { fetchJSON } from '../modules/util.js';
 
@@ -53,9 +36,6 @@ function fromCode(k, mph) {
   return { rain: 0, snow: 0, wind, cloud: 0.1, what: k === 1 ? 'Mainly clear' : 'Clear' };
 }
 
-/**
- * @param {{route: any, reduced: boolean, season: () => string, onThunder?: (delay: number, k: number) => void}} o
- */
 export function createWeather(o) {
   const { route, reduced } = o;
   let mode = 'live';
@@ -134,7 +114,7 @@ export function createWeather(o) {
       else s.cover = Math.max(0, s.cover - dt / (winter ? 400 : 140));
       if (s.rain > 0.05) s.wet = Math.min(1, s.wet + (dt * s.rain) / 14);
       else s.wet = Math.max(0, s.wet - dt / 90);
-      // lightning: a flash, its thunder a few seconds later (heard, never flashed, under reduced motion)
+      // lightning: a flash, its thunder a few seconds later
       s.flash = 0;
       if (s.storm) {
         if (!nextBolt) nextBolt = t + 6 + Math.random() * 10;

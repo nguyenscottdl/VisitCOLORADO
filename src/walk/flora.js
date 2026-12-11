@@ -1,25 +1,4 @@
-/* Walk mode: trees, shrubs, grass, flowers, boulders and snow patches.
-
-   Placed from biome.js on jittered grids around the walker (one candidate a
-   cell, kept in a cache so walking only evaluates the new edge), and drawn
-   as instanced low-poly shapes. Every material writes a land-cover class, so
-   the walk pass draws trees with the site's tree glyphs, grass with meadow
-   glyphs, snow with snow glyphs and boulders with the density ramp.
-
-   The shapes follow the real trees of the range:
-   - Engelmann spruce / subalpine fir: a narrow spire of drooping, ragged
-     tiers, dark inside and lighter at the tips (a simpler three-tier shape
-     past 140 m, where a tree is a few cells tall);
-   - ponderosa pine: a tall orange-brown trunk under a few open clumps;
-   - aspen: a white trunk with dark marks, a narrow crown of leaf clumps
-     (gold in autumn), bare grey branches in winter;
-   - snags: dead grey trunks, now and then near the tree line;
-   - krummholz and willow: low, wind-cropped clumps;
-   - grass: tufts of curved blades, darker at the root, paler at the tips.
-
-   Everything moves in the wind and takes snow and rain (shading.js), and
-   every tree and big boulder paints its shadow, cast away from the sun or the
-   moon, into a map the ground, the grass and the path read. */
+// Walk mode: trees, shrubs, grass, flowers, boulders and snow patches
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -34,7 +13,7 @@ const ASPEN = [0.88, 0.88, 0.82];
 const SNAG = [0.6, 0.58, 0.54];
 const FOLIAGE = [0.9, 0.93, 0.9]; // crowns: one even tone, tinted per tree by its instance colour
 
-/** Non-indexed, coloured (sRGB multipliers per vertex), and aRaw = 1 where the colour is its own. */
+// Non-indexed, coloured (sRGB multipliers per vertex)
 function finish(geo, colorFn, raw = 0) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   if (g.attributes.uv) g.deleteAttribute('uv');
@@ -229,13 +208,7 @@ function shapes() {
   return { coniferNear, conifer: coniferFar, pine, aspenTrunk, aspenCrown, aspenBare, snag, shrub, grass, flower, boulder, patch };
 }
 
-/**
- * Snow lying late on a north slope: not a disc but a ragged, lobed snowfield
- * with tongues reaching down the fall line (+z; put() turns +z downhill),
- * where the snow lingers longest in the little gullies, and a few scraps
- * melted loose around it. White in the middle, a thin grey-blue rim where it
- * is wet and shallow, which the walk pass draws with sparser snow glyphs.
- */
+// Snow lying late on a north slope
 function snowPatch() {
   const pos = [];
   const cols = [];
@@ -323,10 +296,6 @@ const KINDS = {
   patch: ['patch', CLS.SNOW, 'rock', { cover: 0, canopy: 0.8 }, true],
 };
 
-/**
- * @param {{scene: THREE.Scene, ground: any, env: any, small: boolean,
- *          blocked?: (x: number, z: number, layer: string) => boolean}} o
- */
 export function createFlora(o) {
   const { scene, ground } = o;
   let env = o.env;
@@ -462,8 +431,7 @@ export function createFlora(o) {
     if (m.count >= m.instanceMatrix.count) return;
     qy.setFromAxisAngle(up, it.rot);
     if (kind === 'patch') {
-      // its tongues (+z) down the fall line, give or take, then laid on the slope;
-      // mirrored now and then (the material is two-sided)
+      // snow patch: aimed down the fall line, laid on the slope
       const flat = Math.hypot(it.nx, it.nz) < 0.05;
       qy.setFromAxisAngle(up, flat ? it.rot : Math.atan2(it.nx, it.nz) + (it.rot % 1 - 0.5) * 0.6);
       nrm.set(it.nx, it.ny, it.nz);
@@ -565,11 +533,7 @@ export function createFlora(o) {
   let cx = NaN;
   let cz = NaN;
   let shadowsDirty = true;
-  // Placing a cell (biome, ground, the draw) is ~30 µs, and the whole ring is
-  // ~25,000 cells: done at once after a terrain tile arrives, that froze the
-  // walk for 0.7 s. So new cells are placed within a time budget a frame, the
-  // rest on the frames after (pending); until a cell is placed again, what
-  // stood there before the tile arrived (stale) stays.
+  // Placing a cell (biome, ground, the draw) is ~30 µs, and the whole ring is ~25,000 cells
   const BUDGET = 6; // ms of new cells a frame
   let pending = false;
   let stale = null;
@@ -650,11 +614,7 @@ export function createFlora(o) {
       rebuild(px, pz);
       return true;
     },
-    /**
-     * Place everything again (the heights changed), or with `box` (local
-     * [x0, z0, x1, z1]) only the cells inside it. What stands now stays on
-     * show until each cell is placed again (see BUDGET).
-     */
+    // Place everything again (the heights changed)
     invalidate(box) {
       if (box) {
         let hit = false;

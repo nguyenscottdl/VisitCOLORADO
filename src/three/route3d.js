@@ -1,13 +1,4 @@
-/* 3D ASCII terrain for a route: three.js + 3d-tiles-renderer.
-
-   Data: Google Photorealistic 3D Tiles when a Map Tiles API key is set
-   (VITE_GOOGLE_MAPS_KEY at build time, or localStorage "rm-gmaps-key" for local
-   testing). Without a key — or if Google refuses it — open elevation data
-   (Mapzen Terrain Tiles on AWS), shaded by altitude and slope.
-
-   Both sources are reoriented so the route's focus point sits at the origin
-   with +Y up, then drawn through the ASCII post-pass. Loaded lazily, only when
-   a route's detail view opens. */
+// 3D ASCII terrain for a route: three.js + 3d-tiles-renderer
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -32,18 +23,14 @@ const DEG = THREE.MathUtils.DEG2RAD;
 const FT = 0.3048;
 const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const DRACO = 'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/';
-// Google requires its logo beside Photorealistic 3D Tiles. Put the official file here
-// (Google Maps Platform attribution guidelines); until then a text mark is shown.
+// Google requires its logo beside Photorealistic 3D Tiles
 const GOOGLE_LOGO = 'Assets/Icons/google-maps-logo.png';
 const GOOGLE_TIMEOUT = 15000;
-// Bare elevation is drawn with a mild vertical exaggeration so peaks read at
-// ASCII resolution. Labels keep true elevations; Google's meshes are not scaled.
+// Bare elevation, with a mild vertical exaggeration
 const TERRAIN_EXAG = 1.25;
 const CLEARANCE = 150; // metres the orbit camera keeps above the ground
 
-/* The route itself: OSM geometry (Assets/Data/routes.json, via routes.js),
-   densified so a straight stretch cannot cut through a ridge, then draped onto
-   whatever surface is loaded, a few points per frame. */
+// The route itself: OSM geometry (Assets/Data/routes.json, via routes.js)
 const ROUTE_LIFT = 22; // metres above the drawn surface
 const ROUTE_PERIOD = 9; // seconds for the tracer to run the route
 const FLY_MS = 800; // focusPoint() camera move
@@ -54,8 +41,7 @@ const ROUTE_COLOURS = {
   spring: ['#be185d', '#f9a8d4'],
   summer: ['#0369a1', '#38bdf8'],
 };
-// land cover per season (sRGB). snow: metres the snowline moves; treeSnow:
-// how much snow the forest holds; aspen: share of the lower forest turned gold
+// land cover per season (sRGB)
 const SEASON_TERRAIN = {
   summer: { meadow: [0.55, 0.72, 0.38], forest: [0.16, 0.4, 0.22], tundra: [0.52, 0.62, 0.38], snow: 250, treeSnow: 0, aspen: 0 },
   spring: { meadow: [0.68, 0.82, 0.5], forest: [0.2, 0.44, 0.26], tundra: [0.6, 0.6, 0.46], snow: -500, treeSnow: 0, aspen: 0 },
@@ -81,12 +67,7 @@ export function googleMapsKey() {
   return key.trim();
 }
 
-/* Altitude/slope colouring for the elevation meshes. The terrain plugin
-   raises its flat tiles in the vertex shader (displacementMap) and shades
-   relief with a bumpMap of the same heights, so its material is patched in
-   place rather than replaced. Steepness comes from the bump-perturbed normal,
-   altitude from the displaced position. Colours are sRGB, linearised here;
-   the ASCII pass converts back. Scene up is +Y (ReorientationPlugin). */
+// Altitude/slope colouring for the elevation meshes
 function patchTerrainMaterial(m, uniforms) {
   if (m.userData.rmTerrain) return;
   m.userData.rmTerrain = true;
@@ -126,7 +107,7 @@ ${sh.fragmentShader}`
           float fW = smoothstep(uTree - 1250.0, uTree - 1050.0, alt) * (1.0 - smoothstep(uTree - 60.0, uTree + 60.0, alt));
           float rW = max(smoothstep(uTree + 160.0, uTree + 320.0, alt), smoothstep(0.45, 0.65, steep));
           vec3 col = mix(uMeadow, uForest, smoothstep(uTree - 1250.0, uTree - 1050.0, alt));
-          // autumn: aspen stands turn the lower forest gold, in patches a couple of hundred metres across
+          // autumn: aspen stands turn the lower forest gold
           float stand = fract(sin(dot(floor(vRmPos.xz / 220.0), vec2(12.9898, 78.233))) * 43758.5453);
           col = mix(col, vec3(0.86, 0.6, 0.16), uAspen * step(0.5, stand) * fW * (1.0 - smoothstep(uTree - 700.0, uTree - 400.0, alt)));
           col = mix(col, uTundra, smoothstep(uTree - 60.0, uTree + 60.0, alt));
@@ -147,13 +128,6 @@ ${sh.fragmentShader}`
   m.needsUpdate = true;
 }
 
-/**
- * @param {HTMLElement} host positioned container to fill
- * @param {object} route tours.json entry with a `view3d` block
- * @param {{onReady?: (mode: string) => void, onFail?: (err: unknown) => void,
- *          onPick?: (at: {line: number, p: number, lat: number, lon: number}) => void}} [cb]
- *        onPick: a click (not a drag) on or near the route line
- */
 export function createRoute3D(host, route, cb = {}) {
   const v = route.view3d;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -219,10 +193,7 @@ export function createRoute3D(host, route, cb = {}) {
     return out.applyMatrix4(tiles.group.matrixWorld);
   };
 
-  /* Scene position of the ground as drawn at lat/lon, or null where nothing is
-     loaded yet. Elevation tiles are raised on the GPU (a displacement map), so
-     their geometry is flat and a ray would miss them: read their height grids
-     instead. Google's meshes are real geometry, so a ray finds those. */
+  // Scene position of the ground as drawn at lat/lon, or null where nothing is loaded yet
   const rayFrom = new THREE.Vector3();
   function groundAt(lat, lon, out) {
     if (terrainPlugin) {
@@ -395,8 +366,7 @@ export function createRoute3D(host, route, cb = {}) {
     };
     let got = 0;
     for (const [a, b] of lines) {
-      // points with no ground under them yet (tiles still loading, or off screen)
-      // follow the nearest draped neighbours on the same line
+      // points with no ground under them yet
       let prev = -1;
       for (let i = a; i <= b; i++) {
         if (!hit[i]) continue;
@@ -419,13 +389,7 @@ export function createRoute3D(host, route, cb = {}) {
     }
   }
 
-  /* The authored views are low, horizon views of the peaks: a route on the
-     valley floor would sit behind the nearer ridges or off the edge. Aim at the
-     route's middle, keep the authored heading, and pick the lowest pitch from
-     which most of the route can be seen over the loaded ground; then back off
-     just enough that the whole route fits at every heading the auto-orbit
-     passes through (a long road: at the opening heading only), with the
-     labelled summits in the opening view, never closer than authored. */
+  // The authored views are low, horizon views of the peaks
   let userMoved = false;
   const sightQ = new THREE.Vector3();
   const sightC = {};
@@ -539,8 +503,7 @@ export function createRoute3D(host, route, cb = {}) {
     controls.update();
   }
 
-  // "+" marker and text are separate so a label near the right edge can flip
-  // to the marker's left (CSS .is-flipped) instead of being clipped
+  // "+" marker and label are separate so the label can flip sides
   function placeMarks() {
     marksEl.textContent = '';
     marks = (v.points || []).map((p) => {
@@ -563,9 +526,7 @@ export function createRoute3D(host, route, cb = {}) {
     }
   }
 
-  /* Elevation tiles smooth sharp summits (a 33×33 grid per tile), so the drawn
-     peak can sit a few hundred metres under the true one. Pin each "+" to the
-     surface actually rendered; the label text keeps the true elevation. */
+  // Elevation tiles smooth sharp summits (a 33×33 grid per tile)
   function snapMarks() {
     for (const m of marks) groundAt(m.lat, m.lon, m.pos);
   }
@@ -573,8 +534,7 @@ export function createRoute3D(host, route, cb = {}) {
   const ndc = new THREE.Vector3();
   const placed = [];
   const hits = (x, y, w, h) => placed.some((b) => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y);
-  /* Project the summit labels. Points are listed by priority: a label that
-     would collide with one already placed steps below/above it, else hides. */
+  // Project the summit labels
   const herePos = new THREE.Vector3();
   function updateHere(H) {
     if (!marker) {
@@ -694,7 +654,7 @@ export function createRoute3D(host, route, cb = {}) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.enableZoom = coarse; // touch: pinch. Desktop: Ctrl/⌘ + wheel (below), so the dialog still scrolls
+  controls.enableZoom = coarse; // touch: pinch; desktop: Ctrl/⌘ + wheel
   controls.rotateSpeed = 0.55;
   controls.minPolarAngle = 12 * DEG;
   controls.maxPolarAngle = 84 * DEG;
@@ -833,8 +793,7 @@ export function createRoute3D(host, route, cb = {}) {
     applyTheme(); // route accent follows the season too
   }
 
-  /* Low orbits can swing the camera into a neighbouring peak: every few frames
-     cast down onto the loaded terrain and lift the camera clear of it. */
+  // Low orbits can swing the camera into a neighbouring peak
   const ray = new THREE.Raycaster();
   ray.firstHitOnly = true;
   const down = new THREE.Vector3();
@@ -949,7 +908,7 @@ export function createRoute3D(host, route, cb = {}) {
     get mode() {
       return mode;
     },
-    /** Show the marker on line `line` (routes.json index) at share p of it, with an optional label. */
+    // Show the marker on line `line` (routes.json index) at share p of it
     setMarker(line, p, label = '') {
       marker = { line, p, label };
       pass.setMarker(line, p, markerWidth());

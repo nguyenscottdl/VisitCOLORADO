@@ -1,27 +1,4 @@
-/* Denver's city soundscape, for Denver.html in place of the mountain one
-   (sound.js takes it as its `ambience`; it starts and stops with the site's
-   sound button, off by default). All synthesised with WebAudio, no audio
-   files, the same way as ambience.js.
-
-   Beds: the roar of the grid and I-25, the hum of the city, wind, voices on
-   the sidewalks and patios, rain on the pavement.
-   Events: cars and buses going by (wet tyres in rain and slush), the light
-   rail's bell, a freight horn from the rail yards, a far siren, footsteps,
-   bike bells, dogs, and the city's birds: black-billed magpies, house
-   sparrows, rock pigeons, American crows, robins, house finches, Canada geese.
-
-   Day or night (the site's theme) × the four seasons (the site's season):
-   - spring day: robins and finches singing, bike bells, a passing shower
-   - summer day: busy patios, cicadas, sprinklers, a mower, afternoon thunder
-   - autumn day: leaf blowers, skittering leaves, geese, wind
-   - winter day: traffic hushed by snow, shovels scraping, magpies and crows
-   - spring night: showers, the last robin, quieter streets
-   - summer night: crickets, glasses on the patios, a roar from the ballpark
-   - autumn night: geese passing over in the dark, wind, a dog
-   - winter night: hushed, a snowplough backing up, a train horn far off
-   The traffic also follows Denver's real hour (rush hours, the small hours),
-   and the page's own forecast (rain, snow, wind; weather.js caches it in
-   sessionStorage) when it has one. A distant bell counts the hour by day. */
+// Denver's city soundscape
 
 const root = document.documentElement;
 const isNight = () => root.dataset.theme === 'night';
@@ -271,7 +248,7 @@ export function createCityscape(AC, out) {
 
   /* ----- building blocks ----- */
 
-  /** One sound's output: panned (and moving, for things going by), farther = duller and quieter. */
+  // One sound's output: panned (and moving, for things going by), farther = duller and quieter
   function voice(pan, dist, panTo = null, dur = 0) {
     const g = gain(1 - dist * 0.6);
     const lp = filter('lowpass', 13000 - dist * 9500, 0.5);

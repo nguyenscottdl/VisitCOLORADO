@@ -1,9 +1,4 @@
-/* Snowfall toggle (nav, beside the day/night button).
-
-   Effective snowfall = the visitor's choice if they made one, else the live
-   weather (it snows in the hero when it is snowing in Estes Park). The result
-   is written to <html data-snow="on|off" data-snow-rate="N"> and announced as
-   `rm:snowfall`; the ASCII fields and the 3D route view follow it. */
+// Snowfall toggle (nav, beside the day/night button)
 
 const KEY = 'rm-snow';
 const MANUAL_RATE = 16; // flakes per 100 columns per second: a proper storm

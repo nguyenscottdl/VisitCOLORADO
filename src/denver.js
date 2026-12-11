@@ -1,8 +1,4 @@
-/* Denver sub-site — entry. The Mile High City in blocks: an ASCII skyline
-   sliding past behind the page, places on a street map, weather and air,
-   typical traffic, news and getting around.
-   Reuses the main site's modules (theme, season, sound, nav, cursor, reveal,
-   clock, units); the page's own parts live in src/denver/. */
+// Denver sub-site — entry
 
 import { initTheme } from './modules/theme.js';
 import { initSeason } from './modules/season.js';

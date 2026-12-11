@@ -1,0 +1,282 @@
+/* Terminal game: the page */
+
+html:has(.term-page),
+.term-page {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #050605;
+  color: #3dff7f;
+}
+
+.term-page {
+  display: flex;
+  flex-direction: column;
+  height: var(--term-vh, 100dvh);
+  font-family: var(--font-mono);
+}
+
+.term {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: clamp(8px, 2.4vmin, 28px) clamp(8px, 2.4vmin, 28px) 6px;
+}
+
+.term__screen {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: clamp(10px, 3vmin, 34px);
+  background: #000;
+  box-shadow:
+    0 0 0 clamp(4px, 1.1vmin, 12px) #141714,
+    0 0 0 calc(clamp(4px, 1.1vmin, 12px) + 1px) #2a2e2a,
+    0 0 48px rgba(61, 255, 127, 0.07);
+  cursor: text;
+}
+
+.term__crt,
+.term__flat {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* No WebGL: the text canvas flat, with the same lit glass in CSS */
+.term__screen.is-flat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 35% at 20% 16%, rgba(158, 204, 178, 0.035), rgba(0, 0, 0, 0)),
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 1px, rgba(0, 0, 0, 0.32) 1px 3px),
+    radial-gradient(ellipse at center, rgba(61, 255, 127, 0.09), rgba(61, 255, 127, 0.03) 55%, rgba(0, 0, 0, 0.2) 100%);
+}
+
+/* The real fields: invisible, full size, and out of the pointer's way */
+.term-form {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.term-form label {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.term-form input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+}
+
+.term-log {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.term__panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px clamp(8px, 2.4vmin, 28px) max(8px, env(safe-area-inset-bottom));
+  color: #b3beb8;
+}
+
+.term__exit,
+.term-page .icon-btn {
+  flex: none;
+}
+
+.term__exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #2fc463;
+  border-radius: 2px;
+  color: #3dff7f;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.term__exit:hover,
+.term__exit:focus-visible {
+  background: #3dff7f;
+  color: #020a05;
+}
+
+.term-page .icon-btn {
+  border-color: #2fc463;
+  color: #3dff7f;
+}
+
+@media (max-width: 640px) {
+  .term__panel {
+    gap: 8px;
+  }
+}
+
+/* ---------- singularity view ---------- */
+.term-game {
+  --glass: clamp(12px, 2.4vmin, 28px);
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  outline: none;
+  overflow: hidden;
+}
+.term-game__view {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* frosted frame: blur on the edge band only */
+.term-game__glass {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: var(--glass);
+  pointer-events: none;
+  border-radius: calc(var(--glass) * 1.2);
+  background: linear-gradient(135deg, rgba(255, 244, 214, 0.16), rgba(255, 244, 214, 0.03) 38%, rgba(255, 244, 214, 0.1) 62%, rgba(255, 244, 214, 0.02));
+  -webkit-backdrop-filter: blur(6px) brightness(1.15) saturate(1.2);
+  backdrop-filter: blur(6px) brightness(1.15) saturate(1.2);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .term-game__glass {
+    background: linear-gradient(135deg, rgba(70, 54, 34, 0.78), rgba(24, 18, 12, 0.82) 50%, rgba(56, 42, 26, 0.78));
+  }
+}
+/* screen edge rim */
+.term-game::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.8), inset 0 0 calc(var(--glass) * 0.8) rgba(0, 0, 0, 0.55);
+}
+/* window hairline and the tint on the frame */
+.term-game::after {
+  content: '';
+  position: absolute;
+  inset: var(--glass);
+  z-index: 2;
+  pointer-events: none;
+  border-radius: calc(var(--glass) * 1.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 190, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 0 100vmax rgba(12, 8, 4, 0.2);
+}
+.term-game__tag,
+.term-game__close {
+  position: absolute;
+  top: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 210, 122, 0.35);
+  border-radius: 6px;
+  background: rgba(4, 3, 2, 0.82);
+  color: #ffd27a;
+  font: 600 11px/1 var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  letter-spacing: 0.12em;
+  text-transform: none;
+}
+.term-game__tag {
+  left: calc(var(--glass) * 1.6);
+}
+.term-game__close {
+  right: calc(var(--glass) * 1.6);
+  cursor: pointer;
+}
+.term-game__close:hover {
+  background: rgba(34, 24, 10, 0.92);
+}
+.term-game__close:focus-visible {
+  outline: 2px solid #ffd27a;
+  outline-offset: 2px;
+}
+/* v2: zoom and pinch belong to the view */
+.term-game {
+  --power: 1;
+  touch-action: none;
+}
+/* the glass frame and buttons power on at the end of the opening */
+.term-game__glass,
+.term-game__tag,
+.term-game__mix,
+.term-game__close {
+  opacity: var(--power);
+}
+.term-game::after {
+  opacity: var(--power);
+}
+.term-game__mix {
+  position: absolute;
+  top: 6px;
+  right: calc(var(--glass) * 1.6 + 78px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 210, 122, 0.35);
+  border-radius: 6px;
+  background: rgba(4, 3, 2, 0.82);
+  color: #ffd27a;
+  font: 600 11px/1 var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  letter-spacing: 0.12em;
+  text-transform: none;
+  cursor: pointer;
+}
+.term-game__mix:hover {
+  background: rgba(34, 24, 10, 0.92);
+}
+.term-game__mix:focus-visible {
+  outline: 2px solid #ffd27a;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .term-game {
+    animation: term-game-in 0.3s ease-out;
+  }
+}
+@keyframes term-game-in {
+  from {
+    opacity: 0;
+  }
+}

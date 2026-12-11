@@ -1,28 +1,8 @@
-/* Walk mode: what grows where.
-
-   Land cover is read from the elevation data itself, with the route's own
-   tree line (tours.json view3d.treeline), the season (<html data-season>),
-   slope and aspect:
-
-   - forest between about 1,250 m below the tree line and the tree line;
-     north faces stay dense, warm south faces open up into grass and scattered
-     pines, flat valley floors are meadows ("parks"), and value noise cuts
-     natural openings into the stands;
-   - aspen stands in the lower forest (gold in autumn, bare in winter);
-   - krummholz and tundra just above the tree line, then talus and rock;
-   - cliffs on anything steeper than about 35°;
-   - snow from a season-dependent snowline, lower on north faces, patches in
-     summer.
-
-   The colour bands match route3d.js (SEASON_TERRAIN), so the walk and the
-   orbit view show the same mountain. Colours are sRGB here. */
+// Walk mode: what grows where
 
 const DEG = Math.PI / 180;
 
-/* Same colours as route3d.js SEASON_TERRAIN; plus what the walk needs up close.
-   The snowline differs in summer and autumn: the orbit view keeps white
-   summits from afar, but on foot a July 14er is bare rock with a few
-   snowfields on its north faces (the snow patches in flora.js). */
+// Same colours as route3d.js SEASON_TERRAIN; plus what the walk needs up close
 export const SEASON = {
   summer: {
     meadow: [0.55, 0.72, 0.38], forest: [0.16, 0.4, 0.22], tundra: [0.52, 0.62, 0.38], snowShift: 750, treeSnow: 0, aspenGold: 0,
@@ -52,7 +32,7 @@ export const SEASON = {
 
 const SNOW = [0.97, 0.98, 0.99];
 const GOLD = [0.86, 0.6, 0.16];
-// rock colour by range: maroon mudstone, San Juan iron, Pikes Peak granite, Glacier argillite
+// rock colour by range
 const ROCK = {
   'maroon-bells': [0.56, 0.39, 0.36],
   'san-juan-skyway': [0.6, 0.43, 0.37],
@@ -102,14 +82,10 @@ const mix3 = (o, c, k) => {
 
 /* ---------- the classifier ---------- */
 
-// land-cover classes, shared with walk-pass.js
-// RAIN and FLAKE: falling drops and snowflakes (precip.js), drawn over whatever is behind them
+// land-cover classes, shared with walk-pass.js RAIN and FLAKE
 export const CLS = { GUIDE: 1, SNOW: 2, ROCK: 3, MEADOW: 4, FOREST: 5, WATER: 6, SKY: 7, LIGHT: 8, PATH: 9, FLOWER: 10, CLOUD: 11, SIGN: 12, GRASS: 13, RAIN: 14, FLAKE: 15 };
 
-/**
- * Land cover at a point. h: metres above sea level; n*: unit surface normal
- * (+y up, -z north); x/z: local metres (for the noise). Writes into `o`.
- */
+// Land cover at a point
 export function biome(h, nx, ny, nz, x, z, env, o = {}) {
   const slope = Math.acos(Math.min(1, Math.max(-1, ny))) / DEG;
   // +1 = faces south (the normal leans towards +z), -1 = faces north

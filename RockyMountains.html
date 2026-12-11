@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocky Mountains — Trail News, Live Conditions &amp; Routes</title>
+<meta name="description" content="A field guide to the Rocky Mountains: live weather from Colorado to Glacier, seasonal trail news, and curated routes — drawn in flowing ASCII.">
+<meta name="theme-color" content="#eef2ec">
+<link rel="icon" type="image/svg+xml" href="Assets/Icons/rm-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700&family=Outfit:wght@300;400;500&display=swap">
+<link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Theme and season before first paint
+  (function () {
+    var d = document.documentElement, t = null, s = null, now = new Date();
+    try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') {
+      var h = 12;
+      try { h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(now); } catch (e) {}
+      t = h >= 6 && h < 18 ? 'day' : 'night';
+    }
+    if (!/^(autumn|winter|spring|summer)$/.test(s || '')) {
+      var m = now.getMonth() + 1;
+      try { m = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', month: 'numeric' }).format(now); } catch (e) {}
+      s = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    }
+    d.setAttribute('data-theme', t);
+    d.setAttribute('data-season', s);
+    d.className += ' js';
+  })();
+</script>
+<script>
+  // Page-to-page crossfades (cross-document view transitions)
+  (function () {
+    var no = function () {};
+    var quiet = function (vt) {
+      ['ready', 'updateCallbackDone', 'finished'].forEach(function (k) {
+        if (vt[k] && vt[k].catch) vt[k].catch(no);
+      });
+    };
+    var TAKING_PART = /\/(index\.html|Denver\.html|RockyMountains\.html)?$/;
+    addEventListener('unhandledrejection', function (e) {
+      var r = e.reason;
+      if (r && r.name === 'InvalidStateError' && /^Transition was aborted/.test(r.message || '')) e.preventDefault();
+    });
+    addEventListener('pagereveal', function (e) {
+      if (e.viewTransition) quiet(e.viewTransition);
+    });
+    addEventListener('pageswap', function (e) {
+      var vt = e.viewTransition, to = '';
+      if (!vt) return;
+      quiet(vt);
+      try { to = new URL(e.activation.entry.url).pathname; } catch (err) { /* no destination */ }
+      if (!to || !TAKING_PART.test(to)) vt.skipTransition();
+    });
+  })();
+</script>
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/sections.css">
+<link rel="stylesheet" href="src/styles/to-city.css">
+<link rel="stylesheet" href="src/styles/walk.css">
+<!-- Resolves bare imports when the page is served as plain files (no bundler) -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "3d-tiles-renderer/three": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.three.js",
+    "3d-tiles-renderer/three/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.three-plugins.js",
+    "3d-tiles-renderer/core/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.core-plugins.js",
+    "@mapbox/vector-tile": "https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm",
+    "pbf": "https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm",
+    "pmtiles": "https://cdn.jsdelivr.net/npm/pmtiles@4.3.2/+esm"
+  }
+}
+</script>
+<script type="module" src="src/main.js"></script>
+<!-- The way down to Denver: the menu item and the bottom exit zoom out of the forest -->
+<script type="module" src="src/to-city.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#conditions">Skip to live conditions</a>
+
+<canvas class="terrain" id="terrain" aria-hidden="true"></canvas>
+
+<div class="cursor" id="cursor" aria-hidden="true">
+  <span class="cursor__ring"></span>
+  <span class="cursor__dot"></span>
+  <span class="cursor__label"></span>
+</div>
+
+<!-- ===================== NAV ===================== -->
+<header class="nav" id="nav">
+  <a class="nav__brand" href="#top" aria-label="Rocky Mountains — home">
+    <span class="nav__name">Rocky Mountains</span>
+    <span class="nav__mark" aria-hidden="true">RM</span>
+    <span class="nav__loc">· Colorado</span>
+  </a>
+  <div class="nav__actions">
+    <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button class="icon-btn theme-btn" id="themeToggle" type="button" aria-label="Switch to night">
+      <span class="theme-btn__glyph" aria-hidden="true">☼</span>
+    </button>
+    <button class="icon-btn season-btn" id="seasonToggle" type="button" aria-label="Season colours">
+      <span class="season-btn__glyph" aria-hidden="true">❄&#xFE0E;</span>
+      <span class="season-btn__name" aria-hidden="true"></span>
+    </button>
+    <button class="icon-btn snow-btn" id="snowToggle" type="button" aria-pressed="false" aria-label="Snowfall off. Let it snow">
+      <span class="snow-btn__glyph" aria-hidden="true">*</span>
+      <span class="snow-btn__flakes" aria-hidden="true"><i>.</i><i>*</i><i>'</i></span>
+    </button>
+    <a class="pill pill--dark nav__cta" href="#tours">Plan a trip <span aria-hidden="true">·</span></a>
+    <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
+  </div>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Site menu">
+  <div class="menu__inner">
+    <div class="menu__top">
+      <span class="nav__brand"><span class="nav__name">Rocky Mountains</span> <span class="nav__loc">· Colorado</span></span>
+      <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
+    </div>
+    <nav class="menu__links" aria-label="Sections">
+      <a href="./"><span class="mono">VC—00</span><span class="menu__label">VisitCOLORADO</span></a>
+      <a href="#conditions"><span class="mono">RM—01</span><span class="menu__label">Conditions</span></a>
+      <a href="#news"><span class="mono">RM—02</span><span class="menu__label">Trail news</span></a>
+      <a href="#tours"><span class="mono">RM—03</span><span class="menu__label">Routes</span></a>
+      <a href="#gallery"><span class="mono">RM—04</span><span class="menu__label">Gallery</span></a>
+      <a href="#range"><span class="mono">RM—05</span><span class="menu__label">The range</span></a>
+      <a href="Denver.html" data-zoom="out"><span class="mono">RM—06</span><span class="menu__label">Denver</span></a>
+    </nav>
+    <div class="menu__aside">
+      <p class="kicker">/ home</p>
+      <a class="menu__sub" href="./">
+        <img src="Assets/Icons/vc-mark.svg" alt="" width="28" height="28">
+        <span>VisitCOLORADO</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ sub-sites</p>
+      <a class="menu__sub" href="ColoradoSprings.html">
+        <img src="Assets/Icons/icon.png" alt="" width="28" height="28">
+        <span>Colorado Springs</span>
+        <span class="mono">↗</span>
+      </a>
+      <a class="menu__sub" href="Aspen.html">
+        <img src="Assets/Icons/music.png" alt="" width="28" height="28">
+        <span>Aspen · Earth, Wind &amp; Fire</span>
+        <span class="mono">↗</span>
+      </a>
+      <p class="kicker">/ local time · <span data-clock>--:--</span> MT</p>
+    </div>
+  </div>
+</dialog>
+
+<main id="main">
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero" id="top" aria-labelledby="heroTitle">
+    <div class="hero__veil" aria-hidden="true"></div>
+    <div class="hero__body">
+      <p class="kicker hero__kicker" data-reveal data-units>/ 3,000 miles of continental divide</p>
+      <h1 class="hero__title" id="heroTitle" data-scramble>The Rocky Mountains</h1>
+      <p class="hero__lead" data-reveal style="--d:2">News, live conditions and routes from the Colorado high country to the Tetons and Glacier: a field guide drawn in characters.</p>
+      <div class="hero__ctas" data-reveal style="--d:3">
+        <a class="pill" href="#tours">Explore routes <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+        <a class="pill" href="#conditions">Live conditions <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+    <div class="hero__foot">
+      <span class="hero__mark" aria-hidden="true">+</span>
+      <p class="mono hero__readout" id="heroReadout">Now · Estes Park · reading the sky…</p>
+      <p class="mono hero__hint" aria-hidden="true"><span>+</span> Click to let it snow <span>+</span></p>
+      <p class="mono hero__coords">40°20′N · 105°41′W · RMNP</p>
+      <span class="hero__mark" aria-hidden="true">+</span>
+    </div>
+  </section>
+
+  <!-- ===================== CONDITIONS ===================== -->
+  <section class="section" id="conditions" aria-labelledby="condTitle">
+    <div class="section__head" data-reveal>
+      <h2 class="section__title" id="condTitle" data-scramble>Live conditions</h2>
+      <div class="section__meta">
+        <p class="kicker">/ updated every 15 min · mountain time</p>
+        <div class="unit-toggle" role="group" aria-label="Units">
+          <button class="pill pill--sm" type="button" data-unit="f" aria-pressed="true" aria-label="Fahrenheit and miles">°F · mi</button>
+          <button class="pill pill--sm" type="button" data-unit="c" aria-pressed="false" aria-label="Celsius and kilometres">°C · km</button>
+        </div>
+      </div>
+    </div>
+    <div class="stations" id="stations" aria-live="polite" aria-busy="true"></div>
+    <p class="mono attribution">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · CC BY 4.0. Mountain weather changes fast; check the official forecast before you go.</p>
+    <noscript><p class="lead">Live conditions need JavaScript. See the <a href="https://www.weather.gov/bou/">NWS Boulder forecast office</a>.</p></noscript>
+  </section>
+
+  <!-- ===================== NEWS ===================== -->
+  <section class="section" id="news" aria-labelledby="newsTitle">
+    <div class="section__head" data-reveal>
+      <h2 class="section__title" id="newsTitle" data-scramble>Trail news</h2>
+      <div class="section__meta">
+        <p class="kicker">/ dispatches from the range</p>
+      </div>
+    </div>
+    <ol class="news" id="newsList"></ol>
+  </section>
+
+  <!-- ===================== ROUTES ===================== -->
+  <section class="section" id="tours" aria-labelledby="toursTitle">
+    <div class="section__head" data-reveal>
+      <h2 class="section__title" id="toursTitle" data-scramble>Featured routes</h2>
+      <div class="section__meta">
+        <p class="kicker" id="toursCount">/ selected routes</p>
+      </div>
+    </div>
+    <div class="tours" id="tourGrid"></div>
+  </section>
+
+  <!-- ===================== GALLERY ===================== -->
+  <section class="section" id="gallery" aria-labelledby="galleryTitle">
+    <div class="section__head" data-reveal>
+      <h2 class="section__title" id="galleryTitle" data-scramble>Field gallery</h2>
+      <div class="section__meta">
+        <p class="kicker">/ the range in ascii · hover to develop</p>
+      </div>
+    </div>
+    <div class="gallery" id="galleryGrid"></div>
+  </section>
+
+  <!-- ===================== THE RANGE ===================== -->
+  <section class="section range" id="range" aria-labelledby="rangeTitle">
+    <div class="range__text">
+      <div class="section__head section__head--plain" data-reveal>
+        <h2 class="section__title" id="rangeTitle" data-scramble>The range</h2>
+        <div class="section__meta">
+          <p class="kicker">/ backbone of the continent</p>
+        </div>
+      </div>
+      <p class="lead range__lead" data-reveal data-units>The Rockies run more than 3,000 miles, from northern British Columbia to New Mexico. Colorado holds the high heart of it: more peaks above 14,000 feet than any other state.</p>
+      <p class="range__body" data-reveal style="--d:1">This site follows the range the way you'd walk it: check the sky, read the latest from the trailheads, then pick a line. Every scene here is drawn live in monospaced characters. The ridgelines are generated, the landmark peaks are modelled on the real ones, and the snow falls when the weather says it does.</p>
+      <dl class="stats" data-reveal style="--d:2">
+        <div class="stat"><dt class="kicker">Length</dt><dd><span data-count="3000" data-count-unit="mi">3,000</span> <small data-unit-label>mi</small></dd></div>
+        <div class="stat"><dt class="kicker">Colorado 14ers</dt><dd><span data-count="58">58</span></dd></div>
+        <div class="stat"><dt class="kicker">Mt Elbert</dt><dd><span data-count="14440" data-count-unit="ft">14,440</span> <small data-unit-label>ft</small></dd></div>
+        <div class="stat"><dt class="kicker">CO national parks</dt><dd><span data-count="4">4</span></dd></div>
+      </dl>
+      <a class="subsite" href="ColoradoSprings.html" data-reveal style="--d:3" data-cursor="Visit">
+        <img src="Assets/Icons/icon.png" alt="" width="44" height="44">
+        <span class="subsite__text">
+          <span class="kicker">/ sub-site · rework coming</span>
+          <span class="subsite__title">Colorado Springs</span>
+        </span>
+        <span class="subsite__arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="subsite" href="Aspen.html" data-reveal style="--d:4" data-cursor="Visit">
+        <img src="Assets/Icons/music.png" alt="" width="44" height="44">
+        <span class="subsite__text">
+          <span class="kicker">/ sub-site · music library</span>
+          <span class="subsite__title">Aspen · Earth, Wind &amp; Fire</span>
+        </span>
+        <span class="subsite__arrow" aria-hidden="true">↗</span>
+      </a>
+    </div>
+    <div class="range__art" data-reveal style="--d:1">
+      <canvas id="rangeArt" aria-hidden="true"></canvas>
+      <p class="mono range__caption" id="rangeCaption" data-units>+ Mt Elbert · 14,440 ft · Sawatch Range</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===================== BAND / FOOTER ===================== -->
+<footer class="band" id="plan" aria-labelledby="planTitle">
+  <canvas class="band__art" id="bandArt" aria-hidden="true"></canvas>
+  <div class="band__inner">
+    <p class="kicker band__kicker" data-reveal>/ trailheads / permits / hello</p>
+    <p class="status" data-reveal><span class="status__dot" id="liveDot"></span><span id="liveText">Conditions feed connecting</span></p>
+    <h2 class="band__title" id="planTitle" data-reveal>
+      <a href="https://www.nps.gov/romo/planyourvisit/index.htm" target="_blank" rel="noopener">Plan your <span class="nowrap">ascent <span class="band__arrow" aria-hidden="true">↗</span></span></a>
+    </h2>
+    <p class="band__lead" data-reveal>Permits, road status and avalanche forecasts change daily. Check the official sources before you go.</p>
+    <ul class="band__links" data-reveal>
+      <li><a class="pill pill--band" href="./">VisitCOLORADO home <span aria-hidden="true">↖</span></a></li>
+      <li><a class="pill pill--band" href="https://www.nps.gov/romo/index.htm" target="_blank" rel="noopener">NPS · Rocky Mountain <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://www.cotrip.org/" target="_blank" rel="noopener">COtrip road conditions <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://avalanche.state.co.us/" target="_blank" rel="noopener">CAIC avalanche forecast <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://www.recreation.gov/" target="_blank" rel="noopener">Recreation.gov permits <span aria-hidden="true">↗</span></a></li>
+    </ul>
+    <div class="band__foot">
+      <div class="band__based">
+        <p class="kicker">Based in</p>
+        <p>Colorado Rockies</p>
+        <p>Local time · <span data-clock>--:--</span> MT</p>
+      </div>
+      <p class="mono band__copy">© 2026 · Rocky Mountains field guide</p>
+      <a class="mono band__back" href="#top">← Back to top <span>RM / 00</span></a>
+    </div>
+  </div>
+</footer>
+
+<!-- TO THE CITY -->
+<section class="to-city" id="toCity" aria-labelledby="toCityTitle">
+  <canvas class="to-city__art" aria-hidden="true"></canvas>
+  <div class="to-city__inner">
+    <div>
+      <p class="kicker" data-units>/ down to 5,280 ft · to the city</p>
+      <h2 class="to-city__title" id="toCityTitle">Denver <span aria-hidden="true">↓</span></h2>
+      <p class="to-city__lead">Leave the forest for the Mile High City: the main hall, parks and old restaurants, weather, traffic and news, in blocks.</p>
+    </div>
+    <a class="pill pill--band to-city__go" href="Denver.html" data-zoom="out">Go to Denver <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="to-city__meter" role="progressbar" aria-label="Keep scrolling to go to Denver" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+  <p class="mono to-city__hint" aria-hidden="true">Keep scrolling to go to the city ↓</p>
+</section>
+
+<!-- ===================== DIALOGS ===================== -->
+<div class="rmenu" id="routeMenu" popover="auto" role="dialog" aria-labelledby="rmenuTitle"></div>
+<dialog class="case" id="case" aria-labelledby="caseTitle"></dialog>
+<dialog class="lightbox" id="lightbox" aria-label="Gallery image"></dialog>
+
+</body>
+</html>

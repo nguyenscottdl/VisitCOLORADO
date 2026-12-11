@@ -1,11 +1,4 @@
-/* Mountains ⇄ city: one ASCII world, from a close-up of the foothill forest
-   out to the plains and Denver on the horizon. It is drawn cell by cell on a
-   full-screen canvas at a cell size that shrinks as the camera pulls back, so
-   the glyphs stay sharp at every zoom. Used by the main page (zoom out to
-   Denver) and by the Denver page (zoom back into the forest).
-
-   The world is a side view: x runs east (0 = the edge of the plains), y is
-   height. Heights are drawn VEX times taller than widths, like the panorama. */
+// Mountains ⇄ city: one ASCII world
 
 import { C, PAL_LIST, paletteIndex } from '../ascii/palettes.js';
 
@@ -65,8 +58,7 @@ function mulberry32(a) {
 
 /* ---------- the world ---------- */
 
-/* Ground height: plains east of 0; a hogback, a flat forest bench (where the
-   close-up starts), the foothills and the range to the west. */
+// Ground height: plains east of 0
 function ground(x) {
   if (x > 0) return (vnoise(x / 55, 3) - 0.5) * 6 + (vnoise(x / 700, 4) - 0.5) * 22;
   const hog = 420 * ss(-140, -520, x);
@@ -150,10 +142,7 @@ export function lookFor({ theme, season, paper }) {
   };
 }
 
-/**
- * Paint one frame of the world into a 2D context already scaled to CSS px.
- * cam: { V (world units tall), cx, cy (world centre) }; look: lookFor() + fs.
- */
+// Paint one frame of the world into a 2D context already scaled to CSS px
 export function paintWorld(ctx, W, H, cam, look) {
   const { pal, paper, night, season, fs } = look;
   const winter = season === 'winter';
@@ -441,7 +430,7 @@ export function camAt(e, aspect) {
   return { V, cx: lerp(X0, xf, p), cy: lerp(ground(X0), 0, p) + lerp(0.25, 0.22, p) * V };
 }
 
-/** A wide view for a band: the range on the left, the city to the right. k ∈ [0,1] eases back. */
+// A wide view for a band: the range on the left, the city to the right
 export function bandCam(aspect, k = 0) {
   // narrow bands (phones) pull back until the range and the whole city fit
   const V = Math.max(3000, 23500 / (VEX * aspect)) * (1 + 0.3 * k);
@@ -477,10 +466,7 @@ window.addEventListener('pageshow', (e) => {
   if (e.persisted) teardown();
 });
 
-/**
- * Play the zoom and then go to href.
- * direction 'out': forest → city (to Denver). 'in': city → forest (back).
- */
+// Play the zoom and then go to href
 export function playZoom({ direction = 'out', href, label } = {}) {
   if (!href || busy) return;
   try {

@@ -1,15 +1,4 @@
-/* The places map: central Denver as a coloured character mosaic (the same
-   technique as the skyline and the hike backgrounds), with clean type on top.
-
-   The basemap is classified cell by cell from a handful of shapes in lat/lon:
-   the South Platte and Cherry Creek, the main streets, the parks and their
-   lakes, the street grid (turned 45° downtown, north–south elsewhere). It is
-   schematic: the shapes are approximate and the minor grid is spaced to stay
-   readable at the map's scale, not street-for-street.
-
-   Labels, pins, clusters and edge markers are HTML over the canvas, so text
-   stays sharp. Two views: Central Denver, where pins too close to tell apart
-   become a numbered cluster, and a Downtown close-up. */
+// The places map: central Denver as a coloured character mosaic
 
 import { Cells, K, paint, cellSize, hash, mix, scale, hex } from './mosaic.js';
 import { isMetric } from '../modules/units.js';
@@ -232,11 +221,6 @@ const gridDist = (v, s, o = 0) => {
 
 /* ---------- the map ---------- */
 
-/**
- * @param {HTMLElement} fig   the <figure class="dn-map">
- * @param {Array} places      with id, code, name, cat, lat, lon
- * @param {{onHover?: (id: string, on: boolean) => void, onPick?: (id: string) => void}} cb
- */
 export function createPlaceMap(fig, places, cb = {}) {
   const stage = fig.querySelector('.dn-map__stage');
   const canvas = fig.querySelector('.dn-map__art');
@@ -477,8 +461,7 @@ export function createPlaceMap(fig, places, cb = {}) {
         );
       }
     });
-    // places beyond the edge: a tag on the border, pointing the way, slid
-    // along the border off any pin or tag already there
+    // places beyond the edge
     const taken = groups.map((gr) => [gr.x, gr.y]);
     for (const q of out) {
       const dx = q.x - g.W / 2;

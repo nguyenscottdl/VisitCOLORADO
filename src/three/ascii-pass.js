@@ -1,28 +1,4 @@
-/* ASCII post-pass for three.js.
-   The scene is rendered into a small target (2 texels per cell, so each cell
-   averages 2×2 samples), then a full-screen shader turns every cell into a
-   tinted block plus a glyph — the same mosaic rules as the 2D gallery
-   (src/ascii/photo.js), so 2D and 3D art read as one style.
-
-   Glyphs: occluding ridgelines (depth discontinuities) get slope strokes.
-   Elevation meshes write a land-cover class into alpha (see route3d.js), which
-   picks the same glyph families the 2D panorama uses: conifers, meadow
-   grass, snow. Anything else (rock, photoreal meshes) uses a density ramp.
-   The ramp has no '-' or '=': at this cell size they read as scan lines.
-
-   Each cell reads its four texels exactly (texelFetch): colour is the mean of
-   the covered ones and the land-cover class is their majority, so classes
-   never blend into a wrong one at their borders.
-
-   The route line (route3d.js) writes alpha ROUTE_ALPHA, its progress along
-   the line (0..1) into red and the line's index (/ LINE_SCALE) into green. Any
-   route texel turns the cell into a route cell: marching dashes in the
-   season's accent, with a tracer head running the route. A marker (the
-   elevation profile's scrubber) draws '◆' on the cells around one point.
-
-   Snowfall (uSnow > 0) is drawn here too, in screen space: each column has
-   its own fall speed and the whole field drifts with the wind, so flakes fall
-   over the sky as well as in front of the terrain. */
+// ASCII post-pass for three.js
 
 import * as THREE from 'three';
 
@@ -81,8 +57,7 @@ float dist(vec2 cell) {
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
-// A flake in this cell? Returns its random id (0..1) or -1. Flake identity is
-// (drifted column, row slot), so a flake falls smoothly and steps sideways.
+// A flake in this cell?
 float flake(vec2 cell) {
   if (uSnow < 0.01) return -1.0;
   float x = cell.x - floor(uTime * 0.7);
@@ -177,7 +152,7 @@ void main() {
   vec3 rgb = toSRGB(sum / n);
   float L = lum(rgb);
   float Lc = clamp((L - 0.12) / 0.72, 0.0, 1.0); // stretch: lit vs shaded slopes spread over the ramp
-  // tone edges; sky and route neighbours are skipped: the skyline is drawn by the ridge test below
+  // tone edges; sky and route neighbours are skipped
   float lL = nLum(b + ivec2(-1, 0));
   float lU = nLum(b + ivec2(0, 2));
   float edge = (lL < 0.0 ? 0.0 : abs(L - lL) * 2.0) + (lU < 0.0 ? 0.0 : abs(L - lU));
@@ -188,9 +163,7 @@ void main() {
   else if (cls > 2.5) gi = dens < 0.12 && h < 0.5 ? 0.0 : ${OFF.meadow}.0 + floor(h * 4.0);
   else if (cls > 0.5 && cls < 1.5) gi = ${OFF.snow}.0 + min(3.0, floor((uNight > 0.5 ? Lc : 1.0 - Lc) * 3.0 + h * 1.2));
 
-  // occluding ridgelines: on a continuous surface depth changes smoothly from
-  // cell to cell, so the second difference stays near zero; where a ridge hides
-  // the terrain (or sky) behind it the depth jumps and the second difference spikes
+  // occluding ridgelines
   float d0 = dist(cell);
   float dl = dist(cell + vec2(-1.0, 0.0));
   float dr = dist(cell + vec2(1.0, 0.0));
@@ -220,14 +193,9 @@ void main() {
 }`;
 
 export class AsciiPass {
-  /**
-   * @param {THREE.WebGLRenderer} renderer
-   * @param {{fontSize?: number}} [o]
-   */
   constructor(renderer, o = {}) {
     this.renderer = renderer;
-    // 4.4px glyphs on a 1.2 line: tiny glyphs read as texture, which is the
-    // point; the block mosaic carries the shapes (cells stay ≥ 3 device px wide).
+    // 4.4px glyphs on a 1.2 line: tiny glyphs read as texture, which is the point
     this.fontSize = o.fontSize ?? 4.4;
     this.lineHeight = o.lineHeight ?? 1.2;
     this.rt = null;
@@ -295,7 +263,7 @@ export class AsciiPass {
     this.material.uniforms.uRouteT.value = v;
   }
 
-  /** Marker on line `line` at share p (0..1) of it, `w` its half-length in the same units; null hides it. */
+  // Marker on line `line` at share p (0..1) of it, `w` its half-length in the same units
   setMarker(line, p, w) {
     const u = this.material.uniforms;
     if (line == null || p == null) {

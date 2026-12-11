@@ -1,5 +1,4 @@
-/* The library: two crates (Colorado & Denver; rock and roll of the Americas,
-   endless), search, "my crate" and the player, wired together. */
+// The library: two crates (Colorado & Denver; rock and roll of the Americas, endless)
 
 import { esc } from '../modules/util.js';
 import { loadCrates, rockFeed, search, keyOf } from './catalog.js';

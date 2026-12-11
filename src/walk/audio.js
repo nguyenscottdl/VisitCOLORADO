@@ -1,24 +1,4 @@
-/* Walk mode: sound for the walker, all synthesised with WebAudio (no files),
-   and only while the site's sound toggle is on (off by default). The site's
-   own ambience (ambience.js: river bed, wind, the route's birds and animals)
-   keeps playing underneath; this adds what depends on where you stand:
-
-   - footsteps by surface: trail dirt, road, grass, forest needles, gravel
-     and talus, snow (squeaky when it is cold);
-   - wind that rises with exposure (above the tree line, on ridges), with a
-     needle hiss in the forest;
-   - water placed where it is: lake lapping at the nearest shore, a creek in
-     the valley bottom below you, waterfalls at the route's falls;
-   - birds singing from real trees around you (3D positioned), by day;
-   - a chime when you reach a stop, and a longer one at the summit;
-   - weather (weather.js): rain on the ground and drips from the trees, wind
-     that follows the gusts, snow that muffles everything, thunder;
-   - the torch's click on and off;
-   - a call for each animal in the checkpoint notes, on request.
-
-   Each kind goes through its slider in the site's sound mixer
-   (src/modules/mixer.js): water, wind, birds and animals, footsteps, rain and
-   thunder, chimes. A call you ask for plays at the volume of all sound. */
+// Walk mode: sound for the walker
 
 import { bus as mixBus, level as mixLevel, declare } from '../modules/mixer.js';
 
@@ -133,9 +113,7 @@ export function createAudio({ reduced = false, car = false } = {}) {
     white = noise(4, false);
     brown = noise(6, true);
     if (car) {
-      // the engine: a sawtooth and a square an octave down (the firing pulses),
-      // through a low-pass the throttle opens, plus tyre and wind roar from brown
-      // noise (so after the noise buffers exist)
+      // the engine: a sawtooth and a square an octave down (the firing pulses)
       ch.engine = mixBus(AC, 'engine', master);
       const o1 = AC.createOscillator();
       const o2 = AC.createOscillator();
@@ -243,7 +221,7 @@ export function createAudio({ reduced = false, car = false } = {}) {
     o.stop(t0 + 0.12);
   }
 
-  /** One footstep. surface: path | road | grass | needles | gravel | snow | ice */
+  // One footstep
   function step(surface, run = false, cold = false) {
     if (!enabled || !AC) return;
     const t = AC.currentTime + 0.005;
@@ -377,8 +355,7 @@ export function createAudio({ reduced = false, car = false } = {}) {
     }
   }
 
-  /* Animal calls for the checkpoint notes: rough synthesised sketches of each
-     call's rhythm and pitch, to give an idea of what to listen for. */
+  // Animal calls for the checkpoint notes
   function call(id) {
     if (!enabled || !AC) return false;
     const out = gain(1);
@@ -386,7 +363,7 @@ export function createAudio({ reduced = false, car = false } = {}) {
     const wet = gain(0.45);
     out.connect(wet).connect(verb);
     const t = AC.currentTime + 0.06;
-    // one voice: a pitch glide (through mid), optional buzz (am), vibrato, band-pass and a held body
+    // one voice: a pitch glide (through mid)
     const v = (t0, dur, f0, f1, peak, o = {}) => {
       const T0 = t + t0;
       const osc = AC.createOscillator();
@@ -538,10 +515,7 @@ export function createAudio({ reduced = false, car = false } = {}) {
       else if (enabled) AC.resume();
     },
     setFalls,
-    /**
-     * s: { x, y, z, fx, fz (forward, unit), exposure 0..1, forest 0..1, season,
-     *      lake: {x, y, z, d} | null, creek: {x, y, z, k} | null, now (s) }
-     */
+    // s: the walker's state
     update(s) {
       if (!enabled || !AC) return;
       const t = AC.currentTime;
@@ -597,10 +571,7 @@ export function createAudio({ reduced = false, car = false } = {}) {
       }
     },
     step,
-    /**
-     * The car's engine, each frame. rpm: crank speed; load 0..1 (throttle);
-     * spd: road speed (m/s) for the tyre and wind roar.
-     */
+    // The car's engine, each frame
     engine(rpm, load, spd) {
       if (!enabled || !AC || !eng) return;
       const t = AC.currentTime;

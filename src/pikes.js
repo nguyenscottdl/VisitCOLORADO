@@ -1,9 +1,4 @@
-/* Pikes Peak racing sub-site — entry.
-   Reuses the main site's modules (theme, season, sound, nav, cursor, reveal,
-   clock, units), its ASCII engine and the walk engine, which drives a car
-   here (src/walk/walk.js, vehicle: 'car'). The page's own parts live in
-   src/pikes/: the climbing background, the route map, the race sections and
-   the facts they are built from. */
+// Pikes Peak racing sub-site — entry
 
 import { AsciiField } from './ascii/field.js';
 import { initTheme } from './modules/theme.js';

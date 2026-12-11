@@ -1,15 +1,4 @@
-/* "Explore the peak": the Pikes Peak Highway from the gateway to the summit,
-   drawn in coloured characters over the mountain's real relief.
-
-   - The road is the OSM line (routes.json, © OpenStreetMap contributors); the
-     race course (Mile 7 to the top) is drawn over it in the accent colour.
-     The Barr Trail is the dotted line from Manitou Springs.
-   - The relief is the open elevation tiles the 3D views use (Mapzen Terrain
-     Tiles on AWS, zoom 11), hill-shaded from the north-west and coloured by
-     height: forest, tundra above the tree line, granite, and snow by season.
-   - The flags are the highway's mile markers (data.js STOPS), placed by
-     share of the road. They are buttons: each opens its card, which can start
-     the drive from there. "View all locations" lists them all. */
+// "Explore the peak": the Pikes Peak Highway from the gateway to the summit
 
 import { PAL_LIST, paletteIndex, C } from '../ascii/palettes.js';
 import { routeLines } from '../modules/routes.js';
@@ -24,10 +13,6 @@ const SNOW_M = { winter: 3100, spring: 3650, summer: 4250, autumn: 4050 };
 // where a flag may sit relative to its road cell: tried in order
 const SPOTS = [[0, -4], [0, 4], [6, -3], [-7, -3], [6, 3], [-7, 3], [0, -7], [0, 7], [10, 0], [-11, 0], [9, -6], [-10, 6]];
 
-/**
- * @param {HTMLElement} root  .pk-map (holds canvas, [data-flags], [data-card], [data-list], [data-all])
- * @param {{stops: any[], roadMiles: number, onDrive?: (stop: any) => void}} o
- */
 export function initMap(root, o) {
   const canvas = root.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -111,8 +96,7 @@ export function initMap(root, o) {
     // cells are taller than wide: one cell is cw by ch pixels
     const spanX = (lo1 - lo0) * k;
     const spanY = la1 - la0;
-    // on a wide map the road keeps to the right, clear of the title and list;
-    // on a narrow one it sits below the title block and above the key
+    // road layout: right side on wide maps, under the title on narrow ones
     const wide = W > 760;
     const room = wide ? 0.56 : 1;
     const pad = 0.1;

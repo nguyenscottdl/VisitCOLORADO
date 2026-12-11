@@ -1,7 +1,4 @@
-/* ==========================================================================
-   Sections: terrain, nav, menu, hero, conditions, news, routes, case,
-   gallery, lightbox, range, band
-   ========================================================================== */
+/* Sections: terrain, nav */
 
 /* ---------- Fixed ASCII terrain ---------- */
 
@@ -228,8 +225,7 @@ main,
   }
 }
 
-/* Season toggle: the season's glyph in its accent colour, and a name tag that
-   shows on hover / focus and for a moment after each change. */
+/* Season toggle: the season's glyph in its accent colour */
 .season-btn {
   position: relative;
 }
@@ -329,10 +325,7 @@ main,
   display: none;
 }
 
-/* phones: the name shortens to its RM mark so the buttons keep their size (the
-   link's aria-label still reads the full name). 375px phones keep the name at
-   the top of the page and switch to the mark once its pill appears on scroll.
-   Only brands that carry a .nav__mark swap; others keep their name. */
+/* phones: the name shortens to its RM mark so the buttons keep their size */
 @media (max-width: 420px) {
   .nav.is-scrolled > .nav__brand:has(.nav__mark) {
     padding: 9px 12px;
@@ -1116,7 +1109,7 @@ main,
   position: relative;
   aspect-ratio: 21 / 9;
   min-height: 260px;
-  /* a definite width stops aspect-ratio from turning min-height into a min-width wider than a phone */
+  /* a definite width keeps aspect-ratio from widening the box */
   width: 100%;
   overflow: hidden;
   border-bottom: 1px solid var(--line);
@@ -1311,7 +1304,7 @@ main,
 
 .case__title {
   font-size: var(--fs-h2);
-  /* long hyphenated names (GOING-TO-THE-SUN) break at the hyphens instead of widening a phone dialog */
+  /* long hyphenated names */
   overflow-wrap: break-word;
 }
 
@@ -2612,4 +2605,11 @@ main,
 
 .scr {
   display: inline;
+}
+
+/* Footer title on narrow phones */
+@media (max-width: 359px) {
+  .band__title {
+    font-size: 46px;
+  }
 }

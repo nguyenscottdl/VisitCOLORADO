@@ -1,7 +1,4 @@
-/* Route geometry shared by the 3D view, the profile, the trail guide and the
-   GPX export: OSM lines from Assets/Data/routes.json (ODbL, © OpenStreetMap
-   contributors), stored as Google encoded polylines. No three.js here, so
-   the 2D panels work where WebGL2 does not. */
+// Route geometry shared by the 3D view, the profile, the trail guide and the GPX export
 
 const ROUTES_URL = 'Assets/Data/routes.json';
 const DEG = Math.PI / 180;
@@ -50,7 +47,7 @@ export const metres = (a, b) => {
   return Math.hypot(dx, dy);
 };
 
-/** Points no more than ROUTE_STEP apart, each with its distance from the start (m) and share of the line (p). */
+// Points no more than ROUTE_STEP apart
 export function densify(pts) {
   const out = [];
   for (let i = 0; i < pts.length; i++) {
@@ -69,11 +66,7 @@ export function densify(pts) {
 }
 
 const linesCache = new Map();
-/**
- * A route's lines, densified. `index` is the line's place in routes.json: the
- * 3D marker, the profile's line chips and the GPX tracks all use it.
- * @returns {Promise<{from?: string, to?: string, lines: {index: number, name: string, length: number, pts: {lat: number, lon: number, m: number, p: number}[]}[]}>}
- */
+// A route's lines, densified
 export async function routeLines(id) {
   if (linesCache.has(id)) return linesCache.get(id);
   const r = (await loadRoutes())[id];

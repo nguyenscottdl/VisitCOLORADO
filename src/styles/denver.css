@@ -1,11 +1,4 @@
-/* ==========================================================================
-   Denver sub-site — layered on tokens.css, base.css and sections.css.
-   An Art Deco invitation in Denver blue and gold: deep navy, double gold
-   frames, a sunburst, letter-spaced capitals and an italic serif. Content is
-   laid out as city blocks with avenues between the rows and street names down
-   the gutters. The palette is the page's own (html.dn), for day and night; the
-   seasons still colour the skyline art behind it.
-   ========================================================================== */
+/* Denver sub-site — layered on tokens.css, base.css and sections.css */
 
 /* zoom hand-off: the last frame of the zoom crossfades into the next page */
 @media (prefers-reduced-motion: no-preference) {
@@ -460,8 +453,7 @@ html.dn[data-theme='night'] {
   padding: clamp(24px, 6vh, 72px) var(--sec-pad) var(--sec-space);
 }
 
-/* avenues: a band across the page between rows of blocks, its name set in
-   spaced capitals between gold rules */
+/* avenues: a band across the page between rows of blocks */
 .dn-ave {
   grid-column: 1 / -1;
   position: relative;

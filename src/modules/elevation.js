@@ -1,10 +1,4 @@
-/* Elevation along a route, from the same open terrain tiles the 3D view uses
-   (Mapzen Terrain Tiles on AWS, Terrarium encoding: USGS 3DEP, SRTM,
-   GMTED2010). Only the tiles the route crosses are fetched, at the finest
-   zoom that keeps them to a couple of dozen, so a 236-mile loop works too.
-
-   Figures are our own calculation on a ~30 m grid, smoothed: good for
-   planning, not a survey. */
+// Elevation along a route
 
 import { routeLines, pointAt } from './routes.js';
 
@@ -103,13 +97,7 @@ function climb(samples) {
 
 const profiles = new Map(); // route id -> Promise
 
-/**
- * Elevation profile of every line of a route.
- * @returns {Promise<{lines: {index: number, name: string, length: number, loop: boolean,
- *   samples: {m: number, p: number, lat: number, lon: number, e: number}[],
- *   gain: number, loss: number, min: number, max: number, hoursOut: number, hoursBack: number}[]} | null>}
- *   metres and hours; null when no terrain could be read
- */
+// Elevation profile of every line of a route
 export function routeProfile(id) {
   if (!profiles.has(id)) {
     const job = build(id).catch(() => null);

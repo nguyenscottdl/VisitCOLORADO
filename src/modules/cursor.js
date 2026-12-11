@@ -1,5 +1,4 @@
-/* Ring + "+" cursor for fine pointers. Elements with data-cursor="Label"
-   show a filled ring with that label; links and buttons enlarge the ring. */
+// Ring + "+" cursor for fine pointers
 
 export function initCursor() {
   const fine = matchMedia('(pointer: fine)').matches;

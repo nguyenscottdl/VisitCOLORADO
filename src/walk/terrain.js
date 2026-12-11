@@ -1,31 +1,4 @@
-/* Walk mode: the terrain, as four nested square grids centred on the walker
-   (a light clipmap). Each level is 4× coarser than the one inside it and
-   reads the matching elevation zoom:
-
-     L0  16 m × 128 →  2 km   z13     L2  256 m × 128 → 33 km   z9
-     L1  64 m × 128 →  8 km   z11     L3 1024 m ×  96 → 98 km   z7
-
-   A level's centre snaps to the next level's spacing, so its edge always
-   falls on the coarser level's vertices. The coarser level sinks the vertices
-   inside that edge (in the vertex shader, so the finer level can move without
-   rebuilding the coarser one) and takes the finer level's heights on the edge
-   itself, so the seams meet; skirts hide T-junction slivers.
-
-   Vertex colour and land-cover class come from biome.js. Near the walker,
-   forest ground turns into forest floor (or snow in winter), because the
-   real trees there are 3D (flora.js); further out it keeps the forest class,
-   so the pass draws distant stands as tree glyphs, like the route view.
-
-   Lakes: around each "lake" waypoint, the flat DEM surface at the lake's
-   level is flood-filled on the 16 m lattice and covered with water (ice in
-   winter). The mask doubles as the walker's shoreline and the sound map.
-
-   Baked light: each vertex marches towards the sun (or the moon at night)
-   over the grids, so a valley falls into the shadow of its ridge when the
-   sun is low, and notes how much sky its hollow sees (ambient occlusion).
-   Both ride in a vertex attribute and dim only the direct and the sky light
-   respectively; the nearest grid's shadows also go into a small map
-   (shading.js uSunMap) for the trees, grass and path standing on it. */
+// Walk mode: the terrain
 
 import * as THREE from 'three';
 import { LATTICE, CURVE } from './geo.js';
@@ -120,8 +93,7 @@ ${sh.fragmentShader}`
       .replace(
         '#include <fog_fragment>',
         `#ifdef USE_FOG
-        // the haze, and a fade to it before the outermost ring ends, so that from
-        // a summit the ground runs out into haze rather than at a hard rim
+        // the haze, and a fade to it before the outermost ring ends
         float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
         fogFactor = max(fogFactor, smoothstep(uEdge * 0.5, uEdge * 0.9, vDist));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
@@ -164,9 +136,6 @@ function gridIndex(n) {
   return { idx, ring };
 }
 
-/**
- * @param {{heights: any, ground: any, scene: THREE.Scene, env: any, fallbackH: number}} o
- */
 export function createTerrain(o) {
   const { heights, ground, scene } = o;
   let env = o.env;

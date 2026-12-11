@@ -1,18 +1,4 @@
-/* Aspen sub-site — the opera house.
-
-   A music library staged as an opera house: dark wood panelling and velvet
-   drapes drawn in the site's coloured characters (src/aspen/stage.js paints
-   them; this file uses them as tiles), hard rectangles, stepped blocks and
-   offset slabs, an editorial serif (Cormorant Garamond, the face Denver
-   already loads), and three accents that clash on purpose against the wood:
-   acid chartreuse, hot rose and cobalt.
-
-   Builds on tokens.css, base.css and sections.css. html.op[data-theme] beats
-   the season palettes, so the house keeps its colours in every season while
-   the seasons still colour the ASCII art. The theme button works the house
-   lights: day = lights up (mahogany, programme sheets printed on ivory),
-   night = lights down (walnut, the sheets in dark lacquer).
-   No rounded corners anywhere, except the records themselves. */
+/* Aspen sub-site — the opera house */
 
 /* ---------- The house's tokens ---------- */
 

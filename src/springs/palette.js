@@ -1,13 +1,4 @@
-/* South Park colours: orange, blue and red, for this page only.
-
-   They are a fifth stop on the page's colour button: autumn → winter →
-   spring → summer → South Park → autumn. <html data-sp-palette> lies over
-   the real season, so season.js, the shared rm-season choice and the main
-   site never see it. South Park is this page's default: localStorage
-   `sp-palette` holds 'off' only once someone has stepped away from it, and the
-   head script applies the choice before first paint. The palettes are in
-   springs.css. The ASCII scenes show their winter palette (the snowiest
-   scene) through the gradient-map filters in ColoradoSprings.html. */
+// South Park colours: orange, blue and red, for this page only
 
 import { currentSeason, recolour, syncThemeColor } from '../modules/season.js';
 
@@ -17,11 +8,6 @@ const root = document.documentElement;
 
 export const southParkOn = () => root.hasAttribute('data-sp-palette');
 
-/**
- * @param {object} o
- * @param {Array} o.fields the page's AsciiField scenes
- * @param {object|null} o.sound the shared sound module (for the click tick)
- */
 export function initSouthParkColours({ fields = [], sound = null } = {}) {
   const btn = document.getElementById('seasonToggle');
   if (!btn) return;
@@ -39,8 +25,7 @@ export function initSouthParkColours({ fields = [], sound = null } = {}) {
     }
   };
 
-  // season.js labels the button for the four seasons; here summer leads on
-  // to South Park, and South Park back to autumn
+  // season.js labels the button for the four seasons
   const label = () => {
     if (southParkOn()) {
       if (glyph) glyph.textContent = '★︎';
@@ -56,9 +41,7 @@ export function initSouthParkColours({ fields = [], sound = null } = {}) {
     for (const f of fields) f?.setSeason(SCENE_SEASON);
   };
 
-  /* Capture on document, so this runs before season.js's own listener on the
-     button: it steps summer → South Park itself, and hands South Park →
-     autumn back to season.js as a summer → autumn step. */
+  // Capture on document, so this runs before season.js's own listener on the button
   document.addEventListener(
     'click',
     (e) => {

@@ -1,6 +1,4 @@
-/* Featured routes: card grid with ASCII scenes, the route menu (route-menu.js)
-   and the route dialog: 3D view on top, then tabs for the overview, the trail
-   guide, the elevation profile and conditions with the visitor's own trip log. */
+// Featured routes: card grid with ASCII scenes
 
 import { fetchJSON, esc, safeUrl, pad2, isExternal } from './util.js';
 import { observe } from './reveal.js';
@@ -69,8 +67,7 @@ function mount3D(art, t, dialog) {
     });
 }
 
-/* "Walk this hike": a first-person walk on the route (src/walk/), loaded on
-   first press. The 3D view rests underneath while it is open. */
+// "Walk this hike": a first-person walk on the route (src/walk/), loaded on first press
 let walk = null;
 function openWalkFrom(btn) {
   const i = current;
@@ -115,8 +112,7 @@ function unmountPanels() {
 
 const code = (i) => `RM—${pad2(i + 1)}`;
 
-/* Text with lengths in it: the attribute keeps the imperial source, units.js
-   re-renders it when the °F/°C (mi/km) toggle changes. */
+// Text with lengths in it
 const U = (s) => ` data-units="${unitsAttr(s ?? '')}"`;
 const T = (s) => esc(convertText(s ?? ''));
 
@@ -376,8 +372,7 @@ export async function initTours({ sound } = {}) {
   });
 
   dialog.addEventListener('close', () => {
-    // 'close' is dispatched asynchronously (Chromium: at the next rendering
-    // step). If a route was reopened in the meantime, its views must survive.
+    // 'close' is dispatched asynchronously (Chromium: at the next rendering step)
     if (dialog.open) return;
     caseField?.destroy();
     caseField = null;

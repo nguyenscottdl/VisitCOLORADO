@@ -1,8 +1,4 @@
-/* Colorado Springs — random page backdrop from Assets/Background/.
-   Reads Assets/Background/manifest.json (a list of file names), else a server
-   directory listing; with neither, springs.css falls back to background.jpg.
-   The chosen URL is made absolute because the stylesheet that uses
-   --bg-image lives in src/styles/, not next to the page. */
+// Colorado Springs — random page backdrop from Assets/Background/
 
 const BACKGROUND_DIR = 'Assets/Background/';
 const IMAGE_EXT_RE = /\.(jpg|jpeg|png|webp|gif|avif)$/i;

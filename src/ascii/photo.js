@@ -1,6 +1,4 @@
-/* PhotoAscii — samples a photo into a grid of coloured ASCII cells.
-   Used by gallery tiles: the tile shows the ASCII "plate" and
-   cross-fades to the real photograph on hover/focus. */
+// PhotoAscii — samples a photo into a grid of coloured ASCII cells
 
 import { hash2 } from './noise.js';
 
@@ -8,12 +6,6 @@ const RAMP = ' .,:;-=+*xX#%@';
 const SCRAMBLE = '/\\|-+*#=:';
 
 export class PhotoAscii {
-  /**
-   * @param {HTMLCanvasElement} canvas
-   * @param {HTMLImageElement} img  remote images need img.crossOrigin = 'anonymous' set before src
-   * @param {{crop?: number[], photoCanvas?: HTMLCanvasElement, onTaint?: () => void}} o
-   *   onTaint: the image could not be read (no CORS), so the plate is flat grey
-   */
   constructor(canvas, img, o = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');

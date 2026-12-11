@@ -1,15 +1,4 @@
-/* A crate of vinyl, spine out.
-
-   Records stand on their thin side in a horizontal scroller. Record-store
-   dividers split the groups (cities, decades, feed batches) and double as
-   jump points; near the middle of the row the spines spread apart (a
-   fisheye gap) and tilt a little, so you see the edge of each sleeve.
-   Pressing a record turns it 90° onto its face (CSS 3D); the album panel
-   opens under the crate.
-
-   Keyboard: one Tab stop per crate (roving tabindex). ←/→ move, Home/End jump
-   to the ends, PageUp/PageDown jump between dividers, Enter/Space open,
-   Esc closes. Endless crates load the next batch as you near the end. */
+// A crate of vinyl, spine out
 
 import { esc } from '../modules/util.js';
 import { art, keyOf } from './catalog.js';
@@ -97,16 +86,6 @@ function shortOf(label) {
     .toUpperCase();
 }
 
-/**
- * @param {HTMLElement} host
- * @param {{
- *   id: string, code: string, label: string,
- *   groups?: Array<{label: string, items: Array}>,
- *   feed?: () => Promise<{label: string, items: Array} | null>,
- *   onOpen: (album, ctx) => ({ destroy(): void } | void),
- *   announce?: (msg: string) => void,
- * }} o
- */
 export function mountCrate(host, o) {
   const { id, code } = o;
   const announce = o.announce || (() => {});

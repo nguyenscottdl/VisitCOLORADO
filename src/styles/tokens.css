@@ -1,8 +1,4 @@
-/* ==========================================================================
-   Rocky Mountains — design tokens
-   Day = pale sage paper + pine ink. Night = dark forest + lichen ink.
-   The bottom band is always dark forest.
-   ========================================================================== */
+/* Rocky Mountains — design tokens Day = pale sage paper + pine ink */
 
 @font-face {
   font-family: 'JetBrains Mono';
@@ -110,14 +106,7 @@
   --band-accent: #7fcb8f;
 }
 
-/* ==========================================================================
-   Seasons — <html data-season>, set before first paint and by the season
-   button (src/modules/season.js). Each season has a day and a night palette.
-     autumn  orange and gold on warm paper
-     winter  dark slate and snow white
-     spring  light green with pink
-     summer  full green with river blue
-   ========================================================================== */
+/* Seasons — <html data-season> */
 
 [data-season='autumn'][data-theme='day'] {
   --paper: #f5efe6;

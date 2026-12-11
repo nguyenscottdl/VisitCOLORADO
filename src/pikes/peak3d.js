@@ -1,22 +1,4 @@
-/* "Explore the peak", in 3D: the real mountain under its real aerial photo,
-   drawn through the site's ASCII pass (src/three/ascii-pass.js), so every
-   cell is a coloured block and a glyph like the rest of the art.
-
-   Two views:
-   - The road: an angled look at the Pikes Peak Highway, as if from a plane
-     to the north-east. The highway is the route line (OSM), the race course
-     (Mile 7 to the top) has a runner going up it at about record pace (eight
-     seconds for 7:57), and the mile flags are buttons standing on the road.
-   - From the summit: stand on top and look around. The mountains run out to
-     about 170 km, lowered for the curve of the Earth (with the usual
-     refraction), and distant peaks and towns are named with their distance
-     when the terrain leaves them in sight.
-
-   Data, all open: heights from the Mapzen Terrain Tiles on AWS (shared with
-   the walk engine's loader, src/walk/geo.js), imagery from the USGS National
-   Map (public domain, loaded as tiles into one texture per area), and the
-   road from OpenStreetMap (routes.json). Nothing is drawn until the section
-   is near the screen, and nothing animates when it is off screen. */
+// "Explore the peak", in 3D
 
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -70,10 +52,6 @@ export function canRun3D() {
   }
 }
 
-/**
- * @param {HTMLElement} root  .pk-map--3d
- * @param {{stops: any[], roadMiles: number, onDrive?: (stop: any, btn: HTMLElement) => void}} o
- */
 export function initPeak3D(root, o) {
   const canvas = root.querySelector('.pk-map__gl');
   const flagsEl = root.querySelector('[data-flags]');
@@ -120,7 +98,7 @@ export function initPeak3D(root, o) {
   let places = [];
 
   /* ---------- light, haze, snow ---------- */
-  // physical light units: Lambert divides by π, so flat ground in sun comes to about the photo's own colour
+  // physical light units
   const hemi = new THREE.HemisphereLight(0xdfe8f5, 0x3a3226, 1.9);
   const sun = new THREE.DirectionalLight(0xfff4e0, 1.6);
   sun.position.set(-0.75, 1.1, -0.35); // high in the west-north-west: the north-east faces stand out in relief
@@ -141,8 +119,7 @@ export function initPeak3D(root, o) {
           '#include <map_fragment>',
           `#include <map_fragment>
           {
-            // snow lies on open, gentle ground above the line; the forest (dark in
-            // the photo) stays dark, and the photo's own shading shows through
+            // snow lies on open, gentle ground above the line
             float jit = fract(sin(dot(floor(vXZ / 90.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
             float open = smoothstep(0.05, 0.16, lum);
@@ -234,9 +211,7 @@ export function initPeak3D(root, o) {
   }
 
   /* ---------- a square of terrain ---------- */
-  // inner: the finer square inside this one. Its middle is left out (a hole a
-  // couple of cells smaller than it), and the overlap ring is lowered a little,
-  // so the finer ground always wins where both are drawn.
+  // inner: the finer square inside this one
   function grid(cx, cz, half, n, img, maxZoom, inner) {
     const N = n + 1;
     const pos = new Float32Array(N * N * 3);
@@ -431,8 +406,7 @@ export function initPeak3D(root, o) {
     l.yaw += dy * k;
     l.pitch += (g.pitch - l.pitch) * k;
     l.fov += (g.fov - l.fov) * k;
-    // the drawn summit is the 58 m mesh, rounder than the real one: stand a little
-    // above it (about the height of the summit house roof plus the drop to its edge)
+    // the drawn summit is the 58 m mesh, rounder than the real one
     eye.set(0, groundY(0, 0) + EYE_UP, 0);
     camera.position.copy(eye);
     camera.near = 10;
@@ -460,8 +434,7 @@ export function initPeak3D(root, o) {
     kick();
   }
 
-  /* pointer: drag turns (on touch, sideways swipes turn and the page still scrolls
-     up and down); two pointers pinch to zoom; Ctrl/⌘ + wheel zooms */
+  // pointer: drag turns; pinch or Ctrl/⌘ + wheel zooms
   const ptrs = new Map();
   let pinch = 0;
   canvas.style.touchAction = 'pan-y';
@@ -732,8 +705,7 @@ export function initPeak3D(root, o) {
   }
 
   /* ---------- size and loop ---------- */
-  // On a phone the title and buttons cover the top of the box: over the road,
-  // draw the top part of a taller picture, so the mountain sits lower, under them
+  // On a phone the title and buttons cover the top of the box
   function frameCamera() {
     if (!W) return;
     const lift = W < 700 && view === 'road' ? 0.3 : 0;
@@ -854,10 +826,7 @@ export function initPeak3D(root, o) {
     warm();
   }
 
-  /* Compile the shaders and upload the textures while the view is still below
-     the fold: done on its first frame in view, they stalled the scroll for a
-     third of a second. The compile runs off the main thread where the browser
-     can (parallel shader compile); the textures go up one per idle moment. */
+  // Compile the shaders and upload the textures while the view is still below the fold
   function warm() {
     try {
       renderer.setRenderTarget(pass.rt);

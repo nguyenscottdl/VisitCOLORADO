@@ -1,12 +1,4 @@
-/* Pikes Peak racing sub-site: "race night".
-   Its own colours, not the forest seasons of the rest of the site: asphalt
-   black, signal orange, line yellow and chalk white, with checkered strips
-   and timing-screen numbers. Dark in both themes (day is a shade lighter,
-   with a day sky in the art); the season still moves the snow line in the
-   art. Layout ideas from a modern race-series site (blocky wide capitals,
-   broadcast progress bars, sideways card rails, solid CTA bars), drawn in
-   the site's 8-bit character style. No outside fonts: the display face is
-   a system heavy. */
+/* Pikes Peak racing sub-site: "race night" */
 
 html:has(body.pk-page) {
   color-scheme: dark;
@@ -115,8 +107,7 @@ html[data-theme='night'] .pk-page {
   background: linear-gradient(90deg, rgba(var(--paper-rgb), 0.86) 0%, rgba(var(--paper-rgb), 0.5) 58%, rgba(var(--paper-rgb), 0.2) 100%);
 }
 
-/* a slim altimeter in the right-hand margin: the bar, then the height and
-   the nearest mile marker written sideways, so it never covers the content */
+/* a slim altimeter in the right-hand margin */
 .pk-gauge {
   position: fixed;
   right: 12px;
@@ -2193,8 +2184,7 @@ html[data-theme='night'] .walk__blocks {
     display: none;
   }
 
-  /* the dash moves to the middle, just above the buttons; the sign card
-     moves up above it */
+  /* the dash moves to the middle, just above the buttons; the sign card moves up above it */
   .walk--car .walk__dash {
     left: 50%;
     bottom: 80px;

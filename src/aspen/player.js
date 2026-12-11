@@ -1,8 +1,4 @@
-/* The record player: a bar along the bottom of the page that plays an
-   album's 30-second previews in order. ASCII progress bar (a keyboard
-   slider), an ASCII spectrum from the WebAudio analyser, a tiny ASCII cover,
-   and the system media keys (Media Session). The page's ambient soundscape
-   steps aside while a record plays. */
+// The record player: a bar along the bottom of the page that plays album previews
 
 import { PhotoAscii } from '../ascii/photo.js';
 import { bus, declare } from '../modules/mixer.js';
@@ -15,9 +11,6 @@ const EQ_IDLE = '▁'.repeat(EQ_N);
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/**
- * @param {{ sound?: object, place?: string, announce?: (msg: string) => void }} o
- */
 export function createPlayer(o = {}) {
   const bar = document.getElementById('player');
   const $ = (id) => document.getElementById(id);
@@ -54,7 +47,7 @@ export function createPlayer(o = {}) {
       analyser.smoothingTimeConstant = 0.7;
       bins = new Uint8Array(analyser.frequencyBinCount);
       src.connect(analyser);
-      // the spectrum reads the record as pressed; the Music and All sound sliders set how loud it plays
+      // the spectrum reads the record as pressed
       analyser.connect(bus(ctx, 'music', bus(ctx, 'master', ctx.destination)));
     } catch {
       analyser = null; // plays fine without the spectrum

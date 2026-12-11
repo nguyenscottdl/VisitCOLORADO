@@ -1,16 +1,4 @@
-/* Pikes Peak racing sub-site: the photographs.
-
-   Every photo here is freely licensed on Wikimedia Commons (Creative Commons
-   or public domain) and is credited where it is shown, with its author, its
-   licence and a link to its Commons page. They load straight from Commons
-   (upload servers send CORS, so they can be read into colour ASCII), unless
-   LOCAL is true: then the same files are read from Assets/Photos/pikes/,
-   saved under their id, which works offline.
-
-   Each photo is drawn first as a "plate" of coloured characters (the shared
-   PhotoAscii renderer, always in its night style on this dark page), which
-   develops when it comes into view; hovering, focusing or tapping a tile
-   shows the photograph itself. */
+// Pikes Peak racing sub-site: the photographs
 
 import { PhotoAscii } from '../ascii/photo.js';
 import { hash2 } from '../ascii/noise.js';
@@ -124,15 +112,7 @@ const BAND = 0.25; // the scrambled band ahead of the developed cells (as PhotoA
 const SCRAMBLE = '/\\|-+*#=:';
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2500 }) : (f) => setTimeout(f, 200);
 
-/* The shared renderer, kept in its night style here (the page is dark in both
-   themes), able to wait for a cue before developing, and cheap to animate.
-
-   PhotoAscii redraws every cell of the plate on every frame of its 1.3 s
-   develop: up to 26,000 characters, each in its own colour, 85–135 ms a frame
-   for a big plate, and the hero replays it on every slide. Here the plate
-   (fewer, slightly larger cells) and a scrambled copy are drawn once, in idle
-   time, and the develop reveals them cell by cell through a small mask: a few
-   image draws a frame. */
+// The shared renderer, kept in its night style here (the page is dark in both themes)
 class RacePhoto extends PhotoAscii {
   constructor(canvas, img, o = {}) {
     super(canvas, img, o);
@@ -267,7 +247,7 @@ class RacePhoto extends PhotoAscii {
   }
 }
 
-/** A plate (and the photo behind it) in `figure`, which holds canvas.pk-ph__ascii and canvas.pk-ph__photo. */
+// A plate (and the photo behind it) in `figure`
 export function mountPhoto(figure, p, o = {}) {
   const ascii = figure.querySelector('.pk-ph__ascii');
   const real = figure.querySelector('.pk-ph__photo');

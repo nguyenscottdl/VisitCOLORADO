@@ -1,10 +1,4 @@
-/* The record catalogue: our curated crates (Assets/Data/albums.json) plus
-   Apple's public catalogue (iTunes Search API) for track lists, 30-second
-   previews, search and the endless rock crate.
-
-   Apple asks for gentle use (about 20 calls a minute), so calls go out one
-   at a time, at least 700 ms apart, retry with backoff when Apple says
-   "busy" (403/429), and are cached for the session. */
+// The record catalogue
 
 import { fetchJSON } from '../modules/util.js';
 
@@ -186,13 +180,7 @@ function fromChart(e, cc) {
   };
 }
 
-/**
- * Batches for the rock crate after the curated seeds: more albums by the
- * seed artists (decade by decade), alternating with Apple's current rock
- * charts across the Americas. next() → { label, items } or null when spent.
- * @param {Array} seeds  the curated albums (with artistId and group)
- * @param {(key: string) => boolean} has  already in the crate?
- */
+// Batches for the rock crate after the curated seeds
 export function rockFeed(seeds, has) {
   // seed artists, grouped by their decade divider, four per call
   const calls = [];

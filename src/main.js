@@ -67,9 +67,7 @@ new AsciiField(document.getElementById('bandArt'), {
 
 heroEl?.addEventListener('rm:snow', () => sound.chime());
 
-/* Scroll: zoom in on the range until one mountain face fills the screen, then
-   slide down it with the page (src/mountains/closeup.js, like Denver's towers).
-   It also fades the terrain behind the content; without it, the plain fade. */
+// Scroll: zoom in on the range until one mountain face fills the screen
 let zoom = null;
 try {
   zoom = new MountainZoom(document.getElementById('terrain'), hero, { seed: 14 });

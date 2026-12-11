@@ -1,13 +1,4 @@
-/* AsciiField — paints a flowing ASCII mountain scene into a canvas.
-
-   The scene itself (terrain, weather, wildlife, seasons) is simulated by
-   FieldSim (sim.js) in a worker, so a dense grid costs the page's main thread
-   only the painting. Each frame the worker returns every cell as (glyph,
-   colour bucket, block bucket); this painter maps buckets to the palette of
-   the current season and time of day, and draws text one string per
-   (row, colour) run, so a full-screen frame is a few hundred fillText calls
-   rather than one per cell. If workers are unavailable the same FieldSim runs
-   here instead. */
+// AsciiField — paints a flowing ASCII mountain scene into a canvas
 
 import { hash2, clamp } from './noise.js';
 import { C, NC, NB, NP, PAL_LIST, paletteIndex } from './palettes.js';
@@ -63,9 +54,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-/* Page-wide snowfall (src/modules/snow.js): <html data-snow-rate> is flakes per
-   100 columns per second; data-snow="on" means the visitor asked for snow, so it
-   also settles on the ridges. */
+// Page-wide snowfall (src/modules/snow.js)
 const pageSnowRate = () => Number(root.dataset.snowRate || 0);
 const pageSnowOn = () => root.dataset.snow === 'on';
 document.addEventListener('rm:snowfall', () => {
@@ -93,10 +82,6 @@ function whenFontReady() {
 }
 
 export class AsciiField {
-  /**
-   * @param {HTMLCanvasElement} canvas
-   * @param {object} opts
-   */
   constructor(canvas, opts = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -297,8 +282,7 @@ export class AsciiField {
     this.requestFrame(0);
   }
 
-  /** Stop animating while something else covers the scene (main page: the
-      mountain close-up, src/mountains/closeup.js); resume where it left off. */
+  // Stop animating while something else covers the scene
   pause(on) {
     on = !!on;
     if (on === !!this.paused) return;
@@ -318,7 +302,7 @@ export class AsciiField {
     this.send({ t: 'set', id: this.id, s: { ambientSnow: this.reduced ? 0 : rate } });
   }
 
-  /** Follow the page snowfall. With reduced motion nothing falls; the peaks just turn white. */
+  // Follow the page snowfall
   syncSnow() {
     const s = { snowSettle: pageSnowOn(), ambientSnow: this.reduced ? 0 : pageSnowRate() };
     if (this.reduced) s.snowCover = s.snowSettle ? 0.85 : 0;
@@ -346,7 +330,7 @@ export class AsciiField {
   /* ---------- sizing ---------- */
 
   resize() {
-    // layout size, not the drawn one: a CSS scale (the main page's zoom) must not resize the grid
+    // layout size, not the drawn one
     const rect = this.canvas.getBoundingClientRect();
     const W = Math.max(1, Math.round(this.canvas.offsetWidth || rect.width));
     const H = Math.max(1, Math.round(this.canvas.offsetHeight || rect.height));
@@ -359,8 +343,7 @@ export class AsciiField {
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Reference cell size (what every per-cell constant was tuned for), then the finer working size.
-    // Sharper screens can take smaller glyphs and still show them as characters.
+    // Reference cell size (what every per-cell constant was tuned for)
     let baseFs = typeof this.o.fontSize === 'function' ? this.o.fontSize(W, H) : this.o.fontSize;
     if (!baseFs) baseFs = W < 640 ? 11 : W < 1200 ? 12 : 13;
     const minFs = dpr >= 2 ? 4 : 4.6;
@@ -478,12 +461,7 @@ export class AsciiField {
 
   /* ---------- drawing ---------- */
 
-  /* The grid is painted in fixed tiles (TILE columns × 1 row), each clipped to
-     its own pixel rect, so full paints and partial repaints give identical
-     pixels. Only a few % of cells change between frames, so after the first
-     full paint only tiles holding a changed cell (or under a moving label) are
-     repainted. Paint keys include the palette, so a theme or season dissolve
-     is incremental too: each frame repaints just the cells that flipped. */
+  // The grid is painted in fixed tiles (TILE columns × 1 row)
   paint(frame) {
     const { chars, fg, bg } = frame;
     const pal = PAL_LIST[this.pal];
@@ -555,8 +533,7 @@ export class AsciiField {
     this.prev.kb.set(kb);
   }
 
-  /** Paint one tile from the paint keys. rects = null for a full paint (canvas
-      already cleared); otherwise the tile is cleared first and its rect recorded. */
+  // Paint one tile from the paint keys
   paintTile(y, tx, rects) {
     const { ctx, cols, cw, ch: chh, kf, kb, gap, bw, bh } = this;
     const c0 = tx * TILE;
@@ -600,8 +577,7 @@ export class AsciiField {
     }
   }
 
-  /** Text for columns s..e of row y: one fillText per (colour, run); long blank
-      gaps split a run so the browser never shapes long stretches of padding. */
+  // Text for columns s..e of row y: one fillText per (colour, run)
   drawRowText(y, s, e) {
     const kf = this.kf;
     const keys = this.keyBuf;

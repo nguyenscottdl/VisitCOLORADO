@@ -1,11 +1,4 @@
-/* Imperial ↔ metric, tied to the °F/°C toggle: °F shows mi/ft/mph/in,
-   °C shows km/m/km·h/cm. The source data stays imperial.
-
-   State lives on <html data-measure="imperial|metric">, so any module (including
-   the lazily loaded 3D view) can read it; `rm:unit` announces a change.
-   Text that mentions lengths is marked `data-units`: the attribute holds the
-   imperial source text and the element shows it converted. (Different names
-   on purpose: the root must never match the `[data-units]` text selector.) */
+// Imperial ↔ metric, tied to the °F/°C toggle: °F shows mi/ft/mph/in, °C shows km/m/km·h/cm
 
 const KEY = 'rm-unit'; // shared with weather.js: 'f' | 'c'
 const root = document.documentElement;

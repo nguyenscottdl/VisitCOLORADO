@@ -1,7 +1,4 @@
-/* Colour buckets and palettes for the ASCII scenes: one palette per season ×
-   time of day. The scene simulation (sim.js) only picks buckets; the painter
-   (field.js) maps buckets to colours, so a palette swap is a repaint, not a
-   re-simulation. */
+// Colour buckets and palettes for the ASCII scenes: one palette per season × time of day
 
 /* Foreground colour buckets */
 export const C = {

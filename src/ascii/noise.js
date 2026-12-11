@@ -1,4 +1,4 @@
-/* Seeded value noise + helpers. Small, fast, dependency-free. */
+// Seeded value noise + helpers
 
 /** Integer hash → [0, 1). */
 export function hash2(x, y, seed = 0) {

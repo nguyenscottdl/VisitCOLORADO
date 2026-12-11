@@ -1,6 +1,4 @@
-/* Colorado Springs — music player (Assets/Music/playlist.json, or a directory
-   listing as a fallback). Ported from the page's original inline script; the
-   player now opens from the nav, under the other round buttons. */
+// Colorado Springs — music player
 
 const MUSIC_DIR = 'Assets/Music/';
 const AUDIO_EXT_RE = /\.(mp3|wav|ogg|m4a|flac|aac)$/i;

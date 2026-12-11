@@ -1,20 +1,4 @@
-/* Scrolling the main page zooms in on the mountains, the way the Denver page
-   zooms in on its towers (src/denver/skyline.js):
-
-   - First screen of scrolling: the hero's scene (#terrain, an AsciiField)
-     grows about a point a little above the middle of the screen, its pixels
-     kept square and sharp.
-   - Then a close-up of one mountain face (face.js), drawn at a bigger cell and
-     far more detail, fades in over it while the hero fades out and stops.
-   - The rest of the page slides down that face, from the summits at the top
-     of the page to the valley at the bottom, as it drifts slowly sideways.
-     Behind the page's content it dims, so the text stays readable.
-   - Water runs, stars twinkle and the campfire flickers in the cells in view;
-     leaves, petals or snow fall, fireflies blink, birds cross by day.
-   - Reduced motion: nothing grows, slides, drifts or falls; the hero and a
-     still close-up crossfade as the page scrolls.
-
-   It sets the hero's --terrain-o (main.js used to fade it directly). */
+// Scrolling the main page zooms in on the mountains
 
 import { clamp } from '../ascii/noise.js';
 import { C } from '../ascii/palettes.js';
@@ -36,8 +20,7 @@ const ZOOM_END = 0.85; // the zoom takes this much of a screen's height of scrol
 const FX = 0.5; // the zoom's focus, as fractions of the screen
 const FY = 0.42;
 const HERO_FLOOR = 0.14; // the hero's old fade behind the content
-// the close-up behind the content: strong enough to see, faint enough that the grey
-// secondary text keeps 4.5:1 over all but the brightest few glyph pixels
+// the close-up behind the content
 const FLOOR = { day: 0.22, night: 0.24 };
 const FLOW = codes('~≈~-~=~-');
 const FALL = codes("|:|'|!|.");
@@ -56,11 +39,6 @@ const lowerBound = (a, v) => {
 };
 
 export class MountainZoom {
-  /**
-   * @param {HTMLCanvasElement} hero  the hero's fixed canvas (#terrain)
-   * @param {import('../ascii/field.js').AsciiField} field  its scene
-   * @param {{ seed?: number }} o
-   */
   constructor(hero, field, o = {}) {
     this.hero = hero;
     this.field = field;
@@ -178,12 +156,7 @@ export class MountainZoom {
     this.draw();
   }
 
-  /**
-   * The face: about two and a half screens tall and a few wide, at a cell a
-   * quarter bigger than the hero's, painted in column slices so no task runs
-   * long. Memory is capped (iOS refuses canvases past ~16.7 M pixels) by
-   * narrowing the strip, then by lowering its pixel ratio.
-   */
+  // The face: about two and a half screens tall and a few wide
   async build(id) {
     const W = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const H = Math.max(1, this.canvas.clientHeight || window.innerHeight);

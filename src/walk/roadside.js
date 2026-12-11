@@ -1,19 +1,4 @@
-/* The drive (vehicle 'car' only): what a mountain highway has along it, built
-   around the car like the road ribbon (trail.js) and rebuilt as it moves.
-
-   - Paint: a double yellow line down the middle (no passing on a mountain
-     road) and a white line along each edge.
-   - Guardrails: galvanised W-beam on posts, where the ground falls away beside
-     the road (more than a few metres within a few metres of the edge) and on
-     the outside of the tight hairpins. Real ones run in long pieces, so short
-     gaps are bridged and single posts dropped.
-   - Delineators: a white post with an amber reflector every fifty metres or
-     so on both sides, where there is no rail (on the rail, the reflector sits
-     on its posts). The reflectors draw as lights, so they pick out the road
-     at night.
-
-   Everything goes through shading.js like the rest of the world (light,
-   weather, snow settling, the land-cover class the walk pass reads). */
+// The drive (vehicle 'car' only)
 
 import * as THREE from 'three';
 import { CLS } from './biome.js';
@@ -43,18 +28,12 @@ function painted(g, rgb) {
   return n;
 }
 
-/**
- * @param {{scene: THREE.Scene, trail: any, ground: any, heights?: any, line?: number}} o
- *   line: the trail line (an index into trail.lines) that is the road;
- *   heights: the natural elevation, to find drops under the road's shelf
- */
 export function createRoadside(o) {
   const { scene, trail, ground } = o;
   const only = o.line ?? 0;
   const half = trail.width / 2;
 
-  // road paint has glass beads in it: a little light of its own keeps it readable
-  // in the mountain's shade and in the headlights (one material per colour)
+  // road paint has glass beads in it
   const paintMat = (glow, key) =>
     surfaced(
       new THREE.MeshLambertMaterial({ vertexColors: true, emissive: glow, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
@@ -98,8 +77,7 @@ export function createRoadside(o) {
 
   const pa = {};
   const pb = {};
-  // what paint, rails and posts stand on: the road's own surface m metres along
-  // it (bench.js: level across, never under the ground), else the ground
+  // what paint, rails and posts stand on
   const H = (x, z, m) => (o.bench && m !== undefined ? o.bench.surface(x, z, ground, m) : ground.height(x, z));
   // the mountain as it was before the road's shelf was cut (bench.js): where it falls away
   const natural = (x, z) => {
@@ -205,8 +183,7 @@ export function createRoadside(o) {
           const q = trail.pointAt(only, m, {});
           trail.pointAt(only, Math.min(L.length, m + 20), pa);
           trail.pointAt(only, Math.max(0, m - 20), pb);
-          // how the road turns, per metre: + toward side +1, - toward side -1
-          // (side +1 is offset (-tz, tx): the right of travel, x east and z south)
+          // how the road turns, per metre: + toward side +1
           const turn = Math.atan2(pa.tx * pb.tz - pa.tz * pb.tx, pa.tx * pb.tx + pa.tz * pb.tz) / 40;
           q.m = m;
           q.y = H(q.x, q.z, m);
@@ -236,8 +213,7 @@ export function createRoadside(o) {
           const b = S[i + 1];
           const near = Math.hypot(a.x - px, a.z - pz) < NEAR;
           if (b && near) {
-            // paint, a little wider than life so it holds a character cell a
-            // way down the road: two yellow lines down the middle, white edges
+            // paint, a little wider than life so it holds a character cell a way down the road
             stripe(yellow, a, b, 0.07, 0.25, 0.16, YELLOW);
             stripe(yellow, a, b, -0.25, -0.07, 0.16, YELLOW);
             stripe(white, a, b, half - 0.55, half - 0.3, 0.17, WHITE);

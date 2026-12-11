@@ -1,6 +1,4 @@
-/* BLK-04 · News: a hand-written list of Denver stories, each with its source
-   (Assets/Data/denver-news.json, the same shape as the main site's news.json).
-   Same accordion markup and classes as the main page, so its styles apply. */
+// BLK-04 · News: a hand-written list of Denver stories
 
 import { fetchJSON, esc, safeUrl } from '../modules/util.js';
 import { observe } from '../modules/reveal.js';

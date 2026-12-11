@@ -1,12 +1,4 @@
-/* Colorado Springs — the studio touches. Decoration only; the page works
-   without any of it.
-   - twinkling four-point stars in the side margins (fixed, behind the content)
-   - thin ribbons that draw themselves in when they scroll into view
-   - an orange, red and blue cut-in across the "now playing" card on every pick
-   - a little pointer parallax on the key visual's wordmark and altitude badge
-   The curtains, wordmark and light sweep of the key visual are CSS only
-   (springs.css), so they also run if this module fails. With reduced motion
-   the stars stay still, the ribbons are drawn and nothing moves. */
+// Colorado Springs — the studio touches
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

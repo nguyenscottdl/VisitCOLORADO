@@ -1,8 +1,4 @@
-/* ==========================================================================
-   Main page → Denver: the "to the city" section at the very bottom, its
-   keep-scrolling meter and the menu's seventh item. Loaded by index.html
-   next to sections.css, so the shared styles stay untouched.
-   ========================================================================== */
+/* Main page → Denver: the "to the city" section at the very bottom */
 
 /* zoom hand-off: the last frame of the zoom crossfades into Denver */
 @media (prefers-reduced-motion: no-preference) {

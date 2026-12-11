@@ -1,6 +1,4 @@
-/* "My hikes", private first: saved routes and trip reports live only in this
-   browser (localStorage "rm-hikes"). Nothing here is ever sent anywhere.
-   Also the route's GPX export and its directions link, which need no account. */
+// "My hikes", private first
 
 import { routeLines } from './routes.js';
 
@@ -55,7 +53,7 @@ function read() {
   return cache;
 }
 
-/** Store `next`; on failure nothing changes, not even in memory, so the page never shows unsaved data. */
+// Store `next`; on failure nothing changes
 function write(next, detail) {
   let ok = true;
   try {
@@ -146,11 +144,7 @@ export const directionsUrl = (p) =>
 const xml = (s) =>
   String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 
-/**
- * GPX 1.1 of a route's OSM lines and waypoints.
- * @param {object} t tours.json entry
- * @param {(lineIndex: number, p: number) => number | null} [eleAt] metres, when a profile is loaded
- */
+// GPX 1.1 of a route's OSM lines and waypoints
 export async function gpxText(t, eleAt) {
   const r = await routeLines(t.id);
   const f6 = (v) => v.toFixed(6);

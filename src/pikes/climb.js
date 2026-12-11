@@ -1,20 +1,4 @@
-/* The page's background: Pikes Peak in coloured characters, three screens
-   tall, seen through the window. Scrolling the page climbs it: the top of
-   the page is the foot of the mountain, the bottom is the summit.
-
-   The road winds up in switchbacks with its mile flags; a small car sits on
-   it at the height you have scrolled to, and the gauge at the side says how
-   high that is. Bands follow the real mountain: montane forest and aspen,
-   subalpine forest to about 11,500 ft, tundra, then granite talus and snow,
-   which the season moves up or down. Behind it, farther ranges stand in the
-   sky, as they do from the summit. Colours are the page's own race-night set
-   (granite, slate, chalk; the road in signal orange, the flags in line
-   yellow, checkered flags at the start and the finish), not the forest
-   seasons of the main site; the theme picks a day or night sky.
-
-   Cheap by design: the scene is built once per size, theme or season; each
-   frame draws only the rows in view, in runs of one colour. Redrawn on
-   scroll, plus a slow twinkle at night (none with reduced motion). */
+// The page's background
 
 import { C } from '../ascii/palettes.js';
 
@@ -99,10 +83,6 @@ function noise(x, y) {
 }
 const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1, y * 2.1) * 0.3 + noise(x * 4.3, y * 4.3) * 0.15;
 
-/**
- * @param {HTMLCanvasElement} canvas
- * @param {{ gauge?: HTMLElement | null, fmt?: (ft: number) => string }} o
- */
 export function initClimb(canvas, o = {}) {
   const ctx = canvas.getContext('2d');
   const html = document.documentElement;

@@ -1,9 +1,4 @@
-/* ==========================================================================
-   Colorado Springs sub-site — layered on tokens.css, base.css and sections.css.
-   Every surface, ink and line colour is a token variable, so day/night and the
-   html[data-season] palettes apply here too. The three local accents below
-   are only for categorical marks (story arcs, season ticks, warnings).
-   ========================================================================== */
+/* Colorado Springs sub-site — layered on tokens.css, base.css and sections.css */
 
 /* Garden of the Gods sandstone, reservoir water, scrub-oak berry */
 :root {
@@ -11,12 +6,10 @@
   --sp-water: #3e6f86;
   --sp-berry: #8b4570;
 
-  /* the studio look: a high-contrast didone serif from the system (Bodoni 72
-     and Didot on a Mac, Sitka on Windows; nothing is downloaded) */
+  /* the studio look: a high-contrast didone serif from the system */
   --sp-serif: 'Bodoni Moda', 'Bodoni 72', Didot, 'Bodoni MT', 'Sitka Display', 'Sitka Heading', Constantia, Georgia, serif;
 
-  /* studio colours; the season palettes fall back to their own tokens and
-     South Park overrides them below */
+  /* studio colours */
   --sp-cap: var(--aspen-ink);
   --sp-cap-shadow: color-mix(in srgb, var(--pine) 30%, transparent);
   --sp-hi: var(--moss);
@@ -43,13 +36,7 @@
   --sp-pattern: rgba(var(--ink-rgb), 0.06);
 }
 
-/* ---------- South Park colours (this page only) ----------
-   Orange like a parka, blue like a bobble hat and red like its bobble: cream
-   paper by day, navy at night. A fifth stop on this page's colour button
-   (src/springs/palette.js); <html data-sp-palette> lies over the real season
-   and these selectors outrank the season palettes in tokens.css. Every text
-   pair is at least 4.5:1 (ink, graphite, pine, aspen-ink, warn, live and
-   sp-rock on paper and card; on-accent on pine; the band inks on band). */
+/* South Park colours (this page only) */
 
 html[data-sp-palette][data-theme='day'] {
   --paper: #fdf6ec;
@@ -84,9 +71,7 @@ html[data-sp-palette][data-theme='day'] {
   --sp-rock: #c2410c;
   --sp-water: #3f78d1;
   --sp-berry: #8e1b2e;
-  /* red titles with a blue offset, orange highlights, red bevelled buttons
-     (cream text 4.9:1 at the light end), navy chips, orange arrow tags
-     (navy text 4.6:1), a blue medallion */
+  /* red titles with a blue offset */
   --sp-cap: #c0141c;
   --sp-cap-shadow: rgba(31, 79, 168, 0.3);
   --sp-hi: #e0661a;
@@ -139,8 +124,7 @@ html[data-sp-palette][data-theme='night'] {
   --sp-rock: #ff9a5c;
   --sp-water: #5b9bff;
   --sp-berry: #ff7a9a;
-  /* orange titles with a blue offset; the buttons stay deep red (cream text
-     4.8:1); cream chips */
+  /* orange titles with a blue offset */
   --sp-cap: #ff8f2e;
   --sp-cap-shadow: rgba(91, 155, 255, 0.42);
   --sp-hi: #ff9a3c;
@@ -164,9 +148,7 @@ html[data-sp-palette] .season-btn__glyph {
   color: var(--moss);
 }
 
-/* The ASCII scenes keep their winter palette and pass through a gradient map
-   (svg.sp-filters in ColoradoSprings.html): navy, blue, red, orange, sky blue
-   and cream by luminance. */
+/* The ASCII scenes keep their winter palette and pass through a gradient map */
 .sp-filters {
   position: absolute;
   width: 0;
@@ -308,8 +290,7 @@ html.js .sp-ribbon:not(.is-drawn) path {
 
 /* ---------- Nav additions ---------- */
 
-/* phones: the shared nav rules in sections.css shrink the buttons and swap
-   the name for the .nav__mark (CS) when space runs out */
+/* phones: smaller nav buttons and a short name */
 
 .nav__cta .arrow {
   transition: transform 0.4s var(--ease);
@@ -427,10 +408,7 @@ html.js .sp-ribbon:not(.is-drawn) path {
   margin-top: 12px;
 }
 
-/* ---------- Hero: the key visual ----------
-   A framed panel, like the cover of a studio special: the ASCII Pikes Peak
-   behind seven cut slats that lift away on load, a paper fade at the foot
-   and the wordmark on it. Below the frame, a serif line between bead rows. */
+/* Hero: the key visual */
 
 .sp-kv {
   min-height: auto;
@@ -1415,8 +1393,7 @@ html.js .sp-head:not(.is-in) .sp-tag {
   animation: sp-rise 0.7s var(--ease) both;
 }
 
-/* every new pick: an orange, red and blue cut-in wipes across, then the
-   episode settles in (src/springs/studio.js restarts it) */
+/* every new pick: an orange */
 .sp-now::before {
   content: '';
   position: absolute;

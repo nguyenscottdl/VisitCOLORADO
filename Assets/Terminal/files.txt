@@ -1,0 +1,3 @@
+# Files for ls on servers that do not show folder pages.
+# One path per line, relative to this folder; folders end in /.
+# Lines starting with # are notes. Any file opens by name anyway.

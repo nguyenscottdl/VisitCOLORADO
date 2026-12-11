@@ -1,5 +1,4 @@
-/* World-space ridgeline generator with stylised landmark peaks.
-   Altitudes are 0..1 per layer; the renderer maps them to screen rows. */
+// World-space ridgeline generator with stylised landmark peaks
 
 import { ridged1, fbm2, noise2, hash2, clamp } from './noise.js';
 
@@ -44,10 +43,7 @@ const SHAPES = {
   },
 };
 
-/* Layer fields:
-   yBase/yAmp: screen fraction of altitude 0 and of a full altitude range.
-   freq: ridge frequency per cell. parallax: drift multiplier. scroll: page-scroll sink.
-   snow/tree: altitude thresholds. aspen: [lo, hi] altitude band. mist: valley-haze altitude. */
+// Layer fields: yBase/yAmp: screen fraction of altitude 0 and of a full altitude range
 const SCENES = {
   panorama: {
     layers: [
@@ -93,9 +89,6 @@ const SCENES = {
 };
 
 export class Terrain {
-  /**
-   * @param {{seed?:number, scene?:string, landmark?:string|null, valley?:string|null}} o
-   */
   constructor(o = {}) {
     this.seed = o.seed ?? 7;
     const preset = SCENES[o.scene] || SCENES.panorama;
@@ -114,11 +107,6 @@ export class Terrain {
     this.k = 1;
   }
 
-  /**
-   * @param {number} cols
-   * @param {number} rows
-   * @param {number} k cells per reference cell: higher k = finer grid, same landscape
-   */
   resize(cols, rows, k = 1) {
     this.cols = cols;
     this.rows = rows;
