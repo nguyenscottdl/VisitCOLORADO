@@ -2,10 +2,14 @@
 
 import { SHAPE, clumps } from './hole.js';
 import { INTRO, introAt } from './intro.js';
-import { bob, createZoom, createQuality, cameraBasis, bandNormal } from './view-camera.js';
+import { bob, tremor, createZoom, createQuality, cameraBasis, bandNormal } from './view-camera.js';
 import { createCosmos, createVoomClock, createZoomVoom } from './cosmos.js';
 import { createSpaceRenderer, glyphAtlas } from './space-render.js';
 import { bakeSky } from './sky.js';
+import { STOPS, SEG, HOME_STOP, eraAt, crossed, createTimeline } from './eras.js';
+import { loadBodies } from './bodies.js';
+import { rocksFor } from './debris.js';
+import { createCompass } from './compass.js';
 
 const NCLUMP = 28;
 const HINT = 'Singularity open. Scroll or press plus and minus to zoom. Escape closes.';
@@ -27,6 +31,8 @@ export async function openSingularity({
   float = true,
   openMixer = null,
   mixerOpen = () => false,
+  era = HOME_STOP,
+  bodiesBase = 'Assets/Space/',
 } = {}) {
   const nogl = { ok: false, reason: 'nogl' };
   if (!gl) return nogl;
@@ -71,6 +77,7 @@ export async function openSingularity({
   const canFloat = float && renderer.extensions.has('EXT_color_buffer_float');
   const home = cameraBasis(SHAPE.camDist);
   const core = home.fwd.map((v, i) => v + 0.6 * home.right[i]);
+  const bodies = loadBodies(THREE, { base: bodiesBase });
   let sky = null;
   try {
     sky = bakeSky(THREE, renderer, {
@@ -83,7 +90,7 @@ export async function openSingularity({
     // black sky
   }
   const atlas = await glyphAtlas(THREE, dpr0);
-  const space = createSpaceRenderer(THREE, renderer, { sky, atlas, float: canFloat });
+  const space = createSpaceRenderer(THREE, renderer, { sky, atlas, float: canFloat, bodies, rocks: rocksFor(window.innerWidth, window.innerHeight) });
   const snapTex = snapshot ? new THREE.CanvasTexture(snapshot) : null;
 
   const zoom = createZoom({ home: SHAPE.camDist });
@@ -104,6 +111,33 @@ export async function openSingularity({
   let phase = null;
   let cosmos = null;
   let state = { phase: 'done', dist: SHAPE.camDist, target: SHAPE.camDist, scale: quality.scale };
+  let timeline = createTimeline({ start: era });
+  let cam = home;
+  let draws = 0;
+  let fade = 1;
+  let fadeFrom = -1;
+  bodies.ready.then(() => {
+    needs = true;
+  });
+  const compass = createCompass({
+    onGo: (i) => {
+      if (mixerOpen()) return;
+      skip();
+      goTo(i);
+    },
+  });
+  el.append(compass.el);
+
+  // Sets off towards stop i
+  function goTo(i) {
+    const to = Math.min(STOPS.length - 1, Math.max(0, i));
+    if (to === timeline.target) return;
+    const dir = Math.sign(to - timeline.s);
+    timeline.go(to);
+    cosmos?.voom(0.7, dir * 0.5);
+    if (reduced) fadeFrom = performance.now();
+    needs = true;
+  }
 
   // Sets the view to w×h CSS px
   function setSize(w, h) {
@@ -129,8 +163,21 @@ export async function openSingularity({
       phase = st.phase;
     }
     el.style.setProperty('--power', st.power.toFixed(3));
+    const prev = timeline.s;
+    timeline.step(dt, reduced);
+    const s = timeline.s;
+    for (const ev of crossed(prev, s)) {
+      if (ev === 'burst') cosmos?.rumble();
+      else if (ev === 'feed') cosmos?.rise(SEG[2] / timeline.speed);
+    }
+    const e = eraAt(s);
+    compass.set({ s, target: timeline.target, moving: timeline.moving });
     const b = bob(t / 1000, d, reduced);
-    space.render({ t, cam: cameraBasis(d * b.scale, b), tan, clumps: clumps(t / 1000, NCLUMP), ascii: asciiOn, intro: st, snap: snapTex });
+    const q = tremor(t / 1000, e.shake, d, reduced);
+    cam = cameraBasis(d * b.scale, { up: b.up + q.up, side: b.side + q.side, roll: b.roll + q.roll });
+    const shown = fade < 1 ? { ...st, scene: st.scene * fade } : st;
+    space.render({ t, cam, tan, clumps: clumps(t / 1000, NCLUMP), ascii: asciiOn, intro: shown, snap: snapTex, era: e });
+    draws++;
     state = { phase: st.phase, dist: d, target: zoom.target, scale: quality.scale };
   }
 
@@ -143,7 +190,7 @@ export async function openSingularity({
       a = null;
     }
     if (a && !cosmos) {
-      cosmos = createCosmos(a.AC, a.out);
+      cosmos = createCosmos(a.AC, a.out, { bed: a.bed ?? null });
       if (phase && phase !== 'done') cosmos.cue(phase);
     } else if (!a && cosmos) {
       cosmos.stop();
@@ -174,6 +221,14 @@ export async function openSingularity({
     if (document.hidden) return;
     syncAudio(dt);
     if (reduced) {
+      // a stop change fades in over 0.3 s
+      if (fadeFrom >= 0) {
+        fade = Math.min(1, (now - fadeFrom) / 300);
+        if (fade >= 1) fadeFrom = -1;
+        needs = false;
+        draw(0);
+        return;
+      }
       if (needs) {
         needs = false;
         draw(0);
@@ -220,6 +275,14 @@ export async function openSingularity({
       close(null);
       return;
     }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      // the first press during the opening only skips it
+      e.preventDefault();
+      e.stopPropagation();
+      if (!skipped && phase !== 'done') skip();
+      else goTo(timeline.target + (e.key === 'ArrowRight' ? 1 : -1));
+      return;
+    }
     if (zoom.key(e.key)) {
       e.preventDefault();
       e.stopPropagation();
@@ -230,6 +293,7 @@ export async function openSingularity({
     if (!MODIFIERS.has(e.key)) skip();
   };
   const onWheel = (e) => {
+    if (e.target.closest?.('.mixer')) return;
     e.preventDefault();
     skip();
     zoom.wheel(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1));
@@ -242,7 +306,7 @@ export async function openSingularity({
   };
   let pinchFrom = 0;
   const onDown = (e) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button, .mixer')) return;
     skip();
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) pinchFrom = spread();
@@ -291,7 +355,9 @@ export async function openSingularity({
     if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
     cosmos?.stop();
     cosmos = null;
+    compass.dispose();
     space.dispose();
+    bodies.dispose();
     sky?.dispose();
     atlas.dispose();
     snapTex?.dispose();
@@ -345,6 +411,18 @@ export async function openSingularity({
       renderAt(ms) {
         t = ms;
         draw(0);
+      },
+      era: () => ({ s: timeline.s, target: timeline.target, stop: timeline.moving ? null : STOPS[timeline.target].id }),
+      go: (i) => goTo(i),
+      // puts the timeline at position s, at rest
+      seek(s) {
+        timeline = createTimeline({ start: s });
+      },
+      get cam() {
+        return cam;
+      },
+      get draws() {
+        return draws;
       },
       resize(w, h) {
         fixed = true;

@@ -68,6 +68,4 @@ test('bodies: every NASA file is credited', async () => {
   const txt = await (await fetch(`${BASE}CREDITS.txt`, { cache: 'no-store' })).text();
   for (const f of Object.values(TEXTURES)) ok(txt.includes(f), `credit for ${f}`);
   ok(/NASA/.test(txt));
-  const readme = await (await fetch('/Assets/Terminal/readme.txt', { cache: 'no-store' })).text();
-  ok(/NASA/.test(readme), 'readme credits NASA');
 });

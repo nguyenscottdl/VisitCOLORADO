@@ -62,12 +62,17 @@ void main() {
   float n = fract(sin(dot(floor(gl_FragCoord.xy / scale) + floor(time * 0.03 * flicker), vec2(12.9898, 78.233))) * 43758.5453);
   col += (n - 0.5) * 0.018;
 
-  // flicker and rolling band
-  float band = exp(-pow((uv.y - fract(time / 7000.0)) * 10.0, 2.0));
-  col *= 1.0 + flicker * (0.02 * sin(time * 0.06) + 0.07 * band);
+  // light flicker
+  col *= 1.0 + flicker * 0.03 * sin(time * 0.06);
+  col = clamp(col, 0.0, 1.0);
+
+  // refresh bar rolling down every 2.6 s: a dark band behind a bright edge
+  float k = fract(time / 2600.0 - (1.0 - uv.y));
+  float dark = smoothstep(0.0, 0.02, k) * (1.0 - smoothstep(0.08, 0.14, k));
+  float edge = exp(-pow(min(k, 1.0 - k) * 120.0, 2.0));
+  col *= (1.0 - 0.25 * flicker * dark) * (1.0 + 0.06 * flicker * edge);
 
   // scanlines every 3 CSS px
-  col = clamp(col, 0.0, 1.0);
   col *= mod(gl_FragCoord.y / scale, 3.0) < 2.0 ? 1.0 : 0.42;
 
   // glass reflection, top left

@@ -228,6 +228,7 @@ const NASA = loadBodies(THREE, { base: '/Assets/Space/' });
 await NASA.ready;
 const NONE = loadBodies(THREE, { load: () => Promise.reject(new Error('offline')) });
 await NONE.ready;
+const MID = [Math.floor(W / 2), Math.floor(H / 2)];
 const HOME = cameraBasis(16);
 const LAY = layout(HOME);
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -255,16 +256,32 @@ function box(s, [cx, cy], h) {
   return m.map((v) => v / n);
 }
 const sat = (c) => (Math.max(...c) - Math.min(...c)) / Math.max(1e-6, Math.max(...c));
-async function shot(bodies, s, d = 16) {
+// Mean per-pixel saturation and luminance inside the Earth disc
+function disc(s) {
+  let n = 0;
+  let sa = 0;
+  let lu = 0;
+  for (let y = MID[1] - 24; y <= MID[1] + 24; y++)
+    for (let x = MID[0] - 24; x <= MID[0] + 24; x++) {
+      if (Math.hypot(x - MID[0], y - MID[1]) > 24) continue;
+      const c = rgbAt(s, [x, y]);
+      sa += sat(c);
+      lu += lum3(c);
+      n++;
+    }
+  return { sat: sa / n, lum: lu / n };
+}
+// The screen and the raw trace of one frame at position s
+async function shot(bodies, s, d = 16, over = {}) {
   const k = await rig({ bodies });
   try {
-    k.r.render(frame(d, { era: eraAt(s) }));
-    return screen(k.canvas);
+    k.r.render(frame(d, { era: { ...eraAt(s), ...over } }));
+    return { ...screen(k.canvas), trace: k.r.readTrace() };
   } finally {
     k.dispose();
   }
 }
-const MID = [Math.floor(W / 2), Math.floor(H / 2)];
+const fmt = (c) => c.map((v) => v.toFixed(3)).join(',');
 
 test('render: Present with era and bodies equals Present without bodies', async () => {
   const A = (await shot(null, 3)).data;
@@ -276,47 +293,83 @@ test('render: Present with era and bodies equals Present without bodies', async 
 
 test('render: 1990 has a blue Earth in the middle', async () => {
   const c = box(await shot(NASA, 0), MID, 4);
-  ok(c[2] > c[0] && lum3(c) > 0.08, `centre ${c.map((v) => v.toFixed(2))}`);
+  const bare = box(await shot(null, 0), MID, 4);
+  ok(c[2] > c[0] && lum3(c) > 0.08, `centre ${fmt(c)}`);
+  ok(lum3(c) > lum3(bare) + 0.05, `over the bare sky ${fmt(c)} vs ${fmt(bare)}`);
 });
 
 test('render: 1990 without images still draws a planet', async () => {
   const c = box(await shot(NONE, 0), MID, 4);
-  ok(lum3(c) > 0.05, `centre ${c.map((v) => v.toFixed(2))}`);
+  const bare = box(await shot(null, 0), MID, 4);
+  ok(lum3(c) > lum3(bare) + 0.04, `centre ${fmt(c)} vs ${fmt(bare)}`);
 });
 
 test('render: 3050 is whiter, with a dark crater', async () => {
   const s0 = await shot(NASA, 0);
   const s1 = await shot(NASA, 1);
-  const off = [MID[0] + 8, MID[1] + 10];
-  ok(sat(box(s1, off, 3)) < sat(box(s0, off, 3)), `saturation ${sat(box(s1, off, 3)).toFixed(2)} vs ${sat(box(s0, off, 3)).toFixed(2)}`);
+  const was = disc(s0);
+  const now = disc(s1);
+  ok(now.sat < 0.9 * was.sat && now.lum > 1.15 * was.lum, `disc sat ${now.sat.toFixed(3)} vs ${was.sat.toFixed(3)}, lum ${now.lum.toFixed(3)} vs ${was.lum.toFixed(3)}`);
   const { dir, size } = LAY.earth.crater;
   const t1 = norm3(cross3(LAY.earth.pole, dir));
   const t2 = cross3(dir, t1);
   const a = (30 * Math.PI) / 180;
   const ice = norm3(dir.map((v, i) => v + 0.7 * size * (Math.cos(a) * t1[i] + Math.sin(a) * t2[i])));
-  const pc = pix(dir.map((v) => v * LAY.earth.r));
-  const pi = pix(ice.map((v) => v * LAY.earth.r));
-  const lc = lum3(box(s1, pc, 1));
-  const li = lum3(box(s1, pi, 1));
+  const lc = lum3(box(s1, pix(dir.map((v) => v * LAY.earth.r)), 1));
+  const li = lum3(box(s1, pix(ice.map((v) => v * LAY.earth.r)), 1));
   ok(lc < 0.3 * li, `crater ${lc.toFixed(3)} vs ice ${li.toFixed(3)}`);
 });
 
-test('render: 3090 shows a small shadow and a young disk, no planet', async () => {
-  const s0 = await shot(NASA, 0);
-  const s2 = await shot(NASA, 2);
-  ok(lum3(rgbAt(s2, MID)) < 0.02, `centre ${lum3(rgbAt(s2, MID))}`);
-  let bright = 0;
-  for (let y = MID[1] - 15; y <= MID[1] + 15; y++) for (let x = MID[0] - 15; x <= MID[0] + 15; x++) if (lum3(rgbAt(s2, [x, y])) > 0.3) bright++;
-  ok(bright >= 5, `young disk pixels ${bright}`);
+test('render: 3090 has a small shadow and a young disk, and no planet', async () => {
+  const { w, h, data } = (await shot(null, 2)).trace;
+  const cx = Math.floor(w / 2);
+  const cy = Math.floor(h / 2);
+  let dark = 9;
+  let near = 0;
+  let far = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const L = lum(data, y * w + x);
+      const r = Math.hypot(x - cx, y - cy);
+      if (r <= 1.5) dark = Math.min(dark, L);
+      if (L > 0.8 && r <= 10) near++;
+      if (L > 0.8 && r >= 20 && r <= 60) far++;
+    }
+  ok(dark < 0.02, `shadow ${dark}`);
+  ok(near >= 5, `young disk pixels ${near}`);
+  eq(far, 0, 'nothing as large as today');
   const p = pix(HOME.right.map((v) => v * 0.6 * LAY.earth.r));
-  ok(lum3(box(s2, p, 1)) < 0.5 * lum3(box(s0, p, 1)), 'the planet is gone');
+  const was = lum3(box(await shot(NASA, 0), p, 1));
+  const now = lum3(box(await shot(NASA, 2, 16, { debris: 0 }), p, 1));
+  ok(now < 0.5 * was, `planet gone ${now.toFixed(3)} vs ${was.toFixed(3)}`);
 });
 
 test('render: the Moon is there until it is swallowed', async () => {
   const p = pix(LAY.moon.c);
-  ok(lum3(box(await shot(NASA, 0), p, 1)) > 0.05, 'moon lit in 1990');
-  ok(lum3(box(await shot(NASA, 2), p, 1)) > 0.05, 'moon lit in 3090');
+  for (const s of [0, 2]) {
+    const m = lum3(box(await shot(NASA, s), p, 1));
+    const bare = lum3(box(await shot(null, s), p, 1));
+    ok(m > bare + 0.05, `moon at s=${s}: ${m.toFixed(3)} vs ${bare.toFixed(3)}`);
+  }
   const a = rgbAt(await shot(null, 2.7), p);
   const b = rgbAt(await shot(NASA, 2.7), p);
-  ok(Math.max(...a.map((v, i) => Math.abs(v - b[i]))) <= 3 / 255, `gone: ${a} vs ${b}`);
+  ok(Math.max(...a.map((v, i) => Math.abs(v - b[i]))) <= 3 / 255, `gone: ${fmt(a)} vs ${fmt(b)}`);
+});
+
+test('render: 3090 shows lit debris round the young hole, some in front of it', async () => {
+  const A = (await shot(NASA, 2)).trace;
+  const Z = (await shot(null, 2)).trace;
+  const cx = Math.floor(A.w / 2);
+  const cy = Math.floor(A.h / 2);
+  let lit = 0;
+  let front = 0;
+  for (let y = 0; y < A.h; y++)
+    for (let x = 0; x < A.w; x++) {
+      const r = Math.hypot(x - cx, y - cy);
+      const dl = lum(A.data, y * A.w + x) - lum(Z.data, y * A.w + x);
+      if (r > 4 && r < 26 && dl > 0.05) lit++;
+      if (r <= 10 && Math.abs(dl) > 0.05) front++;
+    }
+  ok(lit > 150, `lit rock pixels ${lit}`);
+  ok(front >= 3, `rocks over the young disk ${front}`);
 });

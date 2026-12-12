@@ -82,3 +82,26 @@ test('mixer: Space channel sits before the soundscape', () => {
   eq(CHANNELS.space, 'Space');
   eq(keys.indexOf('space'), keys.indexOf('scene') - 1);
 });
+
+test('mixer: opens inside the full-screen element that holds its opener', () => {
+  settingsStorage(fakeStore());
+  const full = document.createElement('div');
+  const inside = document.createElement('button');
+  const outside = document.createElement('button');
+  full.append(inside);
+  document.body.append(full, outside);
+  // the browser keeps everything outside the full-screen element inert
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+  try {
+    openMixer(inside);
+    eq(document.querySelector('#soundMixer').parentElement, full, 'inside the full-screen element');
+    closeMixer();
+    openMixer(outside);
+    eq(document.querySelector('#soundMixer').parentElement, document.body, 'an opener outside it keeps the page');
+  } finally {
+    closeMixer();
+    delete document.fullscreenElement;
+    full.remove();
+    outside.remove();
+  }
+});

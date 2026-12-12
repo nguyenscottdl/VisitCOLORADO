@@ -1,6 +1,10 @@
 // Singularity renderer: light traced per pixel, bloom, gloomy grade, ASCII filter
 
 import { SHAPE, STEP, MAX_STEPS, SPIN } from './hole.js';
+import { eraAt } from './eras.js';
+import { layout } from './bodies.js';
+import { cameraBasis } from './view-camera.js';
+import { createDebris, ROCKS, DEPTH_SCALE } from './debris.js';
 
 export const RAMP = ' .,:;-=+*oO#%@';
 const CW = SHAPE.cells.font * SHAPE.cells.charW;
@@ -12,6 +16,21 @@ const BMAX = (() => {
   return (1 - Math.sqrt(3 / r)) / r ** 3;
 })();
 const f = (n) => n.toFixed(6);
+const PRESENT = eraAt(3);
+const HOME = cameraBasis(SHAPE.camDist);
+const LAYOUT = layout(HOME);
+const unit = (v) => {
+  const l = Math.hypot(...v) || 1;
+  return v.map((x) => x / l);
+};
+
+// A body moved in along a spiral round the disk axis as it is swallowed (s 0 → 1)
+export function spiral(c, s, turn, pow) {
+  const r = Math.hypot(c[0], c[2]);
+  const psi = Math.atan2(-c[2], c[0]) + turn * s;
+  const k = (1 - s) ** pow;
+  return [r * k * Math.cos(psi), c[1] * k, -r * k * Math.sin(psi)];
+}
 
 const VERT = /* glsl */ `
 void main() {
@@ -31,6 +50,38 @@ uniform float uTime;
 uniform vec4 uClumps[${NCLUMP}];
 uniform samplerCube tSky;
 uniform float uSky;      // 0 none, 1 float, 2 stored as sqrt(c / 4)
+uniform float uMass;     // 0: no hole yet, rays fly straight
+uniform float uInvM;     // world to hole units
+uniform float uGlow;     // disk brightness
+uniform float uSkyDim;
+uniform float uFar;      // far planets
+uniform float uNear;     // a near body is in the bent region
+uniform float uBodies;   // 0: no bodies at all
+uniform vec3 uSun;
+uniform vec3 uFace;      // towards the home camera
+uniform vec4 uEarth;     // centre, radius
+uniform vec4 uE1;        // ice, clouds, crater, crack
+uniform vec4 uE2;        // flash, planet, crater size, cloud drift
+uniform vec3 uCrater;
+uniform vec4 uMoon;      // centre, radius
+uniform vec4 uMoonAx;    // stretch axis, stretch
+uniform vec2 uMoonS;     // side scale, alpha
+uniform vec4 uSat;       // centre, radius
+uniform vec4 uSatAx;     // stretch axis, stretch
+uniform vec4 uSatPole;   // pole, alpha
+uniform vec4 uSatS;      // side scale, ring inner, ring outer, ring alpha
+uniform vec4 uJup;
+uniform vec4 uMars;
+uniform sampler2D tEarth;
+uniform sampler2D tClouds;
+uniform sampler2D tMoon;
+uniform sampler2D tRelief;
+uniform sampler2D tJup;
+uniform sampler2D tMars;
+uniform sampler2D tSat;
+uniform sampler2D tDebris;
+uniform float uDebris;   // 0: no rock layer
+uniform float uHoleZ;    // depth of the hole from the camera
 
 #define PI 3.14159265
 #define TAU 6.2831853
@@ -43,6 +94,7 @@ uniform float uSky;      // 0 none, 1 float, 2 stored as sqrt(c / 4)
 #define SPIN ${f(SPIN)}
 #define BMAX ${BMAX.toExponential(8)}
 #define FLOW_T 6.0
+#define DEPTH_SCALE ${DEPTH_SCALE.toFixed(1)}
 #define EXPOSURE 1.5
 
 float hash3(vec3 p) {
@@ -104,6 +156,246 @@ vec3 sky(vec3 d) {
   return uSky > 1.5 ? c * c * 4.0 : c;
 }
 
+#define BIG 1e9
+#define SUN 3.0
+#define EARTH_U0 0.2778
+
+// nearest entry into a sphere within (0, tmax), else -1
+float hitSphere(vec3 o, vec3 d, vec4 s, float tmax) {
+  vec3 oc = o - s.xyz;
+  float b = dot(oc, d);
+  float h = b * b - dot(oc, oc) + s.w * s.w;
+  if (h < 0.0) return -1.0;
+  float t = -b - sqrt(h);
+  return t > 0.0 && t < tmax ? t : -1.0;
+}
+
+// sphere stretched ax.w times along ax and sp times across; q = the hit on the unit sphere
+float hitBlob(vec3 o, vec3 d, vec4 s, vec4 ax, float sp, float tmax, out vec3 q) {
+  q = vec3(0.0, 0.0, 1.0);
+  vec3 oc = o - s.xyz;
+  vec3 o2 = (oc - ax.xyz * dot(oc, ax.xyz)) / (s.w * sp) + ax.xyz * dot(oc, ax.xyz) / (s.w * ax.w);
+  vec3 d2 = (d - ax.xyz * dot(d, ax.xyz)) / (s.w * sp) + ax.xyz * dot(d, ax.xyz) / (s.w * ax.w);
+  float a = dot(d2, d2);
+  float b = dot(o2, d2);
+  float h = b * b - a * (dot(o2, o2) - 1.0);
+  if (h < 0.0) return -1.0;
+  float t = (-b - sqrt(h)) / a;
+  if (t <= 0.0 || t >= tmax) return -1.0;
+  q = o2 + d2 * t;
+  return t;
+}
+
+// world normal of a stretched sphere at unit-sphere point q
+vec3 blobNormal(vec3 q, vec4 ax, float sp) {
+  float a = dot(q, ax.xyz);
+  return normalize((q - ax.xyz * a) / sp + ax.xyz * a / ax.w);
+}
+
+// equirectangular map coordinates, longitude 0 facing the home camera
+vec2 equi(vec3 n, vec3 pole, float u0) {
+  vec3 f = normalize(uFace - pole * dot(uFace, pole));
+  vec3 e = cross(pole, f);
+  return vec2(u0 + atan(dot(n, e), dot(n, f)) / TAU, 0.5 + asin(clamp(dot(n, pole), -1.0, 1.0)) / PI);
+}
+
+// mip level for a map of texW texels round a body of radius r seen from t away
+float lodFor(float texW, float t, float r) {
+  float pa = 2.0 * uTan.y / uRes.y;
+  return log2(max(t * pa * texW / (TAU * r), 1.0));
+}
+
+vec3 lit(vec3 alb, vec3 n) {
+  return alb * (SUN * max(dot(n, uSun), 0.0) + 0.02);
+}
+
+float sdHex(vec2 p, float r) {
+  const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
+  p = abs(p);
+  p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;
+  p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
+  return length(p) * sign(p.y);
+}
+
+float sdTri(vec2 p, vec2 q) {
+  p.x = abs(p.x);
+  vec2 a = p - q * clamp(dot(p, q) / dot(q, q), 0.0, 1.0);
+  vec2 b = p - q * vec2(clamp(p.x / q.x, 0.0, 1.0), 1.0);
+  float s = -sign(q.y);
+  vec2 d = min(vec2(dot(a, a), s * (p.x * q.y - p.y * q.x)), vec2(dot(b, b), s * (p.y - q.y)));
+  return -sqrt(d.x) * sign(d.y);
+}
+
+// crater outline: a hexagon with three arrow arms, in crater-size units
+float sdCrater(vec2 p) {
+  float d = sdHex(p, 0.36);
+  for (int i = 0; i < 3; i++) {
+    float a = PI * 0.5 + float(i) * TAU / 3.0;
+    vec2 ax = vec2(cos(a), sin(a));
+    vec2 l = vec2(dot(p, vec2(-ax.y, ax.x)), dot(p, ax));
+    d = min(d, length(vec2(l.x, l.y - clamp(l.y, 0.0, 0.74))) - 0.07);
+    d = min(d, sdTri(vec2(l.x, 1.0 - l.y), vec2(0.21, 0.32)));
+  }
+  return d;
+}
+
+// Earth, or the ice planet, at surface normal n
+vec3 earthAt(vec3 n, vec3 d, float t) {
+  float lod = lodFor(2048.0, t, uEarth.w);
+  vec2 uv = equi(n, vec3(0.0, 1.0, 0.0), EARTH_U0);
+  vec3 alb = textureLod(tEarth, uv, lod).rgb;
+  float cl = textureLod(tClouds, uv + vec2(uE2.w, 0.0), lod).r;
+  float ocean = smoothstep(0.02, 0.08, alb.b - alb.r);
+  float front = smoothstep(1.0 - 1.25 * uE1.x, 1.08 - 1.25 * uE1.x, abs(n.y));
+  alb = mix(alb, vec3(0.78, 0.87, 0.96), ocean * front);
+  float L = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+  alb = mix(alb, vec3(0.62, 0.67, 0.74) * (0.45 + L), (1.0 - ocean) * front * 0.7);
+  alb = mix(alb, vec3(0.95), clamp(cl * uE1.y, 0.0, 1.0));
+  vec3 glow = vec3(0.0);
+  float facing = dot(n, uCrater);
+  if (uE1.z > 0.001 && facing > 0.0) {
+    vec3 t1 = normalize(cross(vec3(0.0, 1.0, 0.0), uCrater));
+    vec3 t2 = cross(uCrater, t1);
+    float sd = sdCrater(vec2(dot(n, t1), dot(n, t2)) / (uE2.z * uE1.z));
+    float fl = 1.0 - smoothstep(-0.02, 0.0, sd);
+    float rim = smoothstep(-0.01, 0.02, sd) * (1.0 - smoothstep(0.03, 0.09, sd));
+    alb = mix(alb, vec3(0.92, 0.95, 1.0), rim * 0.8);
+    alb = mix(alb, vec3(0.018, 0.02, 0.024), fl);
+    glow += (vec3(1.0, 0.32, 0.06) * fl * 1.4 + vec3(1.0, 0.6, 0.2) * rim * 2.0) * uE1.w;
+  }
+  if (uE1.w > 0.001) {
+    float reach = uE1.w * 2.6;
+    float ang = acos(clamp(facing, -1.0, 1.0));
+    float lines = 1.0 - smoothstep(0.0, 0.03, abs(fbm(n * 5.0) - 0.5));
+    lines += 0.6 * (1.0 - smoothstep(0.0, 0.025, abs(fbm(n * 11.0 + 7.0) - 0.5)));
+    glow += vec3(1.0, 0.45, 0.12) * lines * smoothstep(reach, reach - 0.35, ang) * 3.0;
+  }
+  vec3 col = lit(alb, n) + glow;
+  float rimL = pow(1.0 - max(dot(n, -d), 0.0), 3.0);
+  col += mix(vec3(0.25, 0.5, 1.0), vec3(0.7, 0.88, 1.0), uE1.x) * rimL * (0.15 + max(dot(n, uSun) + 0.3, 0.0)) * 0.9;
+  return col + vec3(1.0, 0.95, 0.9) * uE2.x * 6.0;
+}
+
+// the Moon, with relief shading
+vec3 moonAt(vec3 q, vec3 n, float t) {
+  float lod = lodFor(2048.0, t, uMoon.w);
+  vec2 uv = equi(q, vec3(0.0, 1.0, 0.0), 0.5);
+  vec3 alb = textureLod(tMoon, uv, lod).rgb;
+  float e = exp2(lod) / 1024.0;
+  float h0 = textureLod(tRelief, uv, lod).r;
+  float hx = textureLod(tRelief, uv + vec2(e, 0.0), lod).r;
+  float hy = textureLod(tRelief, uv + vec2(0.0, e), lod).r;
+  vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0));
+  vec3 north = cross(n, east);
+  n = normalize(n - (east * (hx - h0) + north * (hy - h0)) * 4.0);
+  return lit(alb, n);
+}
+
+// Saturn's globe, its map toned toward pale gold
+vec3 saturnAt(vec3 q, vec3 n, float t) {
+  vec3 alb = textureLod(tSat, equi(q, uSatPole.xyz, 0.0), lodFor(720.0, t, uSat.w)).rgb;
+  float L = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+  return lit(mix(alb, vec3(1.0, 0.9, 0.7) * L * 1.1, 0.6), n);
+}
+
+// a far planet's lit disc
+vec3 farAt(sampler2D map, float texW, vec4 s, vec3 o, vec3 d, float t, float u0) {
+  vec3 n = normalize(o + d * t - s.xyz);
+  return lit(textureLod(map, equi(n, vec3(0.0, 1.0, 0.0), u0), lodFor(texW, t, s.w)).rgb, n);
+}
+
+// Saturn's rings: density by radius in planet radii
+float ringDensity(float r) {
+  float c = smoothstep(uSatS.y, uSatS.y + 0.03, r) * (1.0 - smoothstep(1.53, 1.55, r)) * 0.18;
+  float b = smoothstep(1.53, 1.56, r) * (1.0 - smoothstep(1.93, 1.95, r)) * 0.85;
+  float a = smoothstep(2.03, 2.05, r) * (1.0 - smoothstep(uSatS.z - 0.03, uSatS.z, r)) * 0.6;
+  return (c + b + a) * (0.8 + 0.2 * sin(r * 180.0));
+}
+
+// nearest body along a straight ray up to tmax: premultiplied colour, cover; z = its depth
+// true if a short step from o along d can reach within r of c
+bool nearStep(vec3 o, vec3 d, float tmax, vec3 c, float r) {
+  vec3 m = o + d * (0.5 * tmax) - c;
+  float k = r + 0.5 * tmax;
+  return dot(m, m) < k * k;
+}
+
+vec4 bodies(vec3 o, vec3 d, float tmax, out float z, bool step) {
+  z = BIG;
+  float best = tmax;
+  int id = 0;
+  vec3 qm = vec3(0.0);
+  vec3 qs = vec3(0.0);
+  vec3 q;
+  float t;
+  // a bending step only meets the Moon and Saturn, and only close by
+  bool moonNear = !step || nearStep(o, d, tmax, uMoon.xyz, uMoon.w * max(uMoonS.x, uMoonAx.w));
+  bool satNear = !step || nearStep(o, d, tmax, uSat.xyz, uSat.w * max(max(uSatS.x, uSatAx.w), uSatS.z));
+  if (uE2.y > 0.5 && !step) {
+    t = hitSphere(o, d, uEarth, best);
+    if (t > 0.0) { best = t; id = 1; }
+  }
+  if (uMoonS.y > 0.001 && moonNear) {
+    t = hitBlob(o, d, uMoon, uMoonAx, uMoonS.x, best, q);
+    if (t > 0.0) { best = t; id = 2; qm = q; }
+  }
+  if (uSatPole.w > 0.001 && satNear) {
+    t = hitBlob(o, d, uSat, uSatAx, uSatS.x, best, q);
+    if (t > 0.0) { best = t; id = 3; qs = q; }
+  }
+  if (uFar > 0.001 && !step) {
+    t = hitSphere(o, d, uJup, best);
+    if (t > 0.0) { best = t; id = 4; }
+    t = hitSphere(o, d, uMars, best);
+    if (t > 0.0) { best = t; id = 5; }
+  }
+  vec4 col = vec4(0.0);
+  if (id == 1) col = vec4(earthAt(normalize(o + d * best - uEarth.xyz), d, best), 1.0);
+  else if (id == 2) col = vec4(moonAt(qm, blobNormal(qm, uMoonAx, uMoonS.x), best), 1.0) * uMoonS.y;
+  else if (id == 3) col = vec4(saturnAt(qs, blobNormal(qs, uSatAx, uSatS.x), best), 1.0) * uSatPole.w;
+  else if (id == 4) col = vec4(farAt(tJup, 3601.0, uJup, o, d, best, 0.3) * uSkyDim, 1.0) * uFar;
+  else if (id == 5) col = vec4(farAt(tMars, 1440.0, uMars, o, d, best, 0.6) * uSkyDim, 1.0) * uFar;
+  if (uSatPole.w > 0.001 && uSatS.w > 0.001 && satNear) {
+    float dn = dot(d, uSatPole.xyz);
+    float tr = abs(dn) > 1e-6 ? dot(uSat.xyz - o, uSatPole.xyz) / dn : -1.0;
+    if (tr > 0.0 && tr < best) {
+      vec3 p = o + d * tr;
+      float a = ringDensity(length(p - uSat.xyz) / uSat.w) * uSatS.w * uSatPole.w;
+      if (a > 0.001) {
+        float shade = hitSphere(p, uSun, uSat, BIG) > 0.0 ? 0.08 : 1.0;
+        vec3 rc = vec3(0.86, 0.78, 0.64) * (SUN * 0.8 * abs(dot(uSatPole.xyz, uSun)) * shade + 0.02);
+        col = vec4(rc, 1.0) * a + col * (1.0 - a);
+        best = tr;
+      }
+    }
+  }
+  if (col.a > 0.0) z = dot((o + d * best) / uInvM - uCamPos, uFwd);
+  return col;
+}
+
+// nearest body or thick disk this ray has met, as a depth
+float gNearZ = BIG;
+
+// the rock seen along direction d from the camera: colour, depth (0: none)
+vec4 rockAlong(vec3 d) {
+  float z = dot(d, uFwd);
+  if (uDebris < 0.5 || z <= 1e-4) return vec4(0.0);
+  vec2 uv = vec2(dot(d, uRight) / (z * uTan.x), dot(d, uUp) / (z * uTan.y)) * 0.5 + 0.5;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+  vec4 r = textureLod(tDebris, uv, 0.0);
+  return vec4(r.rgb, r.a * DEPTH_SCALE);
+}
+
+// what a ray sees once it leaves: a rock beyond the hole, a body, or the sky
+vec3 beyond(vec3 o, vec3 d) {
+  float z = BIG;
+  vec4 b = uBodies > 0.5 ? bodies(o, d, BIG, z, false) : vec4(0.0);
+  gNearZ = min(gNearZ, z);
+  vec4 r = rockAlong(d);
+  if (r.w >= uHoleZ && r.w < z) return r.rgb;
+  return b.rgb + (1.0 - b.a) * sky(d) * uSkyDim;
+}
+
 // light given off where a ray crosses the disk plane; rgb premultiplied, a = cover
 vec4 disk(vec3 p, vec3 dir) {
   float r = length(p.xz);
@@ -146,26 +438,38 @@ vec4 disk(vec3 p, vec3 dir) {
   return vec4(emit, alpha);
 }
 
-void main() {
-  vec2 ndc = gl_FragCoord.xy / uRes * 2.0 - 1.0;
-  vec3 x = uCamPos;
-  vec3 v = normalize(uFwd + ndc.x * uTan.x * uRight + ndc.y * uTan.y * uUp);
+// world depth of a point in hole units
+float depthOf(vec3 p) {
+  return dot(p / uInvM - uCamPos, uFwd);
+}
+
+// colour seen along one camera ray
+vec3 traceRay(vec3 v) {
+  vec3 x = uCamPos * uInvM;
+  // no hole yet: straight rays
+  if (uMass <= 0.0) return beyond(x, v);
+  vec3 col = vec3(0.0);
+  float trans = 1.0;
   // far out: fly straight to the edge of the bent region, or straight past it
   if (length(x) > R_ESC) {
     float b = dot(x, v);
     float disc = b * b - (dot(x, x) - R_ESC * R_ESC);
-    if (disc <= 0.0 || b > 0.0) {
-      gl_FragColor = vec4(sky(v), 1.0);
-      return;
+    if (disc <= 0.0 || b > 0.0) return beyond(x, v);
+    float tin = (-b - sqrt(disc)) * 0.999;
+    if (uBodies > 0.5) {
+      float z;
+      vec4 bb = bodies(x, v, tin, z, false);
+      gNearZ = min(gNearZ, z);
+      col = bb.rgb;
+      trans = 1.0 - bb.a;
+      if (trans < 0.02) return col;
     }
-    x += v * (-b - sqrt(disc)) * 0.999;
+    x += v * tin;
   }
   vec3 hv = cross(x, v);
   float h2 = dot(hv, hv);
   float r0 = length(x);
   vec3 a = -1.5 * h2 * x / (r0 * r0 * r0 * r0 * r0);
-  vec3 col = vec3(0.0);
-  float trans = 1.0;
   int end = 0;
   for (int i = 0; i < ${MAX_STEPS}; i++) {
     float r = length(x);
@@ -176,11 +480,24 @@ void main() {
     float nr = length(nx);
     vec3 na = -1.5 * h2 * nx / (nr * nr * nr * nr * nr);
     v += 0.5 * (a + na) * dt;
+    if (uNear > 0.5) {
+      vec3 seg = nx - x;
+      float sl = length(seg);
+      float z;
+      vec4 bb = bodies(x, seg / sl, sl, z, true);
+      gNearZ = min(gNearZ, z);
+      if (bb.a > 0.0) {
+        col += trans * bb.rgb;
+        trans *= 1.0 - bb.a;
+        if (trans < 0.02) { end = 3; break; }
+      }
+    }
     if ((x.y > 0.0) != (nx.y > 0.0)) {
       vec3 p = mix(x, nx, x.y / (x.y - nx.y));
       float pr = length(p.xz);
       if (pr > 1.0 && pr <= R_OUT) {
-        vec4 d = disk(p, normalize(v));
+        vec4 d = disk(p, normalize(v)) * uGlow;
+        if (d.a > 0.5) gNearZ = min(gNearZ, depthOf(p));
         col += trans * d.rgb;
         trans *= 1.0 - d.a;
         if (trans < 0.02) { end = 3; break; }
@@ -189,7 +506,19 @@ void main() {
     x = nx;
     a = na;
   }
-  if (end == 2 || (end == 0 && length(x) > 20.0)) col += trans * sky(normalize(v));
+  if (end == 2 || (end == 0 && length(x) > 20.0)) col += trans * beyond(x, normalize(v));
+  return col;
+}
+
+void main() {
+  vec2 ndc = gl_FragCoord.xy / uRes * 2.0 - 1.0;
+  vec3 col = traceRay(normalize(uFwd + ndc.x * uTan.x * uRight + ndc.y * uTan.y * uUp));
+  // rocks in front of the hole and of everything met, unbent
+  if (uDebris > 0.5) {
+    vec4 r = textureLod(tDebris, gl_FragCoord.xy / uRes, 0.0);
+    float rz = r.a * DEPTH_SCALE;
+    if (r.a > 0.0 && rz < uHoleZ && rz < gNearZ) col = r.rgb;
+  }
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -399,7 +728,8 @@ export async function glyphAtlas(THREE, dpr) {
 }
 
 // Builds the passes; render(frame) draws one frame to the canvas
-export function createSpaceRenderer(THREE, renderer, { sky = null, atlas = null, float = true } = {}) {
+export function createSpaceRenderer(THREE, renderer, { sky = null, atlas = null, float = true, bodies = null, rocks = ROCKS } = {}) {
+  const debris = bodies ? createDebris(THREE, renderer, { count: rocks, float }) : null;
   const hdr = float && renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const ldr = hdr === THREE.UnsignedByteType;
   const rt = (type) =>
@@ -430,7 +760,68 @@ export function createSpaceRenderer(THREE, renderer, { sky = null, atlas = null,
     uClumps: { value: Array.from({ length: NCLUMP }, () => new THREE.Vector4()) },
     tSky: { value: sky?.texture ?? null },
     uSky: { value: sky ? (sky.encoded ? 2 : 1) : 0 },
+    uMass: { value: 1 },
+    uInvM: { value: 1 },
+    uGlow: { value: 1 },
+    uSkyDim: { value: 1 },
+    uFar: { value: 0 },
+    uNear: { value: 0 },
+    uBodies: { value: bodies ? 1 : 0 },
+    uSun: { value: v3().fromArray(LAYOUT.sun) },
+    uFace: { value: v3().fromArray(HOME.fwd).negate() },
+    uEarth: { value: new THREE.Vector4() },
+    uE1: { value: new THREE.Vector4() },
+    uE2: { value: new THREE.Vector4() },
+    uCrater: { value: v3().fromArray(LAYOUT.earth.crater.dir) },
+    uMoon: { value: new THREE.Vector4() },
+    uMoonAx: { value: new THREE.Vector4() },
+    uMoonS: { value: v2() },
+    uSat: { value: new THREE.Vector4() },
+    uSatAx: { value: new THREE.Vector4() },
+    uSatPole: { value: new THREE.Vector4() },
+    uSatS: { value: new THREE.Vector4() },
+    uJup: { value: new THREE.Vector4() },
+    uMars: { value: new THREE.Vector4() },
+    tEarth: { value: bodies?.tex.earth ?? null },
+    tClouds: { value: bodies?.tex.clouds ?? null },
+    tMoon: { value: bodies?.tex.moon ?? null },
+    tRelief: { value: bodies?.tex.moonRelief ?? null },
+    tJup: { value: bodies?.tex.jupiter ?? null },
+    tMars: { value: bodies?.tex.mars ?? null },
+    tSat: { value: bodies?.tex.saturn ?? null },
+    tDebris: { value: debris?.texture ?? null },
+    uDebris: { value: 0 },
+    uHoleZ: { value: SHAPE.camDist },
   };
+  // A body in hole units: centre, radius; stretched along its fall when swallowed
+  const place = (c, r, sw, turn, pow, inv, vc, vax) => {
+    const p = sw > 0 ? spiral(c, sw, turn, pow) : c;
+    vc.set(p[0] * inv, p[1] * inv, p[2] * inv, r * inv);
+    const ax = unit(p);
+    vax.set(ax[0], ax[1], ax[2], Math.min(1 + 3 * sw, (0.6 * Math.hypot(...p)) / r));
+  };
+  // Era to trace uniforms
+  function setEra(era, t) {
+    const m = era.mass;
+    const inv = m > 0 ? 1 / m : 1;
+    uT.uMass.value = m;
+    uT.uInvM.value = inv;
+    uT.uGlow.value = era.glow;
+    uT.uSkyDim.value = era.sky;
+    uT.uFar.value = era.far;
+    const L = LAYOUT;
+    uT.uEarth.value.set(0, 0, 0, L.earth.r * inv);
+    uT.uE1.value.set(era.ice, era.clouds, era.crater, era.crack);
+    uT.uE2.value.set(era.flash, era.planet, L.earth.crater.size, t / 360000);
+    place(L.moon.c, L.moon.r, era.moon.swallow, 2.2, 1.2, inv, uT.uMoon.value, uT.uMoonAx.value);
+    uT.uMoonS.value.set(1 - 0.5 * era.moon.swallow, era.moon.alpha);
+    place(L.saturn.c, L.saturn.r, era.saturn.swallow, -0.6, 1.3, inv, uT.uSat.value, uT.uSatAx.value);
+    uT.uSatPole.value.set(...L.saturn.pole, era.saturn.alpha);
+    uT.uSatS.value.set(1 - 0.85 * era.saturn.swallow, L.saturn.ring[0], L.saturn.ring[1], (1 - era.saturn.swallow) ** 3);
+    uT.uJup.value.set(...L.jupiter.c.map((x) => x * inv), L.jupiter.r * inv);
+    uT.uMars.value.set(...L.mars.c.map((x) => x * inv), L.mars.r * inv);
+    uT.uNear.value = bodies && m > 0 && (era.moon.alpha > 0.001 || era.saturn.alpha > 0.001) ? 1 : 0;
+  }
   const uB = { tSrc: { value: null }, uOut: { value: v2() }, uThr: { value: ldr ? 0.6 : 1.2 } };
   const uD = { tSrc: { value: null }, uTexel: { value: v2() }, uOut: { value: v2() } };
   const uU = { tSrc: { value: null }, tAdd: { value: null }, uTexel: { value: v2() }, uOut: { value: v2() } };
@@ -527,7 +918,7 @@ export function createSpaceRenderer(THREE, renderer, { sky = null, atlas = null,
     }
   }
 
-  function render({ t = 0, cam, tan, clumps, ascii = false, intro, snap = null }) {
+  function render({ t = 0, cam, tan, clumps, ascii = false, intro, snap = null, era = PRESENT }) {
     const glyphs = Boolean(ascii && atlas) && intro.phase !== 'pull' && intro.phase !== 'off';
     used = sizeFor(Boolean(ascii && atlas));
     fit(used);
@@ -540,7 +931,15 @@ export function createSpaceRenderer(THREE, renderer, { sky = null, atlas = null,
       uT.uUp.value.fromArray(cam.up);
       uT.uFwd.value.fromArray(cam.fwd);
       uT.uTime.value = t / 1000;
-      uT.uClumps.value.forEach((v, i) => v.fromArray(clumps, i * 4));
+      uT.uClumps.value.forEach((v, i) => {
+        v.fromArray(clumps, i * 4);
+        v.w *= era.clumps;
+      });
+      setEra(era, t);
+      const rocksOn = Boolean(debris && era.debris > 0);
+      if (rocksOn) debris.draw(cam, tan, era, t, used.w, used.h);
+      uT.uDebris.value = rocksOn ? 1 : 0;
+      uT.uHoleZ.value = -(cam.pos[0] * cam.fwd[0] + cam.pos[1] * cam.fwd[1] + cam.pos[2] * cam.fwd[2]);
       pass(mTrace, trace);
       bloom();
     }
@@ -613,6 +1012,7 @@ export function createSpaceRenderer(THREE, renderer, { sky = null, atlas = null,
       quad.dispose();
       [mTrace, mBright, mDown, mUp, mComp, mCells, mAscii].forEach((m) => m.dispose());
       [trace, graded, cells, ...down, ...up].forEach((t) => t.dispose());
+      debris?.dispose();
     },
   };
 }

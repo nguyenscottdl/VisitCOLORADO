@@ -177,3 +177,12 @@ All of them go into `Assets/Space/`. Sizes were confirmed from the servers' head
 - Exact colours, the ice and crack patterns, rock shapes and counts (within the 60 fps budget), and the sound design.
 - Timings within ±30 % of the table above.
 - Placement details of the Moon, Saturn, Jupiter and Mars, keeping picture 1's arrangement in spirit.
+
+## Built (2026-12-11)
+
+- **Files:** `eras.js` (timeline), `bodies.js` (layout and NASA textures), `debris.js` (instanced rocks), `compass.js` (the control); `space-render.js`, `singularity.js`, `view-camera.js` (`tremor`), `cosmos.js` (`rumble`, `rise`) and `terminal.css` changed. `intro.js` and `sky.js` are unchanged: the view starts on 3050 through `eraAt`, and the sky dimming and far planets live in the trace.
+- **Credits:** `Assets/Space/CREDITS.txt` names each NASA file and says NASA does not endorse the site. `Assets/Terminal/readme.txt` was removed in the user's commit "Pop", so the credit lives in `CREDITS.txt` only.
+- **Timings:** 1990→3050 4 s, 3050→3090 6 s (burst at 42 %), 3090→Present 7 s. A jump of more than one stop runs at double speed.
+- **Keys:** ← / → move one stop. During the opening the first press only skips it. Arrows and stop clicks do nothing while the mixer is open. Tab runs mixer → close → 1990 … Present.
+- **Live (1280×800, AMD GPU):** 60 fps at every stop, ASCII on and off. 55–60 fps during the 3090→Present feed with ASCII off, after the bending steps stopped testing bodies that cannot be reached. At 375 px the compass fits (stops 63×48 px) with no sideways scroll.
+- **Tests:** 41 new (eras 11, bodies 5, debris 6, compass 4, render +7, singularity +6, cosmos +2). Full suite green. Nothing committed.

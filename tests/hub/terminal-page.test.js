@@ -92,7 +92,8 @@ test('page: if Three.js cannot load, the login still works on a flat screen', as
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const html = (await (await fetch('/Terminal.html', { cache: 'no-store' })).text())
     .replace('https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js', '/tests/hub/no-such-three.js')
-    .replace('<head>', '<head><base href="/">');
+    .replace('<head>', '<head><base href="/">')
+    .replace('<html', '<html data-quick');
   const f = document.createElement('iframe');
   f.style.cssText = 'width:640px;height:400px;border:0';
   f.srcdoc = html;
@@ -177,12 +178,58 @@ test('page: the CRT effects are plain to see: deep scanlines through the text, a
   }
 });
 
+test('page: the CRT refresh bar rolls down the screen, and rests with reduced motion', () => {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:240px';
+  document.body.append(box);
+  const src = Object.assign(document.createElement('canvas'), { width: 320, height: 240 });
+  const sc = src.getContext('2d');
+  sc.fillStyle = TONES.green;
+  sc.fillRect(0, 0, 320, 240);
+  // green down the middle column, in 3-row means, for y 40..200
+  const column = (reduced, t) => {
+    const out = document.createElement('canvas');
+    box.append(out);
+    const crt = createCrt(out, src, { reduced, preserve: true });
+    try {
+      crt.resize(320, 240, 1);
+      crt.update();
+      crt.draw(t);
+      const read = Object.assign(document.createElement('canvas'), { width: out.width, height: out.height });
+      const rc = read.getContext('2d', { willReadFrequently: true });
+      rc.drawImage(out, 0, 0);
+      const d = rc.getImageData(160, 0, 1, 240).data;
+      const g = (y) => d[y * 4 + 1];
+      return Array.from({ length: 161 }, (_, i) => (g(40 + i) + g(41 + i) + g(42 + i)) / 3);
+    } finally {
+      crt.destroy();
+      out.remove();
+    }
+  };
+  const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+  const darkest = (a) => a.indexOf(Math.min(...a));
+  try {
+    const a = column(false, 650);
+    const b = column(false, 1950);
+    const ma = median(a);
+    ok(Math.min(...a) <= ma * 0.85, `the bar dims the screen by 15% or more (${Math.min(...a).toFixed(1)} vs ${ma})`);
+    ok(Math.abs(darkest(a) - darkest(b)) > 60, `the bar moves (${darkest(a) + 40} → ${darkest(b) + 40})`);
+    for (const t of [650, 1950]) {
+      const r = column(true, t);
+      const m = median(r);
+      ok(r.every((v) => Math.abs(v - m) <= m * 0.05), `no bar with reduced motion at ${t} ms (${Math.min(...r).toFixed(1)}..${Math.max(...r).toFixed(1)}, median ${m})`);
+    }
+  } finally {
+    box.remove();
+  }
+});
+
 test('page: ls lists the home folder; run cyn.bat opens the singularity and Esc closes it', async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const had = sessionStorage.getItem('vc-term-session');
   const f = document.createElement('iframe');
   f.style.cssText = 'width:800px;height:500px;border:0';
-  f.src = '/Terminal.html?capture';
+  f.src = '/Terminal.html?capture&quick';
   document.body.append(f);
   const until = async (fn, ms = 8000) => {
     for (let i = 0; i < ms / 50; i++) {
@@ -204,19 +251,22 @@ test('page: ls lists the home folder; run cyn.bat opens the singularity and Esc 
     const key = (sel, k) => doc().querySelector(sel).dispatchEvent(new (w().KeyboardEvent)('keydown', { key: k, bubbles: true, cancelable: true }));
     const logText = () => doc().querySelector('.term-log').textContent;
     if (doc().querySelector('#termCmd').disabled) {
-      type('#termUser', 'lain');
+      type('#termUser', 'darkxwolf17');
       key('#termUser', 'Enter');
       type('#termPass', 'copper9');
       key('#termPass', 'Enter');
     }
     type('#termCmd', 'ls');
     key('#termCmd', 'Enter');
-    ok(await until(() => /readme\.txt/.test(logText()) && /cyn\.bat/.test(logText())), logText());
+    ok(await until(() => /cyn\.bat/.test(logText())), logText());
     type('#termCmd', 'run cyn.bat');
     key('#termCmd', 'Enter');
     const view = await until(() => doc().querySelector('.term-game'));
     ok(view, `the singularity opens: ${logText()}`);
     ok(view.querySelector('.term-game__mix'), 'it has the mixer button');
+    const stops = [...view.querySelectorAll('.term-compass__stop')];
+    eq(stops.map((b) => b.textContent.trim()).join(), '1990,3050,3090,Present', 'the year compass');
+    eq(stops.map((b) => b.getAttribute('aria-pressed')).join(), 'false,true,false,false', 'on 3050');
     view.dispatchEvent(new (w().KeyboardEvent)('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     ok(await until(() => !doc().querySelector('.term-game') && /cyn\.bat: singularity closed/.test(logText())), logText());
   } finally {
@@ -225,11 +275,99 @@ test('page: ls lists the home folder; run cyn.bat opens the singularity and Esc 
   }
 });
 
+// Opens the terminal at its power gate, with its sound button removed so nothing plays
+async function gated(run) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const had = sessionStorage.getItem('vc-term-session');
+  sessionStorage.removeItem('vc-term-session');
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:800px;height:500px;border:0';
+  f.src = '/Terminal.html?capture';
+  document.body.append(f);
+  const until = async (fn, ms = 6000) => {
+    for (let i = 0; i < ms / 50; i++) {
+      const v = fn();
+      if (v) return v;
+      await wait(50);
+    }
+    return fn();
+  };
+  const doc = () => f.contentDocument;
+  const w = () => f.contentWindow;
+  try {
+    ok(await until(() => doc()?.querySelector('.term-boot')), 'the power gate shows');
+    doc().querySelector('#soundToggle')?.remove();
+    const press = (k, repeat = false) => {
+      const e = new (w().KeyboardEvent)('keydown', { key: k, repeat, bubbles: true, cancelable: true });
+      doc().body.dispatchEvent(e);
+      return e;
+    };
+    const status = () => doc().querySelector('.term-boot')?.textContent ?? '';
+    await run({ doc, w, until, wait, press, status });
+  } finally {
+    f.remove();
+    if (had === null) sessionStorage.removeItem('vc-term-session');
+    else sessionStorage.setItem('vc-term-session', had);
+  }
+}
+
+test('page: power gate, boot, then the login', () =>
+  gated(async ({ doc, until, press, status }) => {
+    ok(/press any key or click to power on/i.test(status()), status());
+    ok(!doc().querySelector('#termUser'), 'no login before the power is on');
+    press('Tab');
+    press('Shift');
+    ok(/power on/i.test(status()), 'Tab and Shift do not power on');
+    press('x');
+    ok(/booting/i.test(status()), `the boot runs: ${status()}`);
+    press('x', true);
+    ok(/booting/i.test(status()), 'a held key does not skip the boot');
+    ok(!doc().querySelector('#termUser'), 'no login during the boot');
+    const skip = press('y');
+    const user = await until(() => doc().querySelector('#termUser'));
+    ok(user, 'a second key skips to the login');
+    eq(doc().activeElement, user, 'the login has focus');
+    ok(!doc().querySelector('.term-boot'), 'the boot status is gone');
+    ok(skip.defaultPrevented, 'the skipping key is used up');
+    eq(user.value, '', 'the skipping key never reaches the login');
+  }));
+
+test('page: power gate ignores the bottom bar', () =>
+  gated(async ({ doc, w, wait, status }) => {
+    const btn = doc().querySelector('#mixerToggle');
+    ok(btn, 'the mixer button');
+    btn.dispatchEvent(new (w().PointerEvent)('pointerdown', { bubbles: true }));
+    btn.click();
+    doc().querySelector('a.term__exit').dispatchEvent(new (w().PointerEvent)('pointerdown', { bubbles: true }));
+    await wait(100);
+    ok(/power on/i.test(status()), `still at the power gate: ${status()}`);
+    ok(!doc().querySelector('#termUser'), 'no login');
+  }));
+
+test('page: quick opens straight on the login', async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:800px;height:500px;border:0';
+  f.src = '/Terminal.html?capture&quick';
+  document.body.append(f);
+  try {
+    let field = null;
+    for (let i = 0; i < 80 && !field; i++) {
+      await wait(50);
+      field = f.contentDocument?.querySelector('#termUser');
+    }
+    ok(field, 'the login is there');
+    ok(!f.contentDocument.querySelector('.term-boot'), 'no power gate');
+  } finally {
+    f.remove();
+  }
+});
+
 test('page: the mixer has a Picture switch for the ASCII filter', async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const f = document.createElement('iframe');
   f.style.cssText = 'width:800px;height:500px;border:0';
-  f.src = '/Terminal.html?capture';
+  f.src = '/Terminal.html?capture&quick';
   document.body.append(f);
   try {
     let btn = null;

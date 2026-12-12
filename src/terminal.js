@@ -7,7 +7,8 @@ import { createFs } from './terminal/fs.js';
 import { grid, compose } from './terminal/screen.js';
 import { paint } from './terminal/paint.js';
 import { createFlat } from './terminal/flat.js';
-import { crtHum } from './terminal/hum.js';
+import { prefetchTapes, decodeTapes, terminalScape } from './terminal/scape.js';
+import { createBoot, bootRows } from './terminal/boot.js';
 import { gst } from './terminal/gst.js';
 
 const root = document.documentElement;
@@ -18,12 +19,26 @@ const clockText = document.getElementById('termClock');
 const source = document.createElement('canvas');
 source.setAttribute('aria-hidden', 'true');
 const ctx = source.getContext('2d');
+const params = new URLSearchParams(location.search);
+const capture = params.has('capture');
+// ?quick (or data-quick) skips the power gate and the boot
+const quick = params.has('quick') || root.hasAttribute('data-quick');
 
-// Page soundscape: the CRT hum, plus a Space bus kept for the singularity
+// Page soundscape: the user's tapes, plus a Space bus for the singularity
+const bytes = quick ? null : prefetchTapes();
 let space = null;
+let scape = null;
 const ambience = (AC, master, mix) => {
-  space = { AC, out: mix.bus('space', master) };
-  return crtHum(AC, mix.bus('scene', master));
+  const tapes = decodeTapes(AC, bytes ?? prefetchTapes());
+  space = {
+    AC,
+    out: mix.bus('space', master),
+    get bed() {
+      return tapes.get('planet');
+    },
+  };
+  scape = terminalScape(AC, { scene: mix.bus('scene', master), ui: mix.bus('ui', master) }, tapes);
+  return scape;
 };
 ambience.channels = ['scene', 'space'];
 
@@ -43,7 +58,8 @@ let dirty = true;
 let cursorOn = true;
 let paused = false;
 let g = null;
-const capture = new URLSearchParams(location.search).has('capture');
+// CRT switch-on start; far in the past while the power gate shows
+let start = quick ? 0 : -1e9;
 
 // Opens the singularity view; the CRT rests while it is open
 async function launch() {
@@ -59,8 +75,10 @@ async function launch() {
   });
   if (view.ok) {
     paused = true;
+    scape?.duck(true);
     view.closed.then(() => {
       if (mixerOpen()) closeMixer();
+      scape?.duck(false);
       paused = false;
       dirty = true;
     });
@@ -68,18 +86,70 @@ async function launch() {
   return view;
 }
 
-const term = initTerminal(box, {
-  onChange: () => {
-    dirty = true;
-    cursorOn = true;
-  },
-  tick: () => sound?.tick(),
-  fs: createFs(),
-  cols: () => (g ? g.cols - 4 : 76),
-  cellAspect: () => (g ? g.cw / g.ch : 0.5),
-  pageRows: () => (g ? g.rows - 3 : 10),
-  launch,
-});
+let term = null;
+function startTerminal() {
+  term = initTerminal(box, {
+    onChange: () => {
+      dirty = true;
+      cursorOn = true;
+    },
+    tick: () => scape?.click(),
+    fs: createFs(),
+    cols: () => (g ? g.cols - 4 : 76),
+    cellAspect: () => (g ? g.cw / g.ch : 0.5),
+    pageRows: () => (g ? g.rows - 3 : 10),
+    launch,
+  });
+  dirty = true;
+}
+
+// Power gate, then the boot log, then the terminal
+const IGNORED = ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock'];
+const status = quick ? null : Object.assign(document.createElement('p'), { className: 'term-boot', textContent: 'Press any key or click to power on' });
+const boot = quick
+  ? null
+  : createBoot({
+      reduced,
+      onPower() {
+        if (sound && !sound.on) document.getElementById('soundToggle')?.click();
+        scape?.startUp();
+        status.textContent = 'Booting. Press any key or click to skip.';
+        start = 0;
+        dirty = true;
+      },
+      onDone({ skipped }) {
+        if (skipped) scape?.stopStartUp();
+        removeEventListener('keydown', onBootKey);
+        removeEventListener('pointerdown', onBootPoint);
+        status.remove();
+        startTerminal();
+      },
+    });
+
+function onBootKey(e) {
+  if (IGNORED.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+  // the mixer keeps its keys; a focused control keeps Enter and Space
+  if (e.target.closest?.('.mixer')) return;
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('a, button, input')) return;
+  e.preventDefault();
+  // a held key powers on once and never skips
+  if (e.repeat) return;
+  if (e.key === 'Escape' && boot.phase() === 'power') location.assign('./#terminal');
+  else boot.press();
+}
+
+function onBootPoint(e) {
+  if (e.button > 0 || e.target.closest?.('a, button, input, .mixer')) return;
+  boot.press();
+}
+
+if (quick) startTerminal();
+else {
+  status.setAttribute('role', 'status');
+  box.append(status);
+  addEventListener('keydown', onBootKey);
+  addEventListener('pointerdown', onBootPoint);
+}
 // CRT loads lazily; flat screen if Three.js fails
 let crt = null;
 const crtReady = import('./terminal/crt.js')
@@ -114,22 +184,26 @@ function layout() {
 }
 
 function render() {
-  const rows = compose({
-    cols: g.cols,
-    rows: g.rows,
-    clock: gst(new Date()),
-    session: term.session(),
-    body: term.body(),
-    prompt: term.input() ?? undefined,
-    scroll: term.scroll(),
-  });
-  term.clampScroll(rows.maxScroll);
+  let rows;
+  if (boot && boot.phase() !== 'done') {
+    rows = bootRows(g.cols, g.rows, boot.phase() === 'power' ? null : boot.elapsed(), { reduced, blink: cursorOn });
+  } else {
+    rows = compose({
+      cols: g.cols,
+      rows: g.rows,
+      clock: gst(new Date()),
+      session: term.session(),
+      body: term.body(),
+      prompt: term.input() ?? undefined,
+      scroll: term.scroll(),
+    });
+    term.clampScroll(rows.maxScroll);
+  }
   paint(ctx, rows, g, cursorOn);
   crt.update();
   dirty = false;
 }
 
-let start = 0;
 let last = 0;
 function frame(t) {
   requestAnimationFrame(frame);
@@ -137,6 +211,8 @@ function frame(t) {
   if (!start) start = t;
   crt.power = reduced ? 1 : Math.min(1, (t - start) / 500);
   const moving = !reduced && crt.mode === 'gl';
+  // the boot log flows on its own
+  if (!reduced && boot?.phase() === 'boot' && t - last >= 33) dirty = true;
   const due = dirty || crt.power < 1 || (moving && t - last >= 33);
   if (!due) return;
   if (dirty) render();
@@ -167,13 +243,13 @@ Promise.all([fontReady, crtReady]).then(([, made]) => {
   }
   addEventListener('resize', layout);
   window.visualViewport?.addEventListener('resize', layout);
-  addEventListener('focus', () => paused || term.focus());
+  addEventListener('focus', () => paused || term?.focus());
   // wheel up goes back through the output
   box.addEventListener(
     'wheel',
     (e) => {
       if (!e.deltaY) return;
-      term.scrollBy(Math.sign(e.deltaY) * -3);
+      term?.scrollBy(Math.sign(e.deltaY) * -3);
       dirty = true;
     },
     { passive: true },

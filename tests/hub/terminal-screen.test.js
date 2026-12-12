@@ -26,7 +26,7 @@ test('screen: every row is exactly cols wide, whatever the font width', () => {
       const g = grid(w, h, cw);
       for (const n of [0, 3, 200]) {
         for (const prompt of [undefined, { label: 'login:', text: 'x'.repeat(300) }]) {
-          const rows = compose({ cols: g.cols, rows: g.rows, clock: CLOCK, session: 'lain', body: lines(n), prompt });
+          const rows = compose({ cols: g.cols, rows: g.rows, clock: CLOCK, session: 'darkxwolf17', body: lines(n), prompt });
           eq(rows.length, g.rows, `${w}x${h} at ${cw}: rows`);
           for (const r of rows) eq(text(r).length, g.cols, `${w}x${h} at ${cw}, ${n} lines: "${text(r)}"`);
         }
@@ -58,9 +58,9 @@ test('screen: the borders carry the title, the clock and the status', () => {
   ok(top.startsWith('╔') && top.endsWith('╗') && top.includes('COPPER-9 ADMIN NODE') && top.includes(CLOCK), top);
   const t30 = text(at(30, 12)[0]);
   ok(t30.includes(CLOCK) && t30.includes('C9') && !t30.includes('COPPER-9'), t30);
-  const bottom = (cols) => text(compose({ cols, rows: 12, clock: CLOCK, session: 'lain', body: [] }).at(-1));
-  ok(bottom(133).includes('node: copper9-admin · link: ok · session: lain · [ESC] exit'), bottom(133));
-  ok(bottom(48).includes('copper9 · ok · lain · ESC'), bottom(48));
+  const bottom = (cols) => text(compose({ cols, rows: 12, clock: CLOCK, session: 'darkxwolf17', body: [] }).at(-1));
+  ok(bottom(133).includes('node: copper9-admin · link: ok · session: darkxwolf17 · [ESC] exit'), bottom(133));
+  ok(bottom(48).includes('copper9 · ok · darkxwolf17 · ESC'), bottom(48));
   ok(bottom(16).includes('ESC'), bottom(16));
   ok(bottom(133).startsWith('╚') && bottom(133).endsWith('╝'));
   for (const r of at(60, 12).slice(1, -1)) ok(text(r).startsWith('║') && text(r).endsWith('║'), text(r));
@@ -76,11 +76,11 @@ test('screen: the body keeps its last lines and wraps long ones', () => {
 });
 
 test('screen: the prompt follows the body, and long input shows its tail', () => {
-  const rows = compose({ cols: 60, rows: 20, clock: CLOCK, session: 'none', body: lines(2), prompt: { label: 'login:', text: 'lain' } });
-  const i = rows.map(text).findIndex((r) => r.includes('login: lain'));
+  const rows = compose({ cols: 60, rows: 20, clock: CLOCK, session: 'none', body: lines(2), prompt: { label: 'login:', text: 'darkxwolf17' } });
+  const i = rows.map(text).findIndex((r) => r.includes('login: darkxwolf17'));
   ok(i > 0, 'prompt row');
   eq(rows.cursor.row, i);
-  eq(rows.cursor.col, text(rows[i]).indexOf('login: lain') + 'login: lain'.length);
+  eq(rows.cursor.col, text(rows[i]).indexOf('login: darkxwolf17') + 'login: darkxwolf17'.length);
   const long = compose({ cols: 60, rows: 20, clock: CLOCK, session: 'none', body: [], prompt: { label: 'login:', text: 'a'.repeat(200) + 'END' } });
   const r = text(long[long.cursor.row]);
   ok(r.includes('END') && long.cursor.col === r.indexOf('END') + 3 && long.cursor.col < 59, `${r} @${long.cursor.col}`);
@@ -107,7 +107,7 @@ test('screen: no-wrap lines are cut, scrollback shows earlier rows', () => {
   const art = [['#'.repeat(200), 'green']];
   art.nowrap = true;
   const body = [art, ...Array.from({ length: 60 }, (_, i) => [[`line ${i}`, 'green']])];
-  const base = { cols: 80, rows: 24, clock: 'GST', session: 'lain', body, prompt: { label: '$', text: '' } };
+  const base = { cols: 80, rows: 24, clock: 'GST', session: 'darkxwolf17', body, prompt: { label: '$', text: '' } };
   const a = compose(base);
   ok(a.maxScroll > 0);
   eq(a.scroll, 0);

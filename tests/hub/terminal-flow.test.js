@@ -78,10 +78,23 @@ test('flow: real, labelled fields that phones and password managers understand',
   }
 });
 
+test('flow: Enter clicks like a key', () => {
+  let ticks = 0;
+  const r = rig({ tick: () => ticks++ });
+  try {
+    r.type('#termUser', 'd');
+    eq(ticks, 1, 'typing clicks');
+    r.key('#termUser', 'Enter');
+    eq(ticks, 2, 'Enter clicks too');
+  } finally {
+    r.done();
+  }
+});
+
 test('flow: a wrong login says ACCESS DENIED and asks again', () => {
   const r = rig();
   try {
-    r.login('lain', 'nope');
+    r.login('darkxwolf17', 'nope');
     ok(r.body().includes('ACCESS DENIED'), r.body());
     eq(r.$('#termPass').value, '');
     eq(document.activeElement, r.$('#termUser'), 'back to login:');
@@ -97,29 +110,29 @@ test('flow: a wrong login says ACCESS DENIED and asks again', () => {
 test('flow: three wrong tries lock the fields for lockMs', async () => {
   const r = rig({ lockMs: 60 });
   try {
-    for (let i = 0; i < 3; i++) r.login('lain', 'x' + i);
+    for (let i = 0; i < 3; i++) r.login('darkxwolf17', 'x' + i);
     eq(r.t.state(), 'locked');
     ok(r.body().includes('TOO MANY ATTEMPTS · RETRY IN'), r.body());
     ok(r.$('#termUser').disabled && r.$('#termPass').disabled, 'fields refuse input');
     await tick(120);
     eq(r.t.state(), 'login');
     ok(!r.$('#termUser').disabled, 'open again');
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     eq(r.t.state(), 'shell', 'the count starts over');
   } finally {
     r.done();
   }
 });
 
-test('flow: lain / copper9 opens the shell and remembers the tab', () => {
+test('flow: darkxwolf17 / copper9 opens the shell and remembers the tab', () => {
   const r = rig();
   try {
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     eq(r.t.state(), 'shell');
-    ok(r.body().includes('ACCESS GRANTED · WELCOME, LAIN'), r.body());
-    eq(r.storage.getItem('vc-term-session'), 'lain');
-    eq(r.t.input().label, 'lain@copper9:~$');
-    eq(r.t.session(), 'lain');
+    ok(r.body().includes('ACCESS GRANTED · WELCOME, DARKXWOLF17'), r.body());
+    eq(r.storage.getItem('vc-term-session'), 'darkxwolf17');
+    eq(r.t.input().label, 'darkxwolf17@copper9:~$');
+    eq(r.t.session(), 'darkxwolf17');
     ok(r.$('#termUser').disabled && r.$('#termPass').disabled && !r.$('#termCmd').disabled, 'only the command field');
     ok(r.log().includes('ACCESS GRANTED'), r.log());
   } finally {
@@ -133,7 +146,7 @@ test('flow: autofilled fields log in with one submit, and typing updates the scr
     r.type('#termUser', 'la');
     eq(r.t.input().text, 'la');
     ok(r.changes() > 0, 'a redraw');
-    r.$('#termUser').value = 'lain';
+    r.$('#termUser').value = 'darkxwolf17';
     r.$('#termPass').value = 'copper9';
     r.submit();
     eq(r.t.state(), 'shell');
@@ -145,7 +158,7 @@ test('flow: autofilled fields log in with one submit, and typing updates the scr
 test('flow: the password shows as stars', () => {
   const r = rig();
   try {
-    r.type('#termUser', 'lain');
+    r.type('#termUser', 'darkxwolf17');
     r.key('#termUser', 'Enter');
     eq(r.t.input().label, 'password:');
     r.type('#termPass', 'copper9');
@@ -159,11 +172,11 @@ test('flow: the password shows as stars', () => {
 test('flow: commands, logout, and a reload that stays logged in', () => {
   const r = rig();
   try {
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     r.type('#termCmd', 'whoami');
     r.key('#termCmd', 'Enter');
     const lines = r.body().split('\n');
-    ok(lines.includes('lain@copper9:~$ whoami') && lines.includes('lain'), r.body());
+    ok(lines.includes('darkxwolf17@copper9:~$ whoami') && lines.includes('darkxwolf17'), r.body());
     ok(!r.log().includes('whoami'), 'typed commands are not read out again');
     eq(r.$('#termCmd').value, '');
     r.type('#termCmd', 'logout');
@@ -174,11 +187,17 @@ test('flow: commands, logout, and a reload that stays logged in', () => {
   } finally {
     r.done();
   }
-  const again = rig({ stored: { 'vc-term-session': 'lain' } });
+  const again = rig({ stored: { 'vc-term-session': 'darkxwolf17' } });
   try {
     eq(again.t.state(), 'shell', 'a reload in the same tab');
   } finally {
     again.done();
+  }
+  const old = rig({ stored: { 'vc-term-session': 'lain' } });
+  try {
+    eq(old.t.state(), 'login', 'the old name no longer resumes');
+  } finally {
+    old.done();
   }
 });
 
@@ -196,7 +215,7 @@ test('flow: tapping the screen focuses the field', () => {
 test('flow: Esc clears the line, then leaves; exit leaves', () => {
   const r = rig();
   try {
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     r.type('#termCmd', 'abc');
     r.key('#termCmd', 'Escape');
     eq(r.$('#termCmd').value, '');
@@ -233,15 +252,15 @@ const enter = (r, line) => {
 test('flow: file commands run in order, show a busy mark and change folder', async () => {
   const r = rig({ fs: flowFs(50) });
   try {
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     enter(r, 'ls');
     enter(r, 'whoami');
     eq(r.t.input().label, '…');
-    ok(await until(() => r.body().split('\n').includes('lain')), r.body());
+    ok(await until(() => r.body().split('\n').includes('darkxwolf17')), r.body());
     const lines = r.body().split('\n');
-    ok(lines.findIndex((l) => l.startsWith('readme.txt')) < lines.lastIndexOf('lain'), r.body());
+    ok(lines.findIndex((l) => l.startsWith('readme.txt')) < lines.lastIndexOf('darkxwolf17'), r.body());
     enter(r, 'cd pics');
-    ok(await until(() => r.t.input().label === 'lain@copper9:~/pics$'), r.t.input().label);
+    ok(await until(() => r.t.input().label === 'darkxwolf17@copper9:~/pics$'), r.t.input().label);
   } finally {
     r.done();
   }
@@ -250,7 +269,7 @@ test('flow: file commands run in order, show a busy mark and change folder', asy
 test('flow: PageUp scrolls back, typing returns to the bottom', () => {
   const r = rig({ pageRows: () => 10 });
   try {
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     r.key('#termCmd', 'PageUp');
     eq(r.t.scroll(), 10);
     r.key('#termCmd', 'PageDown');
@@ -281,7 +300,7 @@ test('flow: run cyn.bat launches once and reports the close', async () => {
   };
   const r = rig({ fs: flowFs(), launch });
   try {
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     enter(r, 'run cyn.bat');
     enter(r, 'run cyn.bat');
     ok(await until(() => r.t.input().label !== '…' && r.body().split('\n').filter((l) => l === 'CYN // singularity drive online').length === 2), r.body());
@@ -300,7 +319,7 @@ test('flow: run cyn.bat launches once and reports the close', async () => {
 test('flow: no WebGL and a lost context are reported', async () => {
   const a = rig({ fs: flowFs(), launch: async () => ({ ok: false, reason: 'nogl' }) });
   try {
-    a.login('lain', 'copper9');
+    a.login('darkxwolf17', 'copper9');
     enter(a, 'run cyn.bat');
     ok(await until(() => a.body().includes('cyn.bat: the singularity needs WebGL; this browser has none')), a.body());
   } finally {
@@ -308,7 +327,7 @@ test('flow: no WebGL and a lost context are reported', async () => {
   }
   const b = rig({ fs: flowFs(), launch: async () => ({ ok: true, closed: Promise.resolve('lost') }) });
   try {
-    b.login('lain', 'copper9');
+    b.login('darkxwolf17', 'copper9');
     enter(b, 'run cyn.bat');
     ok(await until(() => b.body().includes('cyn.bat: the singularity lost its GPU context')), b.body());
   } finally {
@@ -325,7 +344,7 @@ test('flow: scrollback keeps the newest 2000 lines', async () => {
   };
   const r = rig({ fs });
   try {
-    r.login('lain', 'copper9');
+    r.login('darkxwolf17', 'copper9');
     enter(r, 'cat big.txt');
     ok(await until(() => r.body().endsWith('row 4999')), 'the file is shown');
     ok(r.t.body().length <= 2000, `${r.t.body().length} lines kept`);

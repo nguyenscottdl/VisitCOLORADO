@@ -1,6 +1,9 @@
 import { test, ok, eq, near } from './run.js';
 import { trace, clumps } from '../../src/terminal/hole.js';
 import { openSingularity } from '../../src/terminal/singularity.js';
+import { BURST_U } from '../../src/terminal/eras.js';
+import { INTRO } from '../../src/terminal/intro.js';
+import { bob, cameraBasis } from '../../src/terminal/view-camera.js';
 
 test('hole: capture and escape around the critical impact parameter', () => {
   eq(trace([-60, 2.5, 0], [1, 0, 0]).end, 'horizon');
@@ -48,7 +51,7 @@ const lum = (d, i) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i *
 async function view(opts = {}) {
   await terminalCss();
   const spy = [];
-  const v = await openSingularity({ capture: true, fullscreen: (el) => spy.push(el), size: [320, 200], skySize: 32, intro: false, ...opts });
+  const v = await openSingularity({ capture: true, fullscreen: (el) => spy.push(el), size: [320, 200], skySize: 32, intro: false, era: 3, bodiesBase: '/Assets/Space/', ...opts });
   return { v, spy };
 }
 async function shut(v) {
@@ -219,7 +222,8 @@ test('singularity: mixer button, Escape and Tab while the mixer is open', async 
     eq(calls[0], mix);
     x.focus();
     ok(key(x, 'Tab').defaultPrevented);
-    eq(document.activeElement, mix, 'Tab goes to mixer');
+    eq(document.activeElement, v.el.querySelector('.term-compass__stop'), 'Tab goes on to the year compass');
+    mix.focus();
     key(mix, 'Tab');
     eq(document.activeElement, x, 'and back to close');
     open = true;
@@ -307,4 +311,124 @@ test('singularity: resize, a lost GPU context, no WebGL', async () => {
   const none = await openSingularity({ gl: false });
   eq(none.ok, false);
   eq(none.reason, 'nogl');
+});
+
+const pressed = (v) => [...v.el.querySelectorAll('.term-compass__stop')].map((b) => b.getAttribute('aria-pressed')).join();
+
+test('singularity: lands on 3050 after the opening', async () => {
+  const { v } = await view({ era: undefined, intro: true });
+  try {
+    eq(v.el.querySelectorAll('.term-compass__stop').length, 4);
+    eq(JSON.stringify(v.debug.era()), JSON.stringify({ s: 1, target: 1, stop: '3050' }));
+    key(v.el, 'ArrowRight');
+    eq(v.debug.era().target, 1, 'the first press only skips the opening');
+    ok(await until(() => v.debug.state.phase === 'done'), 'opening skipped');
+    key(v.el, 'ArrowRight');
+    eq(v.debug.era().target, 2);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('singularity: ← and → walk the stops; the compass follows', async () => {
+  const { v } = await view({ era: 1 });
+  try {
+    eq(pressed(v), 'false,true,false,false');
+    const e = key(v.el, 'ArrowRight');
+    ok(e.defaultPrevented, 'arrow handled');
+    eq(v.debug.era().target, 2);
+    ok(await until(() => v.debug.era().s > 1.01, 2000), 'moving forward');
+    ok(await until(() => pressed(v) === 'false,false,true,false'), pressed(v));
+    for (let i = 0; i < 3; i++) key(v.el, 'ArrowLeft');
+    eq(v.debug.era().target, 0, 'clamped at 1990');
+    ok(await until(() => pressed(v) === 'true,false,false,false'), pressed(v));
+    v.el.querySelectorAll('.term-compass__stop')[3].click();
+    eq(v.debug.era().target, 3, 'a stop click goes there');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('singularity: arrows and stop clicks do nothing while the mixer is open', async () => {
+  const { v } = await view({ era: 1, mixerOpen: () => true });
+  try {
+    key(v.el, 'ArrowRight');
+    v.el.querySelectorAll('.term-compass__stop')[3].click();
+    eq(v.debug.era().target, 1);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('singularity: the tremor moves the camera only around the burst', async () => {
+  const { v } = await view({ era: 1 });
+  const { v: r } = await view({ era: 1, reduced: true });
+  try {
+    const at = (w, s) => {
+      w.debug.seek(s);
+      w.debug.renderAt(5003);
+      return w.debug.cam.pos;
+    };
+    const b = bob(5.003, 16);
+    const calm = cameraBasis(16 * b.scale, b).pos;
+    const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    ok(gap(at(v, 1.2), calm) < 1e-9, 'still before the burst');
+    ok(gap(at(v, 2), calm) < 1e-9, 'still at 3090');
+    ok(gap(at(v, 1 + BURST_U + 0.05), calm) > 0.02, `shakes at the burst ${gap(at(v, 1 + BURST_U + 0.05), calm)}`);
+    ok(gap(at(r, 1 + BURST_U + 0.05), cameraBasis(16).pos) < 1e-9, 'no tremor with reduced motion');
+  } finally {
+    await shut(v);
+    await shut(r);
+  }
+});
+
+test('singularity: reduced motion fades about 0.3 s, then stops drawing', async () => {
+  const { v } = await view({ era: 1, reduced: true });
+  try {
+    const d0 = v.debug.draws;
+    key(v.el, 'ArrowRight');
+    await tick(150);
+    eq(v.debug.era().s, 2, 'snapped');
+    ok(v.debug.draws - d0 >= 3, `fading ${v.debug.draws - d0}`);
+    await tick(450);
+    const d1 = v.debug.draws;
+    await tick(400);
+    eq(v.debug.draws, d1, 'settled');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('singularity: once the opening has played, the first arrow moves', async () => {
+  const { v } = await view({ era: undefined, intro: true });
+  try {
+    v.debug.renderAt(INTRO.end * 1000 + 500);
+    eq(v.debug.state.phase, 'done');
+    key(v.el, 'ArrowLeft');
+    eq(v.debug.era().target, 0);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('singularity: a mixer opened inside the view keeps its own wheel and presses', async () => {
+  const { v } = await view({ era: undefined, intro: true });
+  try {
+    const panel = document.createElement('div');
+    panel.className = 'mixer';
+    const range = document.createElement('input');
+    range.type = 'range';
+    panel.append(range);
+    v.el.append(panel);
+    const before = v.debug.state.target;
+    const w = new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true });
+    range.dispatchEvent(w);
+    ok(!w.defaultPrevented, 'the panel can scroll');
+    eq(v.debug.state.target, before, 'no zoom');
+    range.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 }));
+    v.debug.renderAt(100);
+    ok(v.debug.state.phase !== 'done', `the opening is not skipped: ${v.debug.state.phase}`);
+  } finally {
+    await shut(v);
+  }
 });

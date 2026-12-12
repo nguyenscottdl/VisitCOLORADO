@@ -178,7 +178,7 @@ export function initTerminal(
     if (good) {
       tries = 0;
       storage.setItem(KEY, USER);
-      enterShell('ACCESS GRANTED · WELCOME, LAIN');
+      enterShell(`ACCESS GRANTED · WELCOME, ${USER.toUpperCase()}`);
       return;
     }
     tries++;
@@ -299,6 +299,7 @@ export function initTerminal(
   const onKey = (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
+      tick?.();
       act();
       changed();
     } else if (e.key === 'Escape') {
@@ -342,7 +343,7 @@ export function initTerminal(
 
   for (const segs of body) if (segs.length) log.append(Object.assign(document.createElement('p'), { textContent: segs[0][0] }));
   setFields();
-  if (storage.getItem(KEY) === USER) enterShell('SESSION RESUMED · WELCOME BACK, LAIN');
+  if (storage.getItem(KEY) === USER) enterShell(`SESSION RESUMED · WELCOME BACK, ${USER.toUpperCase()}`);
   else focus();
 
   return {
@@ -355,7 +356,7 @@ export function initTerminal(
       if (active === 'pass') return { label: 'password:', text: '*'.repeat(pass.value.length) };
       return { label: 'login:', text: user.value };
     },
-    session: () => (state === 'shell' ? 'lain' : 'none'),
+    session: () => (state === 'shell' ? USER : 'none'),
     focus,
     scroll: () => scroll,
     scrollBy: (n) => scrollTo(scroll + n),

@@ -309,7 +309,9 @@ export function openMixer(from) {
   if (opener && opener !== from) mark(opener, false);
   opener = from || null;
   // inside a modal dialog (the walk), everything outside it is inert: open within it
-  const host = from?.closest('dialog[open]') || document.body;
+  // a full-screen element that holds the opener makes the rest inert too
+  const full = document.fullscreenElement;
+  const host = from?.closest('dialog[open]') || (full && from && full.contains(from) ? full : null) || document.body;
   if (panel.parentElement !== host) {
     if (popover && panel.matches(':popover-open')) panel.hidePopover();
     host.append(panel);

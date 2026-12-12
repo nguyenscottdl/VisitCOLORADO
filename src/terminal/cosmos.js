@@ -73,7 +73,10 @@ function impulse(AC, seconds = 2.8) {
   return buf;
 }
 
-export function createCosmos(AC, out, { seed = 1 } = {}) {
+// planet tape gain (its RMS is 0.18)
+const BED = 0.4;
+
+export function createCosmos(AC, out, { seed = 1, bed = null } = {}) {
   const r = rng(seed);
   const master = AC.createGain();
   master.connect(out);
@@ -89,6 +92,7 @@ export function createCosmos(AC, out, { seed = 1 } = {}) {
   const live = new Set();
   let running = true;
   let drone = null;
+  let lastRumble = -Infinity;
 
   // Starts a source now and forgets it when it ends
   const play = (src, at, until) => {
@@ -159,6 +163,14 @@ export function createCosmos(AC, out, { seed = 1 } = {}) {
       const t0 = AC.currentTime;
       const g = AC.createGain();
       g.gain.setValueAtTime(0, t0);
+      // the planet tape loops in place of the synth drone
+      if (bed) {
+        g.gain.setTargetAtTime(BED, t0, 0.8);
+        send(g, 0.3);
+        play(src(bed), t0).connect(g);
+        drone = { g, bed: true };
+        return;
+      }
       g.gain.setTargetAtTime(0.16, t0, 0.8);
       send(g, 0.6);
       const o1 = osc('sine', 41.2);
@@ -186,6 +198,10 @@ export function createCosmos(AC, out, { seed = 1 } = {}) {
     setDist(d) {
       if (!drone) return;
       const t0 = AC.currentTime;
+      if (drone.bed) {
+        drone.g.gain.setTargetAtTime(Math.min(0.6, Math.max(0.25, BED * (16 / d) ** 0.3)), t0, 0.3);
+        return;
+      }
       const f = Math.min(1.3, Math.max(0.8, (d / 16) ** 0.15));
       drone.o1.frequency.setTargetAtTime(41.2 * f, t0, 0.3);
       drone.o2.frequency.setTargetAtTime(55 * f, t0, 0.3);
@@ -222,6 +238,34 @@ export function createCosmos(AC, out, { seed = 1 } = {}) {
         sweep(t0, 55, 28, 2.5, 0.7, 0.02, bus);
         whoosh(t0, 200, 60, 1.2, 0.4, 0.02, bus, 0.6);
       }
+    },
+    // deep rumble for the burst; false within 1 s of the last one
+    rumble(strength = 1) {
+      if (!running) return false;
+      const t0 = AC.currentTime;
+      if (t0 - lastRumble < 1) return false;
+      lastRumble = t0;
+      const s = Math.min(1, Math.max(0.2, strength));
+      const n = src(brown);
+      const lp = AC.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 1.4;
+      lp.frequency.setValueAtTime(60, t0);
+      lp.frequency.exponentialRampToValueAtTime(25, t0 + 2.5);
+      n.connect(lp).connect(env(t0, 0.9 * s, 0.03, 2.5)).connect(send(AC.createGain(), 0.5));
+      play(n, t0, t0 + 2.55);
+      sweep(t0, 48, 26, 2.5, 0.5 * s, 0.02, send(AC.createGain(), 0.5));
+      return true;
+    },
+    // a slow rising swell over the given seconds
+    rise(seconds) {
+      if (!running) return false;
+      const t0 = AC.currentTime;
+      const dur = Math.max(0.5, seconds);
+      const bus = send(AC.createGain(), 0.8);
+      sweep(t0, 30, 70, dur, 0.3, dur * 0.8, bus);
+      whoosh(t0, 80, 600, dur, 0.18, dur * 0.85, bus, 0.8);
+      return true;
     },
     // fades out, then stops everything
     stop(fade = 0.4) {

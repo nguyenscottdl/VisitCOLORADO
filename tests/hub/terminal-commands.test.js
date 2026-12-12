@@ -58,7 +58,7 @@ function fakeFs({ broken = false } = {}) {
     url: (p) => `fake:${p}`,
   };
 }
-const shellCtx = (o = {}) => ({ now: () => new Date(Date.UTC(2026, 11, 11)), user: 'lain', fs: fakeFs(), cwd: '', cols: 76, cellAspect: 0.5, ...o });
+const shellCtx = (o = {}) => ({ now: () => new Date(Date.UTC(2026, 11, 11)), user: 'darkxwolf17', fs: fakeFs(), cwd: '', cols: 76, cellAspect: 0.5, ...o });
 const lines = (r) => r.out.map((l) => (typeof l === 'string' ? l : l.map((s) => s[0]).join('')));
 
 test('commands: ls and cd', async () => {
@@ -69,8 +69,8 @@ test('commands: ls and cd', async () => {
   eq(lines(await shellRun('ls nope', shellCtx()))[0], 'ls: nope: No such file or directory');
   const cd = await shellRun('cd pics', shellCtx());
   eq(cd.cwd, 'pics');
-  eq(promptFor('lain', cd.cwd), 'lain@copper9:~/pics$');
-  eq(promptFor('lain', ''), 'lain@copper9:~$');
+  eq(promptFor('darkxwolf17', cd.cwd), 'darkxwolf17@copper9:~/pics$');
+  eq(promptFor('darkxwolf17', ''), 'darkxwolf17@copper9:~$');
   eq((await shellRun('cd ..', shellCtx({ cwd: 'pics' }))).cwd, '');
   eq((await shellRun('cd', shellCtx({ cwd: 'pics' }))).cwd, '');
   eq(lines(await shellRun('cd readme.txt', shellCtx()))[0], 'cd: readme.txt: Not a directory');
