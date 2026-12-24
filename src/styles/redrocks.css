@@ -1,0 +1,592 @@
+/* Red Rocks sub-site — layered on tokens.css, base.css and sections.css */
+
+/* ---------- tokens ---------- */
+
+html.rr {
+  --rr-display: 'Bahnschrift', 'DIN Condensed', 'Avenir Next Condensed', 'Arial Narrow', 'Arial Black', sans-serif;
+  --rr-rock: #b3401f;
+  --rr-oxide: #5b1d10;
+  --rr-dusk: #e8803a;
+  --rr-sand: #efe2cc;
+  --rr-char: #1c1613;
+  --rr-stage: #fff3df;
+  --rr-juniper: #4f6b4a;
+  --rr-light: #fbe3cc;
+  --font-display: var(--rr-display);
+  --radius-card: 0;
+  --radius-pill: 0;
+  --grad-accent: linear-gradient(90deg, var(--rr-oxide) 0%, var(--rr-rock) 45%, var(--rr-dusk) 100%);
+  --rr-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' viewBox='0 0 240 24' preserveAspectRatio='none'%3E%3Cpath d='M0 24V14l9-3 8 4 9-7 8 4 11-6 7 7 11-3 8 6 9-7 12 3 7-7 11 6 8-4 11 7 8-4 11 5 8-7 11 4 8-6 11 7 8-4 11 6 8-5 11 3 8-5 8 6v10z'/%3E%3C/svg%3E");
+}
+
+html.rr[data-theme='day'] {
+  --paper: #efe2cc;
+  --paper-rgb: 239, 226, 204;
+  --ink: #1c1613;
+  --ink-rgb: 28, 22, 19;
+  --graphite: #5e4a3e;
+  --pine: #9c3518;
+  --moss: #b3401f;
+  --aspen: #e8803a;
+  --aspen-ink: #9c3518;
+  --accent: #9c3518;
+  --on-accent: #fff3df;
+  --line: rgba(28, 22, 19, 0.16);
+  --line-strong: rgba(28, 22, 19, 0.34);
+  --card: rgba(255, 248, 236, 0.6);
+  --card-solid: #f6ecdc;
+  --veil: rgba(239, 226, 204, 0.88);
+  --band: #1c1613;
+  --band-ink: #f3e6d0;
+  --band-graphite: #b39a86;
+  --band-line: rgba(243, 230, 208, 0.16);
+  --rr-grain: 122, 52, 24;
+}
+
+html.rr[data-theme='night'] {
+  --paper: #1c1613;
+  --paper-rgb: 28, 22, 19;
+  --ink: #f3e6d0;
+  --ink-rgb: 243, 230, 208;
+  --graphite: #b39a86;
+  --pine: #e8803a;
+  --moss: #b3401f;
+  --aspen: #e8803a;
+  --aspen-ink: #e8803a;
+  --accent: #e8803a;
+  --on-accent: #1c1613;
+  --line: rgba(243, 230, 208, 0.14);
+  --line-strong: rgba(243, 230, 208, 0.32);
+  --card: rgba(40, 30, 25, 0.7);
+  --card-solid: #261d18;
+  --veil: rgba(28, 22, 19, 0.86);
+  --band: #120d0b;
+  --band-ink: #f3e6d0;
+  --band-graphite: #b39a86;
+  --band-line: rgba(243, 230, 208, 0.16);
+  --rr-grain: 179, 64, 31;
+}
+
+html.rr {
+  --band-ink-rgb: 243, 230, 208;
+  --band-accent: #e8803a;
+}
+
+/* rough-cut and rectangular everywhere */
+html.rr *,
+html.rr *::before,
+html.rr *::after {
+  border-radius: 0 !important;
+}
+
+/* ---------- ground ---------- */
+
+body.rr-page {
+  background-color: var(--paper);
+}
+
+.rr-grain,
+.rr-rocks,
+.rr-visit {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(var(--rr-grain), 0.13) 0.8px, transparent 1.3px),
+    radial-gradient(rgba(var(--rr-grain), 0.09) 1px, transparent 1.6px),
+    radial-gradient(rgba(0, 0, 0, 0.05) 0.7px, transparent 1.2px);
+  background-size: 7px 7px, 13px 11px, 5px 9px;
+  background-position: 0 0, 4px 6px, 2px 1px;
+}
+
+/* ---------- type ---------- */
+
+.rr-title,
+.rr-h2,
+.rr-rail__year,
+.rr-rail__who,
+.rr-facts dd,
+.rr-cards h3,
+html.rr .band__title {
+  font-family: var(--rr-display);
+  font-stretch: 75%;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.rr-h2 {
+  margin: 0;
+  font-size: clamp(48px, 7.4vw, 118px);
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+}
+
+.rr-code {
+  display: inline-block;
+  padding: 4px 8px;
+  border: 2px solid currentColor;
+  font-size: var(--fs-mono);
+  letter-spacing: var(--track-mono);
+}
+
+/* ---------- buttons ---------- */
+
+.rr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid currentColor;
+  color: inherit;
+  font: 500 12px / 1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.rr-btn--solid {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.rr-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rr-btn {
+    transition: transform 160ms ease, box-shadow 160ms ease;
+  }
+
+  .rr-btn:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 4px 4px 0 currentColor;
+  }
+}
+
+/* ---------- nav ---------- */
+
+.rr-nav .nav__brand {
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--rr-char);
+  color: var(--rr-stage);
+}
+
+.rr-nav .nav__loc {
+  color: #c9ae98;
+}
+
+.rr-mark {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* ---------- hero ---------- */
+
+.rr-hero {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: max(600px, 100svh);
+  overflow: hidden;
+  background: var(--rr-char);
+  color: var(--rr-stage);
+}
+
+.rr-hero__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.rr-hero__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 22% at 32% 58%, rgba(20, 14, 11, 0.6) 0%, rgba(20, 14, 11, 0.45) 60%, rgba(20, 14, 11, 0) 100%),
+    linear-gradient(0deg, rgba(20, 14, 11, 0.55) 0%, rgba(20, 14, 11, 0) 30%),
+    radial-gradient(ellipse 70% 60% at 0% 78%, rgba(20, 14, 11, 0.82) 0%, rgba(20, 14, 11, 0.55) 55%, rgba(20, 14, 11, 0) 100%);
+  pointer-events: none;
+}
+
+.rr-hero__inner {
+  position: relative;
+  z-index: 2;
+  padding: calc(var(--nav-top) + 110px) var(--sec-pad) clamp(56px, 9vh, 104px);
+}
+
+.rr-weather {
+  display: inline-block;
+  margin: 0 0 18px;
+  padding: 6px 10px;
+  border-left: 4px solid var(--rr-dusk);
+  background: rgba(20, 14, 11, 0.78);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.rr-hero__kicker {
+  display: table;
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  background: rgba(20, 14, 11, 0.78);
+  color: var(--rr-light);
+}
+
+.rr-title {
+  margin: 0;
+  font-size: clamp(76px, 17vw, 260px);
+  line-height: 0.82;
+  letter-spacing: -0.015em;
+  text-shadow: 0 2px 0 rgba(20, 14, 11, 0.6), 0 0 18px rgba(20, 14, 11, 0.55);
+}
+
+.rr-hero__lead {
+  max-width: 46ch;
+  margin: 22px 0 0;
+  font-size: var(--fs-lead);
+  line-height: 1.5;
+}
+
+.rr-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.rr-hero .rr-btn--solid {
+  border-color: var(--rr-rock);
+  background: var(--rr-rock);
+  color: var(--rr-stage);
+}
+
+/* ---------- sections and their torn edges ---------- */
+
+.rr-sec {
+  position: relative;
+  padding: var(--sec-space) var(--sec-pad);
+}
+
+.rr-sec::before,
+.rr-band::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -23px;
+  left: 0;
+  right: 0;
+  height: 24px;
+  background: inherit;
+  -webkit-mask: var(--rr-edge) repeat-x 0 0 / 240px 24px;
+  mask: var(--rr-edge) repeat-x 0 0 / 240px 24px;
+  pointer-events: none;
+}
+
+.rr-nights::before {
+  -webkit-mask-position: 97px 0;
+  mask-position: 97px 0;
+}
+
+.rr-visit::before {
+  -webkit-mask-position: 171px 0;
+  mask-position: 171px 0;
+}
+
+.rr-sec__head {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-bottom: clamp(36px, 6vh, 64px);
+  padding-bottom: 22px;
+  border-bottom: 2px solid var(--line-strong);
+}
+
+.rr-sec__head .kicker {
+  margin: 0;
+}
+
+.rr-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+
+.rr-prose p {
+  max-width: 60ch;
+  margin: 0 0 1em;
+  font-size: var(--fs-lead);
+  line-height: 1.6;
+}
+
+/* ---------- RR—01 the rocks ---------- */
+
+.rr-strata {
+  margin: 0;
+}
+
+.rr-strata__art {
+  display: block;
+  width: 100%;
+  height: clamp(220px, 28vw, 380px);
+  border: 2px solid var(--ink);
+  background: var(--rr-char);
+}
+
+.rr-strata__axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0 0;
+  font-size: var(--fs-mono);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+
+.rr-legend {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.rr-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rr-legend__swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-strong);
+}
+
+.rr-legend__swatch--base {
+  background: #6d6478;
+}
+
+.rr-legend__swatch--fountain {
+  background: var(--rr-rock);
+}
+
+.rr-legend__swatch--soil {
+  background: var(--rr-juniper);
+}
+
+/* ---------- RR—02 the amphitheatre (the red band) ---------- */
+
+.rr-amph {
+  --ink: var(--rr-stage);
+  --ink-rgb: 255, 243, 223;
+  --graphite: var(--rr-light);
+  --accent: var(--rr-stage);
+  --on-accent: var(--rr-oxide);
+  --line: rgba(255, 243, 223, 0.28);
+  --line-strong: rgba(255, 243, 223, 0.5);
+  --rr-grain: 60, 14, 6;
+  background-color: #a23a1c;
+  background-image:
+    radial-gradient(rgba(60, 14, 6, 0.22) 0.9px, transparent 1.4px),
+    radial-gradient(rgba(255, 210, 170, 0.08) 1px, transparent 1.6px);
+  background-size: 6px 6px, 11px 13px;
+  background-position: 0 0, 3px 5px;
+  color: var(--rr-stage);
+}
+
+.rr-amph .kicker {
+  color: var(--rr-light);
+}
+
+.rr-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 0;
+}
+
+.rr-facts > div {
+  padding: 14px 0 16px;
+  border-top: 2px solid var(--line-strong);
+}
+
+.rr-facts dt {
+  font: 500 var(--fs-mono) / 1.4 var(--font-mono);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--rr-light);
+}
+
+.rr-facts dd {
+  margin: 4px 0 0;
+  font-size: clamp(40px, 5vw, 76px);
+  line-height: 0.95;
+}
+
+/* ---------- RR—03 famous nights (always after dark) ---------- */
+
+.rr-nights {
+  --ink: var(--rr-stage);
+  --ink-rgb: 255, 243, 223;
+  --graphite: #c9ae98;
+  --accent: var(--rr-dusk);
+  --line-strong: rgba(255, 243, 223, 0.3);
+  background-color: #17110f;
+  background-image: radial-gradient(rgba(255, 243, 223, 0.5) 0.6px, transparent 1px);
+  background-size: 37px 29px;
+  color: var(--rr-stage);
+}
+
+.rr-nights .kicker {
+  color: #c9ae98;
+}
+
+.rr-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-rail li {
+  padding-top: 16px;
+  border-top: 4px solid var(--rr-dusk);
+}
+
+.rr-rail__year {
+  display: block;
+  color: var(--rr-dusk);
+  font-size: clamp(56px, 6vw, 96px);
+  line-height: 0.9;
+}
+
+.rr-rail__who {
+  margin: 10px 0 6px;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.rr-rail p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.rr-note {
+  margin: 36px 0 0;
+  color: #c9ae98;
+}
+
+.rr-note a,
+.rr-prose a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* ---------- RR—04 plan a visit ---------- */
+
+.rr-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-cards li {
+  padding: 22px 20px 24px;
+  border: 2px solid var(--ink);
+  background: var(--card);
+}
+
+.rr-cards h3 {
+  margin: 0 0 10px;
+  font-size: 30px;
+  line-height: 0.95;
+}
+
+.rr-cards p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.rr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 32px 0 0;
+}
+
+/* ---------- footer ---------- */
+
+.rr-band {
+  position: relative;
+}
+
+html.rr .band__title {
+  letter-spacing: -0.01em;
+}
+
+/* ---------- phones ---------- */
+
+@media (max-width: 900px) {
+  .rr-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rr-rail {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(240px, 70%);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 12px;
+  }
+
+  .rr-rail li {
+    scroll-snap-align: start;
+  }
+
+  .rr-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .rr-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rr-facts dd {
+    font-size: 44px;
+  }
+
+  .rr-hero__inner {
+    padding-bottom: 48px;
+  }
+
+  .rr-weather {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .rr-nav .nav__loc {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-btn {
+    transition: none;
+  }
+}

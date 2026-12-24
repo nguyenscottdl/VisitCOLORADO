@@ -1,5 +1,5 @@
 import { test, ok, eq } from './run.js';
-import { createVoomClock, createZoomVoom, createCosmos } from '../../src/terminal/cosmos.js';
+import { createVoomClock, createZoomVoom, createCosmos, stepSlices } from '../../src/terminal/cosmos.js';
 
 test('voom clock: one every 7–14 s, seeded', () => {
   const times = (seed) => {
@@ -41,10 +41,14 @@ async function offline(seconds, play, at, opts) {
   const ctx = new OfflineAudioContext(2, Math.ceil(44100 * seconds), 44100);
   const c = createCosmos(ctx, ctx.destination, opts);
   play(c, ctx);
-  if (at) ctx.suspend(at.t).then(() => {
-    at.run(c);
-    ctx.resume();
-  });
+  if (at)
+    ctx.suspend(at.t).then(() => {
+      try {
+        at.run(c);
+      } finally {
+        ctx.resume();
+      }
+    });
   const buf = await ctx.startRendering();
   return { buf, c };
 }
@@ -135,4 +139,293 @@ test('cosmos: rise plays over its length and stop() ends it cleanly', async () =
   ok(peak < 1e-3, `after stop ${peak}`);
   eq(c.rise(1), false, 'nothing after stop');
   eq(c.rumble(), false, 'nothing after stop');
+});
+
+// the samples of a channel after four 100 Hz one-pole low-passes, where the drone lives and the wind does not
+function below100(d, rate = 44100) {
+  const a = 1 - Math.exp((-2 * Math.PI * 100) / rate);
+  const y = [0, 0, 0, 0];
+  const out = new Float32Array(d.length);
+  for (let i = 0; i < d.length; i++) {
+    let x = d[i];
+    for (let k = 0; k < 4; k++) x = y[k] += a * (x - y[k]);
+    out[i] = x;
+  }
+  return out;
+}
+const at = (s) => Math.round(44100 * s);
+
+test('cosmos: descend rises to the entry roar', async () => {
+  const { buf, c } = await offline(6.5, (c) => ok(c.descend(), 'plays while running'));
+  const d = buf.getChannelData(0);
+  const early = rms(d, at(0), at(1));
+  const entry = rms(d, at(3.8), at(5.0));
+  ok(entry > 2 * early, `entry ${entry.toExponential(2)} vs start ${early.toExponential(2)}`);
+  ok(rms(d) > 1e-4, `overall ${rms(d).toExponential(2)}`);
+  c.stop(0);
+  eq(c.descend(), false, 'refused once stopped');
+});
+
+test('cosmos: surface brings a wind that surface(false) takes away', async () => {
+  const { buf } = await offline(5, (c) => c.surface(true), { t: 3, run: (c) => c.surface(false) });
+  const d = buf.getChannelData(0);
+  ok(rms(d, at(1), at(2.5)) > 1e-4, `wind ${rms(d, at(1), at(2.5)).toExponential(2)}`);
+  ok(rms(d, at(4), at(5)) < 1e-6, `after ${rms(d, at(4), at(5)).toExponential(2)}`);
+});
+
+test('cosmos: surface ducks the drone', async () => {
+  const { buf } = await offline(5, (c) => c.start(), { t: 2, run: (c) => c.surface(true) });
+  const low = below100(buf.getChannelData(0));
+  const before = rms(low, at(1), at(2));
+  const after = rms(low, at(4), at(5));
+  ok(before > 1e-3, `drone ${before.toExponential(2)}`);
+  ok(after < 0.3 * before, `after ${after.toExponential(2)} vs before ${before.toExponential(2)}`);
+});
+
+test('cosmos: skipDive cuts the dive short, roar and all', async () => {
+  const seen = [];
+  const { buf, c } = await offline(
+    6.5,
+    (c) => {
+      seen.push(c.skipDive());
+      c.descend();
+    },
+    { t: 1, run: (c) => seen.push(c.skipDive()) },
+  );
+  eq(seen.join(), 'false,true');
+  const d = buf.getChannelData(0);
+  ok(rms(d, at(0.5), at(1)) > 1e-4, `dive ${rms(d, at(0.5), at(1)).toExponential(2)}`);
+  ok(rms(d, at(4.2), at(6.5)) < 1e-6, `no roar ${rms(d, at(4.2), at(6.5)).toExponential(2)}`);
+  eq(c.skipDive(), false, 'nothing left to cut');
+});
+
+test('cosmos: a footstep crunches for a moment, then is silent', async () => {
+  const { buf, c } = await offline(1, (c) => ok(c.step({ run: false }), 'steps while running'));
+  const d = buf.getChannelData(0);
+  ok(rms(d, 0, at(0.15)) > 3e-3, `crunch ${rms(d, 0, at(0.15)).toExponential(2)}`);
+  ok(rms(d, at(0.5), at(1)) < 1e-6, `after ${rms(d, at(0.5), at(1)).toExponential(2)}`);
+  c.stop(0);
+  eq(c.step({ run: true }), false, 'refused once stopped');
+});
+
+test('cosmos: a running step is louder than a walking one', async () => {
+  const walk = rms((await offline(0.5, (c) => c.step({ run: false }))).buf.getChannelData(0), 0, at(0.2));
+  const run = rms((await offline(0.5, (c) => c.step({ run: true }))).buf.getChannelData(0), 0, at(0.2));
+  ok(run > 1.2 * walk, `run ${run.toExponential(2)} vs walk ${walk.toExponential(2)}`);
+});
+
+test('cosmos: the surface wind follows the weather', async () => {
+  const blow = async (w) => {
+    const seen = [];
+    const { buf } = await offline(4, (c) => {
+      seen.push(c.weather(w));
+      c.surface(true);
+      seen.push(c.weather(w));
+    });
+    eq(seen.join(), 'false,true', 'no wind before the surface');
+    return rms(buf.getChannelData(0), at(2.5), at(4));
+  };
+  const calm = await blow({ wind: 0.1, gust: 0.2 });
+  const storm = await blow({ wind: 1, gust: 1 });
+  ok(storm > 2 * calm, `storm ${storm.toExponential(2)} vs calm ${calm.toExponential(2)}`);
+});
+
+// a 1 s tape: a sine at amp after lead seconds of silence
+const tape = (amp, lead = 0, seconds = 1) => {
+  const b = new AudioBuffer({ numberOfChannels: 1, length: Math.round(44100 * seconds), sampleRate: 44100 });
+  const d = b.getChannelData(0);
+  for (let i = Math.round(44100 * lead); i < d.length; i++) d[i] = amp * Math.sin((2 * Math.PI * 330 * i) / 44100);
+  return b;
+};
+// a tape of footsteps 0.5 s apart starting at 0.1 s, a 0.12 s decaying burst each, at the given loudness
+const stepTape = (amps) => {
+  const b = new AudioBuffer({ numberOfChannels: 1, length: Math.round(44100 * (0.5 * amps.length + 0.3)), sampleRate: 44100 });
+  const d = b.getChannelData(0);
+  let s = 7;
+  amps.forEach((a, k) => {
+    const from = Math.round(44100 * (0.1 + 0.5 * k));
+    for (let i = 0; i < 44100 * 0.12; i++) {
+      s = (s * 16807) % 2147483647;
+      d[from + i] = a * (s / 1073741823.5 - 1) * Math.exp(-i / (44100 * 0.04));
+    }
+  });
+  return b;
+};
+// renders the footfalls at the given times, in seconds
+async function stepsAt(times, opts, run = false) {
+  const ctx = new OfflineAudioContext(1, at(times.at(-1) + 0.8), 44100);
+  const c = createCosmos(ctx, ctx.destination, opts);
+  for (const t of times)
+    ctx.suspend(t).then(() => {
+      c.step({ run });
+      ctx.resume();
+    });
+  return (await ctx.startRendering()).getChannelData(0);
+}
+
+test('cosmos: a blizzard tape replaces the synth wind and loops without a gap', async () => {
+  const silent = await offline(3, (c) => c.surface(true), null, { wind: tape(0) });
+  ok(rms(silent.buf.getChannelData(0), at(1), at(3)) < 1e-5, `no synth wind under a silent tape (${rms(silent.buf.getChannelData(0), at(1), at(3))})`);
+  const loud = await offline(4, (c) => c.surface(true), null, { wind: tape(0.5, 0.2) });
+  const d = loud.buf.getChannelData(0);
+  const all = rms(d, at(1.5), at(4));
+  let quiet = Infinity;
+  for (let s = at(1.5); s + at(0.02) <= at(4); s += at(0.02)) quiet = Math.min(quiet, rms(d, s, s + at(0.02)));
+  ok(all > 1e-3, `the tape plays (${all})`);
+  ok(quiet > 0.3 * all, `no silent gap where the tape loops: quietest 20 ms ${quiet.toExponential(2)} vs ${all.toExponential(2)}`);
+});
+
+test('cosmos: the blizzard tape follows the weather', async () => {
+  const blow = async (w) => rms((await offline(4, (c) => (c.surface(true), c.weather(w)), null, { wind: tape(0.5) })).buf.getChannelData(0), at(2.5), at(4));
+  const calm = await blow({ wind: 0.1, gust: 0.2 });
+  const storm = await blow({ wind: 1, gust: 1 });
+  ok(storm > 3 * calm, `storm ${storm.toExponential(2)} vs calm ${calm.toExponential(2)}`);
+});
+
+test('cosmos: stepSlices finds each step on a footsteps tape', () => {
+  const s = stepSlices(stepTape([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]));
+  eq(s.length, 8, 'eight steps');
+  s.forEach(([a, b], k) => {
+    ok(Math.abs(a - (0.1 + 0.5 * k)) < 0.02, `step ${k} starts at ${a.toFixed(3)}`);
+    ok(b - a >= 0.12 && b - a <= 0.45, `step ${k} lasts ${(b - a).toFixed(3)} s`);
+  });
+  eq(stepSlices(tape(0)).length, 0, 'none on silence');
+});
+
+test('cosmos: a footsteps tape gives each footfall one step from it, never the same one twice running', async () => {
+  const silent = await stepsAt([0.1], { steps: tape(0) });
+  ok(rms(silent, 0, silent.length) < 1e-6, `no synth crunch under a silent tape (${rms(silent, 0, silent.length)})`);
+  const times = [0.1, 0.8, 1.5, 2.2, 2.9, 3.6];
+  const d = await stepsAt(times, { steps: stepTape([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) });
+  const each = times.map((t) => rms(d, at(t), at(t + 0.45)));
+  each.forEach((e, k) => ok(e > 1e-3, `footfall ${k} plays (${e.toExponential(2)})`));
+  times.forEach((t, k) => ok(rms(d, at(t + 0.5), at(t + 0.68)) < 0.05 * each[k], `footfall ${k} ends before the next`));
+  for (let k = 1; k < each.length; k++) ok(Math.abs(each[k] - each[k - 1]) > 0.05 * each[k], `footfalls ${k - 1} and ${k} differ: ${each[k - 1].toExponential(2)} ${each[k].toExponential(2)}`);
+  const walk = await stepsAt([0.1], { steps: stepTape([0.5]) });
+  const run = await stepsAt([0.1], { steps: stepTape([0.5]) }, true);
+  ok(rms(run, 0, at(0.6)) > 1.2 * rms(walk, 0, at(0.6)), 'a running step is louder');
+});
+
+// how much of a sound lies above and below: brightness as the share of its sample-to-sample change
+const bright = (d) => {
+  let [a, b] = [0, 0];
+  for (let i = 1; i < d.length; i++) (a += (d[i] - d[i - 1]) ** 2), (b += d[i] ** 2);
+  return Math.sqrt(a / b);
+};
+test('cosmos: deep snow is duller than packed, planks knock low', async () => {
+  const steps = stepTape([0.5, 0.5, 0.5, 0.5]);
+  const on = async (ground) => bright((await offline(1.6, (c) => { for (let k = 0; k < 1; k++) c.step({ ground }); }, null, { steps })).buf.getChannelData(0));
+  const [deep, packed, wood] = [await on('deep'), await on('packed'), await on('wood')];
+  ok(deep < 0.8 * packed, `deep ${deep.toFixed(3)}, packed ${packed.toFixed(3)}`);
+  ok(wood < 0.8 * packed, `wood ${wood.toFixed(3)}, packed ${packed.toFixed(3)}`);
+});
+
+test('cosmos: off the snow a boot rings like metal, ice longest, with hardly a crunch', async () => {
+  const on = async (ground, level = 0.5) => (await offline(1.2, (c) => c.step({ ground }), null, { steps: stepTape([level]) })).buf.getChannelData(0);
+  for (const ground of ['metal', 'wood', 'stone', 'ice']) {
+    const [full, bare] = [await on(ground), await on(ground, 0)];
+    ok(rms(bare, 0, at(0.3)) > 0.6 * rms(full, 0, at(0.3)), `${ground}: mostly the ring`);
+    const [hit, tail] = [rms(bare, 0, at(0.05)), rms(bare, at(0.08), at(0.16))];
+    ok(tail > 0.12 * hit, `${ground} rings on: ${(tail / hit).toFixed(2)}`);
+  }
+  const long = async (g) => rms(await on(g, 0), at(0.2), at(0.35));
+  ok((await long('ice')) > 1.3 * (await long('stone')), 'the sheet carries it');
+});
+
+test('cosmos: paused, it falls silent, and comes back as it was', async () => {
+  const run = (o) => offline(4, (c) => (c.surface(true), c.weather({ wind: 1, gust: 1 })), o);
+  const [on, off] = [await run(null), await run({ t: 2, run: (c) => c.pause(true) })];
+  const late = (q) => rms(q.buf.getChannelData(0), at(2.6), at(3.8));
+  ok(late(on) > 1e-3 && late(off) < 1e-5, `${late(on).toExponential(1)} then ${late(off).toExponential(1)}`);
+  const back = await run({ t: 1, run: (c) => (c.pause(true), c.pause(false)) });
+  ok(late(back) > 0.5 * late(on), 'back again');
+});
+
+test('cosmos: no two steps sound alike, even from one recording', async () => {
+  const d = await stepsAt([0.1, 1.1, 2.1, 3.1], { steps: stepTape([0.5]) });
+  const b = [0.1, 1.1, 2.1, 3.1].map((t) => bright(d.slice(at(t), at(t + 0.5))));
+  for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) ok(Math.abs(b[i] - b[j]) > 0.004 * b[i], `${b.map((v) => v.toFixed(4))}`);
+});
+
+test('cosmos: the recorded footsteps hold well over a hundred steps', async () => {
+  const bytes = await (await fetch('/Assets/Sounds/snow-steps.mp3')).arrayBuffer();
+  const buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+  const s = stepSlices(buf);
+  ok(s.length >= 100, `${s.length} steps`);
+  ok(s.every(([a, b]) => b - a >= 0.08 && b - a <= 0.45), 'each a single step long');
+});
+
+test('cosmos: a fire crackles beside you, softer far off, and stops with the ground', async () => {
+  const burn = (level) => (c) => {
+    c.surface(true);
+    c.weather({ wind: 0, gust: 0 });
+    c.fire(level);
+  };
+  const loud = async (level) => rms((await offline(3, burn(level), { t: 1.5, run: (c) => c.fire(level) }, { seed: 5 })).buf.getChannelData(0), 44100, 88200);
+  const [none, far, near] = [await loud(0), await loud(0.3), await loud(1)];
+  ok(near > 1.5 * none && near > far && far > none, [none, far, near].map((v) => v.toFixed(5)).join());
+  const { buf } = await offline(3, burn(1), { t: 1, run: (c) => c.surface(false) }, { seed: 5 });
+  ok(rms(buf.getChannelData(0), 44100 * 2, 44100 * 3) < 1e-3, 'quiet after');
+});
+
+// eleven seconds of the lake, asked four times a second
+async function lake(level, weight = 0) {
+  const ctx = new OfflineAudioContext(1, at(11), 44100);
+  const c = createCosmos(ctx, ctx.destination, { seed: 3 });
+  c.surface(true);
+  c.weather({ wind: 0, gust: 0 });
+  for (let t = 0.25; t < 10; t += 0.25) ctx.suspend(t).then(() => (c.ice(level, weight), ctx.resume()));
+  return (await ctx.startRendering()).getChannelData(0);
+}
+test('cosmos: the lake ice groans and pings near it, silent far off, and cracks under steps', async () => {
+  const [far, near, trod] = [await lake(0), await lake(1), await lake(1, 1)];
+  const loudest = (d) => Math.max(...Array.from({ length: 20 }, (_, k) => rms(d, at(0.5 * k + 0.5), at(0.5 * k + 1))));
+  const ice = loudest(near.map((v, i) => v - far[i]));
+  ok(ice > 0.5 * loudest(far), `ice ${ice.toExponential(2)} over ${loudest(far).toExponential(2)}`);
+  let n = 0;
+  for (let i = 0; i < near.length; i++) n += Math.abs(trod[i] - near[i]);
+  ok(n > 1, 'steps add cracks');
+});
+
+test('cosmos: a stick snaps', async () => {
+  const { buf } = await offline(1, (c) => ok(c.snap()));
+  ok(rms(buf.getChannelData(0), 0, 8000) > 1e-3 && rms(buf.getChannelData(0), 35000) < 1e-3);
+});
+
+// some seconds on the ground with call(c) four times a second
+async function outside(seconds, call) {
+  const ctx = new OfflineAudioContext(1, at(seconds + 1), 44100);
+  let wrong = null;
+  const c = createCosmos(ctx, ctx.destination, { seed: 4 });
+  c.surface(true);
+  c.weather({ wind: 0, gust: 0 });
+  for (let t = 0.25; t < seconds; t += 0.25) ctx.suspend(t).then(() => {
+    try {
+      call(c, t);
+    } catch (e) {
+      wrong ??= e;
+    }
+    ctx.resume();
+  });
+  const d = (await ctx.startRendering()).getChannelData(0);
+  if (wrong) throw wrong;
+  return d;
+}
+const beyond = (d, quiet) => rms(d.map((v, i) => v - quiet[i]));
+
+test('cosmos: trees creak and crack in a strong wind, and the mountains answer', async () => {
+  const [quiet, breeze, open, wood] = await Promise.all([outside(16, () => {}), outside(16, (c) => c.wild({ wind: 0.1, wood: 1 })), outside(16, (c) => c.wild({ wind: 0.9, wood: 0 })), outside(16, (c) => c.wild({ wind: 0.9, wood: 1 }))]);
+  ok(beyond(open, quiet) > 1e-3, `mountains ${beyond(open, quiet)}`);
+  ok(beyond(wood, quiet) > 1.2 * beyond(open, quiet), `wood ${beyond(wood, quiet)}, open ${beyond(open, quiet)}`);
+  ok(beyond(breeze, quiet) < beyond(wood, quiet), 'calmer in a breeze');
+});
+
+test('cosmos: the lift rattles as it runs, and the cave hums and drips', async () => {
+  const [quiet, stood, runs, cave] = await Promise.all([outside(5, () => {}), outside(5, (c) => c.mine({})), outside(5, (c) => c.mine({ pace: 1 })), outside(5, (c) => c.mine({ below: 1 }))]);
+  eq(beyond(stood, quiet), 0, 'silent above');
+  ok(beyond(runs, quiet) > 3e-3 && beyond(cave, quiet) > 1e-3, `${beyond(runs, quiet)}, ${beyond(cave, quiet)}`);
+  const dug = await outside(5, (c) => c.mine({ dug: 1 }));
+  ok(beyond(dug, quiet) > 5e-4, `timber and tubes in a tunnel ${beyond(dug, quiet)}`);
+  const { buf } = await offline(1, (c) => ok(c.lift('go') && c.lift('stop')));
+  ok(rms(buf.getChannelData(0), 0, 20000) > 3e-3);
 });

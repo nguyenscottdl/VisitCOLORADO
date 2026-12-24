@@ -1,4 +1,4 @@
-// VisitCOLORADO hub: the five doors below the map
+// VisitCOLORADO hub: the six doors below the map
 
 import { PLACES } from './geo.js';
 import { C } from '../ascii/palettes.js';

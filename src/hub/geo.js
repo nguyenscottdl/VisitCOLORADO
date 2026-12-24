@@ -1,4 +1,4 @@
-// VisitCOLORADO hub: the five places, the highways and the map projection
+// VisitCOLORADO hub: the six places, the highways and the map projection
 
 // The map's data area: the whole state plus a rim
 export const REGION = { lat0: 36.8, lat1: 41.2, lon0: -109.3, lon1: -101.8 };
@@ -6,14 +6,14 @@ export const REGION = { lat0: 36.8, lat1: 41.2, lon0: -109.3, lon1: -101.8 };
 /* Colorado's border (a lat/lon rectangle), drawn dotted. */
 export const STATE = { lat0: 37, lat1: 41, lon0: -109.05, lon1: -102.05 };
 
-// The five sites, at their real positions
+// The six sites, at their real positions
 export const PLACES = [
   {
     id: 'rocky', name: 'Rocky Mountains', href: 'RockyMountains.html', lat: 40.255, lon: -105.615, code: 'VC—01', side: 'l', vert: 'm',
     line: 'Field guide: live conditions, trail news, routes and a walk-through in 3D.',
   },
   {
-    id: 'denver', name: 'Denver', href: 'Denver.html', lat: 39.739, lon: -104.99, code: 'VC—02', side: 'r', vert: 'm',
+    id: 'denver', name: 'Denver', href: 'Denver.html', lat: 39.739, lon: -104.99, code: 'VC—02', side: 'r', vert: 'u',
     line: 'The Mile High City in blocks: places, weather and air, traffic, news.',
   },
   {
@@ -27,6 +27,10 @@ export const PLACES = [
   {
     id: 'aspen', name: 'Aspen', href: 'Aspen.html', lat: 39.191, lon: -106.818, code: 'VC—05', side: 'l', vert: 'm',
     line: 'An opera house for records: a vinyl library and the Maroon Bells.',
+  },
+  {
+    id: 'redrocks', name: 'Red Rocks', href: 'RedRocks.html', lat: 39.665, lon: -105.206, code: 'VC—06', side: 'l', vert: 'd',
+    line: 'An amphitheatre between two red rocks: the geology, the history and a night out.',
   },
 ];
 

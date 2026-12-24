@@ -71,6 +71,7 @@ export default defineConfig({
         aspen: resolve(root, 'Aspen.html'),
         denver: resolve(root, 'Denver.html'),
         pikes: resolve(root, 'PikesPeak.html'),
+        redrocks: resolve(root, 'RedRocks.html'),
         terminal: resolve(root, 'Terminal.html'),
       },
     },

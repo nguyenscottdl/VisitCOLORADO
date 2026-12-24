@@ -50,6 +50,7 @@ export async function initWeather() {
   const body = document.getElementById('weatherBody');
   const tkTemp = document.getElementById('tkTemp');
   const tkAir = document.getElementById('tkAir');
+  const tkWind = document.getElementById('tkWind');
   const tkSun = document.getElementById('tkSun');
   const tkSunLabel = document.getElementById('tkSunLabel');
   let wx = null;
@@ -105,6 +106,7 @@ export async function initWeather() {
       body.innerHTML = `<p class="dn-muted">The sky over Denver could not be read just now. Try the <a href="https://forecast.weather.gov/MapClick.php?lat=${LAT}&lon=${LON}" target="_blank" rel="noopener noreferrer">National Weather Service forecast ↗</a>.</p>`;
       if (tkTemp) tkTemp.textContent = '--';
       if (tkAir) tkAir.textContent = '--';
+      if (tkWind) tkWind.textContent = '--';
       return;
     }
     const cur = wx.current;
@@ -154,6 +156,7 @@ export async function initWeather() {
 
     if (tkTemp) tkTemp.textContent = `${temp(cur.temperature_2m)}${unitLabel()} · ${label}`;
     if (tkAir) tkAir.textContent = band ? `${Math.round(aqi)} · ${band[1]}` : '--';
+    if (tkWind) tkWind.textContent = `${speed(cur.wind_speed_10m)} ${compass(cur.wind_direction_10m)}`;
     if (tkSun) {
       // the next sun event in Denver
       const now = denverTime(); // "HH:MM", 24 h, so strings compare in order

@@ -198,7 +198,7 @@
   }
 }
 
-/* ---------- the five places ---------- */
+/* ---------- the six places ---------- */
 
 .vc-places {
   position: absolute;
@@ -747,7 +747,7 @@
   }
 }
 
-/* ---------- the five doors ---------- */
+/* ---------- the six doors ---------- */
 
 .vc-doors {
   position: relative;
@@ -781,7 +781,7 @@
 
 .vc-doors__list {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 20px;
   margin: 0;
   padding: 0;
@@ -789,11 +789,11 @@
 }
 
 .vc-doors__list > li {
-  grid-column: span 2;
+  grid-column: span 3;
 }
 
 .vc-doors__list > li:nth-child(-n + 2) {
-  grid-column: span 3;
+  grid-column: span 6;
 }
 
 .vc-door {

@@ -7,6 +7,8 @@ export const TAPES = {
   loop: 'terminal-background-loop.mp3',
   click: 'click.mp3',
   planet: 'planet-background.mp3',
+  blizzard: 'blizzard.mp3',
+  steps: 'snow-steps.mp3',
 };
 
 // gains per tape (measured RMS: loop 0.015, start-up 0.019; click peak 0.22)

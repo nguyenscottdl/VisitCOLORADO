@@ -25,7 +25,7 @@ test('labels of Pikes Peak and Colorado Springs do not overlap, and every label 
     try {
       const q = (id) => doc.querySelector(`.vc-place[data-id="${id}"] .vc-place__name`).getBoundingClientRect();
       ok(!overlap(q('pikes'), q('springs')), `Pikes and Springs labels overlap @${W}`);
-      for (const id of ['rocky', 'denver', 'springs', 'pikes', 'aspen']) {
+      for (const id of ['rocky', 'denver', 'springs', 'pikes', 'aspen', 'redrocks']) {
         const r = q(id);
         ok(r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H, `${id} label off screen @${W}: ${Math.round(r.left)}–${Math.round(r.right)}`);
       }
@@ -35,11 +35,29 @@ test('labels of Pikes Peak and Colorado Springs do not overlap, and every label 
   }
 });
 
-test('five markers are links to the sites, in tab order', async () => {
+test('the Red Rocks label clears Denver, Pikes Peak and their dots', async () => {
+  for (const [W, H] of [[375, 812], [1280, 800]]) {
+    const { frame, doc } = await hub(W, H);
+    try {
+      const name = (id) => doc.querySelector(`.vc-place[data-id="${id}"] .vc-place__name`).getBoundingClientRect();
+      const dot = (id) => doc.querySelector(`.vc-place[data-id="${id}"] .vc-place__dot`).getBoundingClientRect();
+      const rr = name('redrocks');
+      for (const id of ['denver', 'pikes', 'rocky']) {
+        ok(!overlap(rr, name(id)), `Red Rocks and ${id} labels overlap @${W}`);
+        ok(!overlap(rr, dot(id)), `Red Rocks label covers the ${id} dot @${W}`);
+        ok(!overlap(name(id), dot('redrocks')), `${id} label covers the Red Rocks dot @${W}`);
+      }
+    } finally {
+      frame.remove();
+    }
+  }
+});
+
+test('every marker is a link to its site, in tab order', async () => {
   const { frame, doc } = await hub(1280, 800);
   try {
     const links = [...doc.querySelectorAll('.vc-place')];
-    eq(links.map((a) => a.getAttribute('href')).join(), 'RockyMountains.html,Denver.html,ColoradoSprings.html,PikesPeak.html,Aspen.html');
+    eq(links.map((a) => a.getAttribute('href')).join(), 'RockyMountains.html,Denver.html,ColoradoSprings.html,PikesPeak.html,Aspen.html,RedRocks.html');
     ok(links.every((a) => a.tabIndex === 0), 'every marker is in the tab order');
   } finally {
     frame.remove();
@@ -98,7 +116,7 @@ test('perch points sit on top of each name label, flipped labels included', asyn
       hero.append(layer);
       const hr = hero.getBoundingClientRect();
       // Known spots as fractions of the hero; Denver sits 20 px from the right edge.
-      const spots = { rocky: [0.3, 0.2], denver: [hr.width - 20, 0.4 * hr.height], springs: [0.6, 0.62], pikes: [0.45, 0.75], aspen: [0.15, 0.5] };
+      const spots = { rocky: [0.3, 0.2], denver: [hr.width - 20, 0.4 * hr.height], springs: [0.6, 0.62], pikes: [0.45, 0.75], aspen: [0.15, 0.5], redrocks: [0.4, 0.45] };
       const toPx = (lat, lon) => {
         const p = PLACES.find((q) => q.lat === lat && q.lon === lon);
         const [x, y] = spots[p.id];

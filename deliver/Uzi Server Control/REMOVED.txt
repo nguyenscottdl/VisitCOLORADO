@@ -1,0 +1,11 @@
+Removed from the project: Uzi Server Control now runs inside the Terminal (run uzi.bat).
+Delete these if an older copy has them:
+
+UziServerControl.html
+src/uzi.js
+src/uzi/api.js
+src/uzi/panels.js
+src/uzi/scene.js
+src/styles/uzi.css
+
+vite.config.js: no uzi entry (back to the committed file).

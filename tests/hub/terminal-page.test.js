@@ -224,12 +224,108 @@ test('page: the CRT refresh bar rolls down the screen, and rests with reduced mo
   }
 });
 
+// A gate inside the page: answers the account calls so no test reaches a real cluster
+const FAKE_GATE = `<script>
+(() => {
+  const real = window.fetch.bind(window);
+  const users = { darkxwolf17: { pass: 'test-admin-pass-1', role: 'admin' } };
+  const tokens = {};
+  const reply = (o) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+  window.fetch = async (url, init = {}) => {
+    const u = new URL(String(url), document.baseURI);
+    if (u.port !== '7070') return real(url, init);
+    const body = init.body ? JSON.parse(init.body) : {};
+    const who = tokens[String(init.headers?.authorization || '').slice(7)];
+    if (u.pathname === '/api/login') {
+      const x = users[body.user];
+      if (!x || x.pass !== body.pass) return reply({ ok: false, reason: 'bad-login' });
+      const token = 'page' + Math.random().toString(36).slice(2) + 'x'.repeat(30);
+      tokens[token] = { user: body.user, role: x.role };
+      return reply({ ok: true, token, ...tokens[token] });
+    }
+    if (u.pathname === '/api/me') return reply(who ? { ok: true, ...who } : { ok: false, reason: 'no-session' });
+    if (u.pathname === '/api/state') {
+      if (!who) return reply({ ok: false, reason: 'no-session' });
+      const k = { name: 'desktop-worker', ready: true };
+      const sv = (id, name) => ({ id, name, status: 'ready', players: 0, max: 16, probeMs: 2, replicas: 1, kubelet: k, pod: { name: id, ip: '10.244.1.9', restarts: 0 } });
+      return reply({ online: true, api: true, apiAge: 0, now: Date.now(), gate: { pod: 'uzi-gate-page' }, kubelet: { online: true, ready: 4, total: 4 },
+        servers: [sv('made-in-heaven', 'Made in Heaven'), sv('epitaph', 'Epitaph'), sv('c-moon', 'C-Moon'), sv('holy-diver', 'Holy Diver')], players: [], events: [], host: null });
+    }
+    return reply({ ok: false, reason: 'bad-request' });
+  };
+})();
+</script>`;
+
+// The terminal with the fake gate, logged in as the admin
+async function loggedIn(run) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const had = sessionStorage.getItem('vc-term-session');
+  sessionStorage.removeItem('vc-term-session');
+  const html = (await (await fetch('/Terminal.html', { cache: 'no-store' })).text()).replace('<head>', `<head><base href="/">${FAKE_GATE}`).replace('<html', '<html data-quick');
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:900px;height:560px;border:0';
+  f.srcdoc = html;
+  document.body.append(f);
+  const until = async (fn, ms = 8000) => {
+    for (let i = 0; i < ms / 50; i++) {
+      const v = fn();
+      if (v) return v;
+      await wait(50);
+    }
+    return fn();
+  };
+  const doc = () => f.contentDocument;
+  const w = () => f.contentWindow;
+  try {
+    ok(await until(() => doc()?.querySelector('#termLogin')), 'the terminal loads');
+    const type = (sel, v) => {
+      const el = doc().querySelector(sel);
+      el.value = v;
+      el.dispatchEvent(new (w().Event)('input', { bubbles: true }));
+    };
+    const key = (target, k) => (typeof target === 'string' ? doc().querySelector(target) : target).dispatchEvent(new (w().KeyboardEvent)('keydown', { key: k, bubbles: true, cancelable: true }));
+    const logText = () => doc().querySelector('.term-log').textContent;
+    key('#termLogin', 'Enter');
+    type('#termUser', 'darkxwolf17');
+    key('#termUser', 'Enter');
+    type('#termPass', 'test-admin-pass-1');
+    key('#termPass', 'Enter');
+    ok(await until(() => !doc().querySelector('#termCmd').disabled), logText());
+    await run({ doc, w, until, wait, type, key, logText });
+  } finally {
+    f.remove();
+    if (had === null) sessionStorage.removeItem('vc-term-session');
+    else sessionStorage.setItem('vc-term-session', had);
+  }
+}
+
+test('page: run uzi.bat opens Uzi Server Control inside the terminal; Esc comes back to the same page', () =>
+  loggedIn(async ({ doc, w, until, wait, type, key, logText }) => {
+    w().__samePage = 'yes';
+    type('#termCmd', 'run uzi.bat');
+    key('#termCmd', 'Enter');
+    const app = await until(() => doc().querySelector('.term-uzi'));
+    ok(app, `the app opens: ${logText()}`);
+    eq(doc().activeElement, app, 'the app has the keys');
+    ok(await until(() => /Uzi Server Control open/.test(logText())), logText());
+    ok(!doc().querySelector('.term-game'), 'no overlay page: it draws in the CRT');
+    await wait(1200);
+    key(app, 'ArrowDown');
+    ok(await until(() => /Epitaph: READY, 0\/16 players/.test(logText())), logText());
+    key(app, 'Escape');
+    ok(await until(() => !doc().querySelector('.term-uzi') && /uzi\.bat: Uzi Server Control closed/.test(logText())), logText());
+    eq(doc().activeElement, doc().querySelector('#termCmd'), 'back at the prompt');
+    eq(w().__samePage, 'yes', 'no reload, no page change');
+  }));
+
 test('page: ls lists the home folder; run cyn.bat opens the singularity and Esc closes it', async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const had = sessionStorage.getItem('vc-term-session');
+  sessionStorage.removeItem('vc-term-session');
+  const html = (await (await fetch('/Terminal.html', { cache: 'no-store' })).text()).replace('<head>', `<head><base href="/">${FAKE_GATE}`).replace('<html', '<html data-quick');
   const f = document.createElement('iframe');
   f.style.cssText = 'width:800px;height:500px;border:0';
-  f.src = '/Terminal.html?capture&quick';
+  f.srcdoc = html;
   document.body.append(f);
   const until = async (fn, ms = 8000) => {
     for (let i = 0; i < ms / 50; i++) {
@@ -242,7 +338,7 @@ test('page: ls lists the home folder; run cyn.bat opens the singularity and Esc 
   try {
     const doc = () => f.contentDocument;
     const w = () => f.contentWindow;
-    ok(await until(() => doc()?.querySelector('#termCmd') && doc().querySelector('.term-log')), 'the terminal loads');
+    ok(await until(() => doc()?.querySelector('#termLogin') && doc().querySelector('.term-log')), 'the terminal loads');
     const type = (sel, v) => {
       const el = doc().querySelector(sel);
       el.value = v;
@@ -250,12 +346,14 @@ test('page: ls lists the home folder; run cyn.bat opens the singularity and Esc 
     };
     const key = (sel, k) => doc().querySelector(sel).dispatchEvent(new (w().KeyboardEvent)('keydown', { key: k, bubbles: true, cancelable: true }));
     const logText = () => doc().querySelector('.term-log').textContent;
-    if (doc().querySelector('#termCmd').disabled) {
-      type('#termUser', 'darkxwolf17');
-      key('#termUser', 'Enter');
-      type('#termPass', 'copper9');
-      key('#termPass', 'Enter');
-    }
+    eq(doc().activeElement, doc().querySelector('#termLogin'), 'the menu waits on LOG IN');
+    key('#termLogin', 'Enter');
+    type('#termUser', 'darkxwolf17');
+    key('#termUser', 'Enter');
+    type('#termPass', 'test-admin-pass-1');
+    key('#termPass', 'Enter');
+    ok(await until(() => !doc().querySelector('#termCmd').disabled), logText());
+    ok(/ACCESS GRANTED · WELCOME, DARKXWOLF17/.test(logText()), logText());
     type('#termCmd', 'ls');
     key('#termCmd', 'Enter');
     ok(await until(() => /cyn\.bat/.test(logText())), logText());
@@ -311,7 +409,7 @@ async function gated(run) {
   }
 }
 
-test('page: power gate, boot, then the login', () =>
+test('page: power gate, boot, then the accounts menu', () =>
   gated(async ({ doc, until, press, status }) => {
     ok(/press any key or click to power on/i.test(status()), status());
     ok(!doc().querySelector('#termUser'), 'no login before the power is on');
@@ -324,9 +422,10 @@ test('page: power gate, boot, then the login', () =>
     ok(/booting/i.test(status()), 'a held key does not skip the boot');
     ok(!doc().querySelector('#termUser'), 'no login during the boot');
     const skip = press('y');
-    const user = await until(() => doc().querySelector('#termUser'));
-    ok(user, 'a second key skips to the login');
-    eq(doc().activeElement, user, 'the login has focus');
+    const menu = await until(() => doc().querySelector('#termLogin'));
+    ok(menu, 'a second key skips to the menu');
+    eq(doc().activeElement, menu, 'LOG IN has focus');
+    const user = doc().querySelector('#termUser');
     ok(!doc().querySelector('.term-boot'), 'the boot status is gone');
     ok(skip.defaultPrevented, 'the skipping key is used up');
     eq(user.value, '', 'the skipping key never reaches the login');
@@ -344,7 +443,7 @@ test('page: power gate ignores the bottom bar', () =>
     ok(!doc().querySelector('#termUser'), 'no login');
   }));
 
-test('page: quick opens straight on the login', async () => {
+test('page: quick opens straight on the accounts menu', async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const f = document.createElement('iframe');
   f.style.cssText = 'width:800px;height:500px;border:0';
@@ -354,9 +453,10 @@ test('page: quick opens straight on the login', async () => {
     let field = null;
     for (let i = 0; i < 80 && !field; i++) {
       await wait(50);
-      field = f.contentDocument?.querySelector('#termUser');
+      field = f.contentDocument?.querySelector('#termLogin');
     }
-    ok(field, 'the login is there');
+    ok(field, 'the menu is there');
+    ok(f.contentDocument.querySelector('#termRegister'), 'with REGISTER');
     ok(!f.contentDocument.querySelector('.term-boot'), 'no power gate');
   } finally {
     f.remove();

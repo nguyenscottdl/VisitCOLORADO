@@ -5,7 +5,7 @@ export const LISTING = 'Assets/Terminal.json';
 export const LIST_FILE = 'files.txt';
 
 // Files that ship with the site, so they list on any server
-export const SHIPPED = ['readme.txt', 'cyn.bat'];
+export const SHIPPED = ['readme.txt', 'cyn.bat', 'uzi.bat'];
 
 const DEPTH = 3;
 const MAX = 300;

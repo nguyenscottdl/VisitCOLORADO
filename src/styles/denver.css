@@ -1278,82 +1278,6 @@ html.dn[data-theme='night'] {
 
 /* ---------- BLK-03 · Traffic ---------- */
 
-.dn-flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 7px 12px;
-  border-left: 4px solid var(--warn);
-  background: rgba(var(--ink-rgb), 0.06);
-  color: var(--ink);
-}
-
-.dn-flag span {
-  font-weight: 700;
-  color: var(--warn);
-}
-
-.dn-when {
-  margin: 10px 0 6px;
-}
-
-.dn-roads {
-  border-top: 1px solid var(--line-strong);
-}
-
-.dn-road {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas:
-    'name bar level'
-    'where bar level';
-  align-items: center;
-  gap: 0 14px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.dn-road__name {
-  grid-area: name;
-  font-family: var(--dn-serif);
-  font-weight: 700;
-  font-size: 21px;
-  line-height: 1.15;
-}
-
-.dn-road__where {
-  grid-area: where;
-  font-size: 13.5px;
-  color: var(--graphite);
-}
-
-.dn-road__bar {
-  grid-area: bar;
-  font-size: 12px;
-  letter-spacing: 0.05em;
-  color: var(--live);
-}
-
-.dn-road[data-level='1'] .dn-road__bar {
-  color: var(--aspen-ink);
-}
-
-.dn-road[data-level='2'] .dn-road__bar,
-.dn-road[data-level='3'] .dn-road__bar {
-  color: var(--warn);
-}
-
-.dn-road__level {
-  grid-area: level;
-  min-width: 9ch;
-  text-align: right;
-}
-
-.dn-road[data-level='3'] .dn-road__level {
-  font-weight: 700;
-}
-
 .dn-note {
   margin-top: 14px;
   font-size: 14.5px;
@@ -1598,18 +1522,6 @@ html.dn[data-theme='night'] {
 
   .dn-map {
     padding: 8px;
-  }
-
-  .dn-road {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'name level'
-      'where where'
-      'bar bar';
-  }
-
-  .dn-road__bar {
-    margin-top: 4px;
   }
 
   .dn-wx__days li {

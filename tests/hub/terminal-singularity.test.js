@@ -1,5 +1,10 @@
+import { mountLinkLabel } from '../../src/terminal/link-label.js';
 import { test, ok, eq, near } from './run.js';
-import { trace, clumps } from '../../src/terminal/hole.js';
+import { trace, clumps, SHAPE } from '../../src/terminal/hole.js';
+import { pinAt, DESCENT } from '../../src/world/descent.js';
+import { gst } from '../../src/terminal/gst.js';
+import { weatherAt, seedOf, describe } from '../../src/world/weather.js';
+import { dayTime, emAt } from '../../src/world/sky.js';
 import { openSingularity } from '../../src/terminal/singularity.js';
 import { BURST_U } from '../../src/terminal/eras.js';
 import { INTRO } from '../../src/terminal/intro.js';
@@ -428,6 +433,1499 @@ test('singularity: a mixer opened inside the view keeps its own wheel and presse
     range.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 }));
     v.debug.renderAt(100);
     ok(v.debug.state.phase !== 'done', `the opening is not skipped: ${v.debug.state.phase}`);
+  } finally {
+    await shut(v);
+  }
+});
+
+// a descent view resting on 3050
+const below = (opts = {}) => view({ era: 1, where: () => 'Epitaph', ...opts });
+const meanLum = (s) => {
+  let L = 0;
+  for (let i = 0; i < s.w * s.h; i++) L += lum(s.data, i);
+  return L / (s.w * s.h);
+};
+const visibleButtons = (v) => [...v.el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]') && getComputedStyle(b).visibility !== 'hidden');
+const live = (v) => [...v.el.querySelectorAll('[aria-live]')].map((n) => n.textContent).join(' | ');
+
+test('descend: the button shows only resting on 3050 after the opening, and says offline without a server', async () => {
+  let name = 'Epitaph';
+  const { v } = await below({ where: () => name });
+  try {
+    ok(await until(() => !v.debug.button.hidden), 'shown on 3050');
+    eq(v.debug.button.textContent, 'DESCEND');
+    eq(v.debug.button.getAttribute('aria-label'), 'Descend to Copper 9 (Epitaph server)');
+    key(v.el, 'ArrowRight');
+    ok(await until(() => v.debug.button.hidden), 'hidden on the way to 3090');
+    v.debug.seek(1);
+    ok(await until(() => !v.debug.button.hidden), 'back on 3050');
+    name = null;
+    ok(await until(() => v.debug.button.textContent === 'OFFLINE · NOWHERE TO LAND'), v.debug.button.textContent);
+    eq(v.debug.button.getAttribute('aria-disabled'), 'true');
+    v.debug.button.click();
+    await tick(50);
+    eq(v.debug.mode, 'orbit', 'offline goes nowhere');
+  } finally {
+    await shut(v);
+  }
+  const w = (await below({ intro: true })).v;
+  try {
+    w.debug.renderAt(500);
+    eq(w.debug.button.hidden, true, 'hidden during the opening');
+    w.debug.renderAt(INTRO.end * 1000 + 500);
+    eq(w.debug.button.hidden, false, 'shown once it has played');
+  } finally {
+    await shut(w);
+  }
+});
+
+test('descend: pressing it dives in the ASCII look, hands over in the storm and lands with the title', async () => {
+  const a = (await below({ ascii: true, weatherClock: () => CARD_AT })).v;
+  const ascii = (value) => window.dispatchEvent(new CustomEvent('rm:setting', { detail: { id: 'ascii', value } }));
+  try {
+    a.debug.renderAt(0);
+    await a.debug.descend();
+    eq(a.debug.mode, 'descent');
+    eq(a.el.querySelector('.term-game__veil'), null, 'nothing laid over the dive');
+    a.debug.descendAt(2);
+    const fa = a.debug.screen().data;
+    ascii(false);
+    a.debug.descendAt(2);
+    const fb = a.debug.screen().data;
+    ascii(true);
+    ok(pixelDiff(fa, fb) > 1000, 'the dive follows the switch');
+    eq(a.debug.title, `COPPER 9 / 3050 / ${gst(new Date(CARD_AT * 1000))}`);
+    a.debug.descendAt(5);
+    ok(meanLum(a.debug.screen()) > 30 && meanLum(a.debug.screen()) < 200, `storm ${meanLum(a.debug.screen())}`);
+    a.debug.descendAt(DESCENT.end);
+    eq(a.debug.mode, 'surface');
+    const s = a.debug.screen();
+    ok(meanLum(s) > 40 && meanLum(s) < 230, `town ${meanLum(s)}`);
+    const title = a.el.querySelector('.term-game__place');
+    eq(title.querySelector('.term-game__planet').textContent, 'COPPER 9');
+    eq(title.querySelector('.term-game__year').textContent, '3050');
+    eq(getComputedStyle(title).opacity, '1');
+    ok(overWhite(getComputedStyle(title)) >= 4.5, `title contrast ${overWhite(getComputedStyle(title))}`);
+    eq(a.el.querySelector('.term-compass').hidden, true, 'compass hidden');
+    eq(getComputedStyle(a.el.querySelector('.term-compass')).display, 'none');
+    eq(a.debug.button.hidden, true, 'button hidden');
+    ok(live(a).includes('Landed on Copper 9, Epitaph server. W A S D or the arrow keys walk, click to hold the mouse and look, hold the right button to look closer, M opens the map, 1 opens the wheel of lights and survival, H empties your hand, Escape pauses.'), live(a));
+    ok(live(a).includes('Weather: '), `the weather is told once: ${live(a)}`);
+  } finally {
+    await shut(a);
+  }
+});
+
+test('descend: Escape skips to the surface, then pauses; the menu goes back to orbit on 3050; Escape closes there', async () => {
+  const { v } = await below();
+  try {
+    await v.debug.descend();
+    key(v.el, 'Escape');
+    eq(v.debug.mode, 'surface', 'skipped');
+    key(v.el, 'Escape');
+    eq(v.debug.mode, 'surface', 'paused on the ground');
+    v.el.querySelector('.term-pause__orbit').click();
+    eq(v.debug.mode, 'return');
+    key(v.el, 'Escape');
+    eq(await within(v.closed, 100), 'timeout', 'Escape on the way up does not close');
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    eq(v.debug.era().stop, '3050');
+    eq(v.el.querySelector('.term-compass').hidden, false, 'compass back');
+    ok(await until(() => !v.debug.button.hidden), 'button back');
+    eq(getComputedStyle(v.el.querySelector('.term-game__place')).opacity, '0', 'title gone');
+    key(v.el, 'Escape');
+    eq(await within(v.closed), null, 'closes from orbit');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: D presses it; arrows, zoom keys and the wheel do nothing below orbit', async () => {
+  const { v } = await below();
+  try {
+    ok(await until(() => !v.debug.button.hidden));
+    ok(key(v.el, 'D').defaultPrevented, 'D is taken');
+    // the first press may wait for the ground's textures
+    ok(await until(() => v.debug.mode === 'descent', 20000), v.debug.mode);
+    const try3 = () => {
+      const target = v.debug.state.target;
+      for (const k of ['ArrowRight', 'ArrowLeft', '+', '-', '0']) ok(key(v.el, k).defaultPrevented, `${k} swallowed`);
+      const w = new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true });
+      v.el.dispatchEvent(w);
+      ok(w.defaultPrevented, 'wheel swallowed');
+      eq(v.debug.era().target, 1, 'no era change');
+      eq(v.debug.state.target, target, 'no zoom');
+    };
+    try3();
+    key(v.el, 'Escape');
+    ok(await until(() => v.debug.mode === 'surface', 20000), v.debug.mode);
+    try3();
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: a second press during the dive starts nothing new', async () => {
+  const { v } = await below();
+  try {
+    await Promise.all([v.debug.descend(), v.debug.descend()]);
+    eq(v.debug.presses, 1, 'one descent while the world loads');
+    v.debug.descendAt(2);
+    v.debug.button.click();
+    key(v.el, 'd');
+    await v.debug.descend();
+    eq(v.debug.presses, 1, 'none during the dive');
+    eq(v.debug.mode, 'descent');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: reduced motion fades to a still town and draws no more while you stand', async () => {
+  const { v } = await below({ reduced: true, weatherClock: () => 500 });
+  try {
+    ok(await until(() => !v.debug.button.hidden));
+    eq(getComputedStyle(v.debug.button).animationName, 'none', 'no bob');
+    await v.debug.descend();
+    ok(await until(() => v.debug.mode === 'surface', 3000), v.debug.mode);
+    await tick(100);
+    const d1 = v.debug.draws;
+    await tick(400);
+    eq(v.debug.draws, d1, 'settled');
+    v.debug.descendAt(DESCENT.end);
+    const a = v.debug.screen().data;
+    v.debug.descendAt(20);
+    eq(pixelDiff(a, v.debug.screen().data), 0, 'snow stands still');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: Tab skips hidden buttons', async () => {
+  const { v } = await view({ era: 3, where: () => 'Epitaph', openMixer: () => {} });
+  try {
+    await tick(50);
+    eq(v.debug.button.hidden, true);
+    v.el.querySelector('.term-game__close').focus();
+    for (let i = 0; i < 12; i++) {
+      const was = document.activeElement;
+      key(was, 'Tab');
+      ok(document.activeElement !== was && document.activeElement !== v.debug.button, `Tab ${i} moved on from ${was.className} to ${document.activeElement.className}`);
+    }
+  } finally {
+    await shut(v);
+  }
+  const { v: w } = await below({ openMixer: () => {} });
+  try {
+    await w.debug.descend();
+    key(w.el, 'Escape');
+    eq(w.debug.mode, 'surface');
+    const can = visibleButtons(w);
+    eq(can.map((b) => b.className).join(), 'term-game__mix mono,term-game__close mono');
+    w.el.querySelector('.term-game__close').focus();
+    for (let i = 0; i < 6; i++) {
+      const was = document.activeElement;
+      key(was, 'Tab');
+      ok(can.includes(document.activeElement) && document.activeElement !== was, `Tab ${i} went to ${document.activeElement?.className}`);
+    }
+  } finally {
+    await shut(w);
+  }
+});
+
+test('descend: resize mid-descent', async () => {
+  const { v } = await below();
+  try {
+    await v.debug.descend();
+    v.debug.descendAt(7);
+    v.debug.resize(200, 320);
+    const s = v.debug.screen();
+    eq(`${s.w}×${s.h}`, '200×320');
+    ok(meanLum(s) > 40, `not black: ${meanLum(s)}`);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: the link dropping keeps the title; back in orbit the button says offline', async () => {
+  let name = 'Epitaph';
+  const { v } = await below({ where: () => name, weatherClock: () => CARD_AT });
+  try {
+    await v.debug.descend();
+    name = null;
+    v.debug.descendAt(DESCENT.end);
+    eq(v.debug.mode, 'surface');
+    eq(v.debug.title, `COPPER 9 / 3050 / ${gst(new Date(CARD_AT * 1000))}`);
+    upToOrbit(v);
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    ok(await until(() => !v.debug.button.hidden && v.debug.button.textContent === 'OFFLINE · NOWHERE TO LAND'), v.debug.button.textContent);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: the mixer at the surface keeps its keys; the ASCII switch applies below and in orbit', async () => {
+  let open = false;
+  const { v } = await below({ ascii: true, openMixer: () => {}, mixerOpen: () => open, weatherClock: () => 500 });
+  const ascii = (value) => window.dispatchEvent(new CustomEvent('rm:setting', { detail: { id: 'ascii', value } }));
+  try {
+    await v.debug.descend();
+    v.debug.descendAt(DESCENT.end);
+    const a = v.debug.screen().data;
+    ascii(false);
+    v.debug.descendAt(DESCENT.end);
+    ok(pixelDiff(a, v.debug.screen().data) > 1000, 'the flight down follows the switch');
+    ascii(true);
+    open = true;
+    key(v.el, 'Escape');
+    eq(v.debug.mode, 'surface', 'Escape belongs to the mixer');
+    ok(!key(v.el, 'Tab').defaultPrevented, 'so does Tab');
+    open = false;
+    upToOrbit(v);
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    eq(v.debug.ascii, true);
+    v.debug.renderAt(0);
+    const on = v.debug.screen().data;
+    ascii(false);
+    v.debug.renderAt(0);
+    ok(pixelDiff(on, v.debug.screen().data) > 1000, 'the switch applies in orbit');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: a world that fails to build keeps the view in orbit and says so', async () => {
+  const world = {
+    createTown() {
+      throw new Error('no town');
+    },
+    createClouds: () => ({ render() {}, dispose() {} }),
+  };
+  const { v } = await below({ world });
+  try {
+    await v.debug.descend();
+    ok(live(v).includes('The surface could not be drawn.'), live(v));
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    ok(await until(() => !v.debug.button.hidden), 'the button stays');
+  } finally {
+    v.close();
+    eq(await within(v.closed), null, 'closes cleanly');
+  }
+});
+
+// a stand-in world that grows, counting what was asked of it
+const growing = (seen, rests = 3, ready = Promise.resolve()) => ({
+  async growTown(T, r, o, rest) {
+    seen.grown = (seen.grown ?? 0) + 1;
+    for (let i = 0; i < rests; i++) await rest();
+    seen.done = true;
+    return { ready, trunks: null, hearths: [], wood: [], stats: {}, setSize() {}, render() {}, print() {}, dither() {}, fire() {}, dispose: () => (seen.gone = true) };
+  },
+  createClouds: () => ({ render() {}, dispose() {} }),
+});
+
+test('descend: the ground is made ready while the ship rests on 3050', async () => {
+  const seen = {};
+  const { v } = await below({ world: growing(seen) });
+  try {
+    ok(await until(() => seen.done), 'built before anyone pressed');
+    eq(v.debug.mode, 'orbit');
+    await v.debug.descend();
+    eq(v.debug.mode, 'descent');
+    eq(seen.grown, 1, 'built once');
+  } finally {
+    await shut(v);
+  }
+  ok(seen.gone, 'and put away');
+});
+
+test('descend: nothing is made while there is nowhere to land', async () => {
+  const seen = {};
+  const { v } = await below({ world: growing(seen), where: () => null });
+  try {
+    await tick(300);
+    eq(seen.grown, undefined);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: pressed too soon, it dives at once and waits inside the storm until the ground is there', async () => {
+  const seen = {};
+  let go;
+  const { v } = await below({ world: growing(seen, 3, new Promise((r) => (go = r))) });
+  try {
+    ok(await until(() => !v.debug.button.hidden), 'the button shows');
+    const pressed = v.debug.descend();
+    eq(v.debug.mode, 'descent', 'at once');
+    v.debug.descendAt(9);
+    ok(await until(() => v.debug.waiting, 2000), 'held in the storm');
+    key(v.el, 'Escape');
+    eq(v.debug.mode, 'descent', 'nowhere to skip to yet');
+    go();
+    await pressed;
+    eq(v.debug.mode, 'surface', 'the skip is kept');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: the sound goes dive, surface wind, then the drone again back in orbit', async () => {
+  const ctx = new OfflineAudioContext(2, 44100, 44100);
+  const { v } = await below({ audio: () => ({ AC: ctx, out: ctx.destination }) });
+  try {
+    ok(await until(() => v.debug.audio === 'on'), 'sound on');
+    eq(v.debug.sound, 'orbit');
+    await v.debug.descend();
+    ok(await until(() => v.debug.sound === 'dive'), `dive: ${v.debug.sound}`);
+    key(v.el, 'Escape');
+    ok(await until(() => v.debug.sound === 'surface'), `surface: ${v.debug.sound}`);
+    upToOrbit(v);
+    ok(await until(() => v.debug.mode === 'orbit' && v.debug.sound === 'orbit'), `orbit: ${v.debug.mode} ${v.debug.sound}`);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: the surface asks for the asset pack, sized for the screen', async () => {
+  const [a, b] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js')]);
+  const asked = [];
+  const world = {
+    planTown: a.planTown,
+    createClouds: b.createClouds,
+    createTown(T, r, o) {
+      asked.push(o);
+      return a.createTown(T, r, { ...o, kit: o.kit ? '/Assets/World/' : null });
+    },
+  };
+  const { v } = await below({ world });
+  try {
+    await v.debug.descend();
+    ok(await until(() => asked.length > 0), 'the town was built');
+    eq(asked[0].kit, true, 'with the pack');
+    eq(typeof asked[0].small, 'boolean', 'sized for the screen');
+  } finally {
+    await shut(v);
+  }
+});
+
+// a rendering's band below about 100 Hz, where the entry roar lives and the surface wind does not
+function lowBand(d, rate = 44100) {
+  const a = 1 - Math.exp((-2 * Math.PI * 100) / rate);
+  const y = [0, 0, 0, 0];
+  const out = new Float32Array(d.length);
+  for (let i = 0; i < d.length; i++) {
+    let x = d[i];
+    for (let k = 0; k < 4; k++) x = y[k] += a * (x - y[k]);
+    out[i] = x;
+  }
+  return out;
+}
+const rmsOf = (d, a, b) => {
+  let s = 0;
+  for (let i = a; i < b; i++) s += d[i] * d[i];
+  return Math.sqrt(s / Math.max(1, b - a));
+};
+// lands on the planet with sound on, then renders what the first 6 s would sound like
+async function landingSound(opts, skip) {
+  const ctx = new OfflineAudioContext(2, 44100 * 6, 44100);
+  const { v } = await below({ audio: () => ({ AC: ctx, out: ctx.destination }), ...opts });
+  try {
+    ok(await until(() => v.debug.audio === 'on'), 'sound on');
+    await v.debug.descend();
+    if (skip) {
+      ok(await until(() => v.debug.sound === 'dive'), `dive: ${v.debug.sound}`);
+      key(v.el, 'Escape');
+    }
+    ok(await until(() => v.debug.mode === 'surface' && v.debug.sound === 'surface'), `${v.debug.mode} ${v.debug.sound}`);
+    const low = lowBand((await ctx.startRendering()).getChannelData(0));
+    return rmsOf(low, 4.2 * 44100, 5 * 44100);
+  } finally {
+    await shut(v);
+  }
+}
+
+test('descend: Escape during the dive lands without the entry roar', async () => {
+  const roar = await landingSound({}, true);
+  ok(roar < 1e-2, `low band at 4.2–5 s ${roar.toExponential(2)} (the surface wind alone is about 4e-3, the roar about 4e-2)`);
+});
+
+test('descend: reduced motion lands without the dive sound', async () => {
+  const roar = await landingSound({ reduced: true }, false);
+  ok(roar < 1e-2, `low band at 4.2–5 s ${roar.toExponential(2)} (the surface wind alone is about 4e-3, the roar about 4e-2)`);
+});
+
+// a view standing on Copper 9, its walking stepped by hand
+async function onSurface(opts = {}) {
+  const { v } = await below({ weatherClock: () => 1234, ...opts });
+  await v.debug.descend();
+  key(v.el, 'Escape');
+  v.debug.manual = true;
+  return v;
+}
+// presses or lets go of a key by its code
+const hold = (v, code, down = true) => {
+  const e = new KeyboardEvent(down ? 'keydown' : 'keyup', { key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code, code, bubbles: true, cancelable: true });
+  v.el.dispatchEvent(e);
+  return e;
+};
+// pauses on the ground and picks back to orbit from the menu
+const upToOrbit = (v) => {
+  key(v.el, 'Escape');
+  v.el.querySelector('.term-pause__orbit').click();
+};
+// how far you walk across the ground in ms of hand-stepped time
+const walkFor = (v, ms) => {
+  const a = [...v.debug.walker.pos];
+  v.debug.advance(ms);
+  const b = v.debug.walker.pos;
+  return Math.hypot(b[0] - a[0], b[2] - a[2]);
+};
+
+test('surface: the pin stands on the projected landing spot and hides when the compass moves', async () => {
+  const { v } = await below();
+  try {
+    ok(await until(() => !v.debug.button.hidden), 'shown on 3050');
+    v.debug.renderAt(0);
+    const { w, h } = v.debug.size;
+    const tx = w >= h ? SHAPE.tanX.wide : SHAPE.tanX.tall;
+    const want = pinAt(v.debug.cam, [tx, (tx * h) / w], w, h);
+    const at = v.debug.pin;
+    ok(want && at, 'the landing spot faces the camera');
+    near(at[0], want.x, 0.5, 'x');
+    near(at[1], want.y, 0.5, 'y');
+    const pin = v.debug.button.closest('.term-pin');
+    const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(pin.style.transform);
+    near(+m[1], want.x, 0.5, 'drawn x');
+    near(+m[2], want.y, 0.5, 'drawn y');
+    key(v.el, 'ArrowRight');
+    ok(await until(() => v.debug.button.hidden && pin.hidden), 'hidden while the compass moves');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: holding W for a second walks about 1.5 m; the arrows walk and turn; keys do nothing during the descent', async () => {
+  const v = await onSurface();
+  try {
+    const p0 = [...v.debug.walker.pos];
+    ok(hold(v, 'KeyW').defaultPrevented, 'W is taken');
+    v.debug.advance(1000);
+    hold(v, 'KeyW', false);
+    v.debug.advance(500);
+    const p1 = v.debug.walker.pos;
+    const d = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+    ok(d > 1.35 && d < 1.65, `walked ${d.toFixed(3)} m`);
+    ok(p1[2] < p0[2] - 1.3, 'forward is north from the landing spot');
+    const yaw = v.debug.walker.yaw;
+    ok(hold(v, 'ArrowRight').defaultPrevented, 'ArrowRight is taken');
+    v.debug.advance(500);
+    hold(v, 'ArrowRight', false);
+    near(v.debug.walker.yaw, yaw - 0.9, 0.05, 'ArrowRight turns right');
+    hold(v, 'ArrowUp');
+    ok(walkFor(v, 1000) > 1.2, 'ArrowUp walks');
+    hold(v, 'ArrowUp', false);
+    eq(v.debug.era().target, 1, 'no era change');
+  } finally {
+    await shut(v);
+  }
+  const { v: w } = await below({ weatherClock: () => 1234 });
+  try {
+    await w.debug.descend();
+    w.debug.manual = true;
+    hold(w, 'KeyW');
+    hold(w, 'ArrowUp');
+    w.debug.descendAt(DESCENT.end);
+    eq(w.debug.mode, 'surface');
+    eq(walkFor(w, 500), 0, 'keys held through the descent do nothing');
+  } finally {
+    await shut(w);
+  }
+});
+
+test('surface: the mixer opening, a blur or leaving the surface stops walking, and nothing sticks', async () => {
+  let open = false;
+  const v = await onSurface({ openMixer: () => {}, mixerOpen: () => open });
+  try {
+    hold(v, 'KeyW');
+    ok(walkFor(v, 300) > 0.2, 'walking');
+    open = true;
+    walkFor(v, 400);
+    ok(walkFor(v, 500) < 0.01, 'the mixer stops you');
+    open = false;
+    ok(walkFor(v, 500) < 0.01, 'W does not stick once the mixer closes');
+    hold(v, 'KeyW');
+    ok(walkFor(v, 300) > 0.2, 'walking again');
+    window.dispatchEvent(new Event('blur'));
+    walkFor(v, 400);
+    ok(walkFor(v, 500) < 0.01, 'a blur stops you');
+    key(v.el, 'Escape');
+    hold(v, 'KeyW');
+    ok(walkFor(v, 300) > 0.2, 'walking after resuming');
+    key(v.el, 'Escape');
+    v.el.querySelector('.term-pause__orbit').click();
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    await v.debug.descend();
+    key(v.el, 'Escape');
+    eq(v.debug.mode, 'surface');
+    eq(v.debug.paused, false, 'not paused on the next visit');
+    eq(walkFor(v, 500), 0, 'W held when you left does not walk you on the next visit');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: a drag looks around; a touch on the left is a stick that walks', async () => {
+  const v = await onSurface();
+  const r = v.el.getBoundingClientRect();
+  const ptr = (type, x, y, more = {}) => v.el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'mouse', bubbles: true, cancelable: true, clientX: r.left + x, clientY: r.top + y, ...more }));
+  try {
+    const yaw = v.debug.walker.yaw;
+    const pitch = v.debug.walker.pitch;
+    ptr('pointerdown', r.width * 0.7, r.height * 0.5, { buttons: 1 });
+    ptr('pointermove', r.width * 0.7 + 60, r.height * 0.5 - 20, { buttons: 1 });
+    ptr('pointerup', r.width * 0.7 + 60, r.height * 0.5 - 20);
+    near(v.debug.walker.yaw, yaw - 0.3, 1e-6, 'dragging right 60 px turns right');
+    near(v.debug.walker.pitch, pitch + 0.1, 1e-6, 'dragging up looks up');
+    const stick = v.el.querySelector('.term-stick');
+    eq(stick.hidden, true, 'no stick until a touch');
+    const t = { pointerId: 9, pointerType: 'touch' };
+    ptr('pointerdown', r.width * 0.2, r.height * 0.7, t);
+    eq(stick.hidden, false, 'the stick shows under the thumb');
+    ptr('pointermove', r.width * 0.2, r.height * 0.7 - 50, t);
+    const d = walkFor(v, 1000);
+    ptr('pointerup', r.width * 0.2, r.height * 0.7 - 50, t);
+    ok(d > 1.1, `the stick walked ${d.toFixed(2)} m`);
+    eq(stick.hidden, true, 'the stick goes with the thumb');
+    near(v.debug.walker.yaw, yaw - 0.3, 1e-6, 'the stick does not turn you');
+  } finally {
+    await shut(v);
+  }
+});
+
+// a rendering's band above about 700 Hz, where the footstep crunch lives and the surface wind mostly does not
+function highBand(d, rate = 44100) {
+  const rc = 1 / (2 * Math.PI * 700);
+  const a = rc / (rc + 1 / rate);
+  let x = d;
+  for (let k = 0; k < 4; k++) {
+    const out = new Float32Array(x.length);
+    let py = 0;
+    let px = 0;
+    for (let i = 0; i < x.length; i++) {
+      py = a * (py + x[i] - px);
+      px = x[i];
+      out[i] = py;
+    }
+    x = out;
+  }
+  return x;
+}
+// lands with sound on, lets the pod's own noise die away, then walks or stands for 2 s; how loud that is
+async function stepSound(walk, tapes = {}) {
+  const LATE = 4;
+  const ctx = new OfflineAudioContext(2, (LATE + 1) * 44100, 44100);
+  const v = await onSurface({ audio: () => ({ AC: ctx, out: ctx.destination, ...tapes }) });
+  try {
+    ok(await until(() => v.debug.audio === 'on' && v.debug.sound === 'surface'), 'sound on');
+    let wrong = null;
+    ctx.suspend(LATE).then(() => {
+      try {
+        if (walk) hold(v, 'KeyW');
+        v.debug.advance(2000);
+        hold(v, 'KeyW', false);
+      } catch (e) {
+        wrong = e;
+      }
+      ctx.resume();
+    });
+    const high = highBand((await ctx.startRendering()).getChannelData(0));
+    if (wrong) throw wrong;
+    return { prints: v.debug.prints, footsteps: v.debug.footsteps, crunch: rmsOf(high, LATE * 44100, (LATE + 0.2) * 44100) };
+  } finally {
+    await shut(v);
+  }
+}
+
+test('surface: footfalls leave prints and make the footstep sound', async () => {
+  // a silent wind tape, so only the steps are heard
+  const calm = { blizzard: new AudioBuffer({ numberOfChannels: 1, length: 44100, sampleRate: 44100 }) };
+  const still = await stepSound(false, calm);
+  const walked = await stepSound(true, calm);
+  eq(still.prints, 0, 'no prints standing still');
+  ok(walked.prints >= 3, `${walked.prints} prints`);
+  eq(walked.footsteps, walked.prints, 'a crunch for each print');
+  ok(walked.crunch > 3 * still.crunch, `crunch band ${walked.crunch.toExponential(2)} walking vs ${still.crunch.toExponential(2)} standing`);
+});
+
+test('surface: blizzard and footsteps tapes from the page take over from the made-up wind and crunch', async () => {
+  const quiet = new AudioBuffer({ numberOfChannels: 1, length: 44100, sampleRate: 44100 });
+  const made = await stepSound(true);
+  const taped = await stepSound(true, { blizzard: quiet, steps: quiet });
+  ok(taped.footsteps >= 3, `${taped.footsteps} footfalls`);
+  ok(taped.crunch < 0.2 * made.crunch, `silent tapes leave no crunch: ${taped.crunch.toExponential(2)} vs ${made.crunch.toExponential(2)}`);
+});
+
+// stands in for the browser's pointer lock on the view; browserFrees() is the browser letting go on Escape
+function fakeLock(v) {
+  let held = null;
+  const calls = { asked: 0, freed: 0 };
+  const change = () => document.dispatchEvent(new Event('pointerlockchange'));
+  v.el.requestPointerLock = function () {
+    calls.asked++;
+    held = this;
+    change();
+    return Promise.resolve();
+  };
+  Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => held });
+  document.exitPointerLock = () => {
+    calls.freed++;
+    if (held) {
+      held = null;
+      change();
+    }
+  };
+  return {
+    calls,
+    browserFrees() {
+      held = null;
+      change();
+    },
+    undo() {
+      delete v.el.requestPointerLock;
+      delete document.pointerLockElement;
+      delete document.exitPointerLock;
+    },
+  };
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('surface: a click holds the mouse and moving it looks; a touch never holds it', async () => {
+  const v = await onSurface();
+  const lock = fakeLock(v);
+  const r = v.el.getBoundingClientRect();
+  const ptr = (type, more = {}) => v.el.dispatchEvent(new PointerEvent(type, { pointerId: 3, pointerType: 'mouse', bubbles: true, cancelable: true, clientX: r.left + r.width * 0.6, clientY: r.top + r.height * 0.5, ...more }));
+  try {
+    const touch = { pointerId: 4, pointerType: 'touch', clientX: r.left + r.width * 0.8 };
+    ptr('pointerdown', touch);
+    ptr('pointerup', touch);
+    eq(lock.calls.asked, 0, 'a touch never holds the mouse');
+    ptr('pointerdown', { buttons: 1 });
+    ptr('pointerup');
+    eq(lock.calls.asked, 1, 'a click asks for the mouse');
+    eq(document.pointerLockElement, v.el, 'held by the view');
+    const yaw = v.debug.walker.yaw;
+    const pitch = v.debug.walker.pitch;
+    ptr('pointermove', { movementX: 60, movementY: -20 });
+    near(v.debug.walker.yaw, yaw - 0.3, 1e-6, 'moving right 60 px turns right, no button held');
+    near(v.debug.walker.pitch, pitch + 0.1, 1e-6, 'moving up looks up');
+    ptr('pointermove', { movementX: 5, movementY: 0 });
+    ptr('pointermove', { movementX: 700, movementY: -500 });
+    ptr('pointermove', { movementX: 5, movementY: 0 });
+    near(v.debug.walker.yaw, yaw - 0.35, 1e-6, 'a wild jump from the browser is ignored');
+    ptr('pointerdown', { buttons: 1 });
+    ptr('pointerup');
+    eq(lock.calls.asked, 1, 'a click while held asks nothing more');
+    lock.browserFrees();
+    ptr('pointermove', { movementX: 60, movementY: 0 });
+    near(v.debug.walker.yaw, yaw - 0.35, 1e-6, 'once free, moving the mouse does not look');
+  } finally {
+    lock.undo();
+    await shut(v);
+  }
+});
+
+test('surface: Escape pauses and again resumes; nothing walks while paused', async () => {
+  const v = await onSurface();
+  const lock = fakeLock(v);
+  const menu = v.el.querySelector('.term-pause');
+  const r = v.el.getBoundingClientRect();
+  const click = () => {
+    const o = { pointerId: 3, pointerType: 'mouse', bubbles: true, cancelable: true, clientX: r.left + r.width * 0.6, clientY: r.top + r.height * 0.5 };
+    v.el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+    v.el.dispatchEvent(new PointerEvent('pointerup', o));
+  };
+  try {
+    eq(menu.hidden, true, 'no menu while walking');
+    click();
+    key(v.el, 'Escape');
+    eq(document.pointerLockElement, null, 'lets the mouse go');
+    eq(`${menu.hidden} ${v.debug.paused} ${v.debug.mode}`, 'false true surface', 'paused on the ground');
+    eq(document.activeElement, menu.querySelector('.term-pause__resume'), 'resume has focus');
+    ok(!/tomorrow|wheel|esc/i.test(menu.textContent), menu.textContent);
+    hold(v, 'KeyW');
+    const [sky, hour] = [v.debug.sky, v.debug.daylight];
+    eq(walkFor(v, 400), 0, 'no walking while paused');
+    await wait(1100);
+    eq(`${v.debug.sky} ${v.debug.daylight}`, `${sky} ${hour}`, 'and the sky stands still');
+    await wait(350);
+    key(v.el, 'Escape');
+    eq(`${menu.hidden} ${v.debug.paused}`, 'true false', 'Escape resumes');
+    click();
+    lock.browserFrees();
+    eq(menu.hidden, false, 'the browser letting go pauses');
+    key(v.el, 'Escape');
+    eq(menu.hidden, false, 'the same Escape just after does not resume');
+    menu.querySelector('.term-pause__resume').click();
+    eq(menu.hidden, true, 'resume hides the menu');
+    eq(document.pointerLockElement, v.el, 'and holds the mouse again');
+  } finally {
+    lock.undo();
+    await shut(v);
+  }
+});
+
+test('surface: the pause menu goes back to orbit or leaves; leaving fullscreen pauses', async () => {
+  let full = null;
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+  const v = await onSurface();
+  const menu = v.el.querySelector('.term-pause');
+  try {
+    full = v.el;
+    document.dispatchEvent(new Event('fullscreenchange'));
+    full = null;
+    document.dispatchEvent(new Event('fullscreenchange'));
+    eq(await within(v.closed, 100), 'timeout', 'still open');
+    eq(menu.hidden, false, 'paused instead');
+    menu.querySelector('.term-pause__orbit').click();
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    eq(menu.hidden, true, 'menu gone in orbit');
+    await v.debug.descend();
+    key(v.el, 'Escape');
+    key(v.el, 'Escape');
+    menu.querySelector('.term-pause__leave').click();
+    eq(await within(v.closed), null, 'leave closes');
+  } finally {
+    delete document.fullscreenElement;
+    await shut(v);
+  }
+});
+
+test('surface: a blur or closing the view lets the mouse go', async () => {
+  const v = await onSurface();
+  const lock = fakeLock(v);
+  const r = v.el.getBoundingClientRect();
+  const click = () => {
+    const o = { pointerId: 3, pointerType: 'mouse', bubbles: true, cancelable: true, clientX: r.left + r.width * 0.6, clientY: r.top + r.height * 0.5 };
+    v.el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+    v.el.dispatchEvent(new PointerEvent('pointerup', o));
+  };
+  try {
+    click();
+    window.dispatchEvent(new Event('blur'));
+    eq(document.pointerLockElement, null, 'a blur lets go');
+    eq(v.debug.paused, true, 'and pauses');
+    click();
+    eq(v.debug.paused, false, 'a click on the view resumes');
+    eq(document.pointerLockElement, v.el, 'and holds again');
+    v.close();
+    eq(document.pointerLockElement, null, 'closing lets go');
+  } finally {
+    lock.undo();
+    await shut(v);
+  }
+});
+
+// what the sky circles read for a weather
+const degrees = (t) => `${Math.round(t) < 0 ? '−' : ''}${Math.abs(Math.round(t))}°`;
+const reads = (out, w) => out.textContent.includes(degrees(w.temp)) && out.textContent.includes(`${Math.round(w.wind)}m/s`);
+const SKY = '.term-hud__sky';
+
+test('surface: the readout shows the weather from the clock, only on the ground', async () => {
+  const v = await onSurface();
+  const out = v.el.querySelector(SKY);
+  try {
+    v.debug.advance(16);
+    const hud = out.closest('.term-hud');
+    eq(hud.hidden, false);
+    eq(hud.getAttribute('aria-hidden'), 'true');
+    ok(reads(out, weatherAt(1234, seedOf('Epitaph'))), out.textContent);
+    for (const o of v.el.querySelectorAll('.term-o')) {
+      const c = overWhite(getComputedStyle(o));
+      ok(c >= 4.5, `${o.dataset.of} contrast ${c.toFixed(2)}`);
+      const [r, g, b] = rgba(getComputedStyle(o).color);
+      ok(Math.max(r, g, b) - Math.min(r, g, b) < 30, `${o.dataset.of} is neutral: ${[r, g, b]}`);
+    }
+    eq(v.debug.weather.name, weatherAt(1234, seedOf('Epitaph')).name);
+    upToOrbit(v);
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    eq(hud.hidden, true, 'gone in orbit');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the title fades 4 s after landing, or at the first step', async () => {
+  const v = await onSurface();
+  const title = v.el.querySelector('.term-game__place');
+  try {
+    eq(getComputedStyle(title).opacity, '1');
+    v.debug.advance(3000);
+    ok(+title.style.opacity > 0.99, `at 3 s ${title.style.opacity}`);
+    v.debug.advance(2000);
+    eq(+title.style.opacity, 0, 'gone by 5 s');
+  } finally {
+    await shut(v);
+  }
+  const w = await onSurface();
+  const t2 = w.el.querySelector('.term-game__place');
+  try {
+    hold(w, 'KeyW');
+    w.debug.advance(1500);
+    eq(+t2.style.opacity, 0, 'gone soon after the first step');
+  } finally {
+    await shut(w);
+  }
+});
+
+test('surface: reduced motion still walks, without the head bob', async () => {
+  const v = await onSurface({ reduced: true });
+  try {
+    hold(v, 'KeyW');
+    let bob = 0;
+    for (let i = 0; i < 60; i++) {
+      v.debug.advance(16);
+      bob = Math.max(bob, Math.abs(v.debug.walker.bob));
+    }
+    hold(v, 'KeyW', false);
+    ok(v.debug.walker.pos[2] < -0.8, `walked to z ${v.debug.walker.pos[2].toFixed(2)}`);
+    eq(bob, 0, 'no bob');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: resizing while walking keeps your place', async () => {
+  const v = await onSurface();
+  try {
+    hold(v, 'KeyW');
+    v.debug.advance(500);
+    const p = [...v.debug.walker.pos];
+    const yaw = v.debug.walker.yaw;
+    v.debug.resize(200, 320);
+    eq(`${v.debug.walker.pos[0]},${v.debug.walker.pos[2]}`, `${p[0]},${p[2]}`, 'same place');
+    eq(v.debug.walker.yaw, yaw, 'same heading');
+    const s = v.debug.screen();
+    eq(`${s.w}×${s.h}`, '200×320');
+    ok(meanLum(s) > 40, `not black: ${meanLum(s)}`);
+    ok(walkFor(v, 200) > 0.2, 'still walking');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the link dropping keeps you walking there; back in orbit the pin says offline', async () => {
+  let name = 'Epitaph';
+  const v = await onSurface({ where: () => name });
+  const out = v.el.querySelector(SKY);
+  try {
+    hold(v, 'KeyW');
+    v.debug.advance(300);
+    name = null;
+    ok(walkFor(v, 300) > 0.3, 'still walking');
+    eq(v.debug.mode, 'surface');
+    ok(reads(out, weatherAt(1234, seedOf('Epitaph'))), 'the readout keeps going');
+    hold(v, 'KeyW', false);
+    upToOrbit(v);
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    ok(await until(() => !v.debug.button.hidden && v.debug.button.textContent === 'OFFLINE · NOWHERE TO LAND'), v.debug.button.textContent);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the readout clears the buttons and the connection line', async () => {
+  const v = await onSurface();
+  const label = mountLinkLabel(v.el, { subscribe: (f) => (f({ status: 'connected', server: { name: 'Epitaph' } }), () => {}) });
+  try {
+    v.debug.advance(16);
+    const out = v.el.querySelector(SKY).getBoundingClientRect();
+    ok(out.width > 0, 'readout shown');
+    for (const sel of ['.term-game__tag', '.term-game__mix', '.term-game__close', '.term-game__link']) {
+      const e = v.el.querySelector(sel);
+      if (!e || e.hidden || !e.textContent.trim()) continue;
+      const r = e.getBoundingClientRect();
+      const apart = out.bottom <= r.top || out.top >= r.bottom || out.right <= r.left || out.left >= r.right;
+      ok(apart, `readout ${Math.round(out.top)}–${Math.round(out.bottom)} overlaps ${sel} ${Math.round(r.top)}–${Math.round(r.bottom)}`);
+    }
+  } finally {
+    label.dispose();
+    await shut(v);
+  }
+});
+
+test('surface: the connection line stays readable over snow, and goes back to bare text in orbit', async () => {
+  const v = await onSurface();
+  const label = mountLinkLabel(v.el, { subscribe: (f) => (f({ status: 'connected', server: { name: 'Epitaph' } }), () => {}) });
+  try {
+    v.debug.advance(16);
+    const c = overWhite(getComputedStyle(label.el));
+    ok(c >= 4.5, `contrast over white ${c.toFixed(2)}`);
+    upToOrbit(v);
+    ok(await until(() => v.debug.mode === 'orbit'), v.debug.mode);
+    eq(rgba(getComputedStyle(label.el).backgroundColor)[3] ?? 1, 0, 'no backing over space');
+  } finally {
+    label.dispose();
+    await shut(v);
+  }
+});
+
+// 2026-12-17 01:46:40 UTC, a fixed moment for the title card's clock
+const CARD_AT = 1797472000;
+
+test('descend: the title card is COPPER 9, the year and the Galactic Standard Time, big and bold', async () => {
+  let at = CARD_AT;
+  const { v } = await below({ weatherClock: () => at });
+  try {
+    await v.debug.descend();
+    v.debug.descendAt(DESCENT.end);
+    eq(v.debug.mode, 'surface');
+    const card = v.el.querySelector('.term-game__place');
+    const lines = [...card.children].map((e) => [e.className, e.textContent]);
+    eq(JSON.stringify(lines), JSON.stringify([['term-game__planet', 'COPPER 9'], ['term-game__year', '3050'], ['term-game__gst', gst(new Date(CARD_AT * 1000))]]), 'only these three lines');
+    const px = (e) => parseFloat(getComputedStyle(e).fontSize);
+    const [planet, year, time] = card.children;
+    for (const e of card.children) {
+      const s = getComputedStyle(e);
+      ok(+s.fontWeight >= 700, `${e.className} bold: ${s.fontWeight}`);
+      const c = overWhite({ color: s.color, backgroundColor: getComputedStyle(card).backgroundColor });
+      ok(c >= 4.5, `${e.className} contrast over white ${c.toFixed(2)}`);
+      ok(e.scrollWidth <= e.clientWidth + 1, `${e.className} not cut off`);
+    }
+    ok(px(planet) >= 40, `COPPER 9 is big: ${px(planet)} px`);
+    ok(px(planet) >= 2 * px(year) && px(year) > px(time) * 1.2, `sizes step down: ${px(planet)} / ${px(year)} / ${px(time)}`);
+    const r = card.getBoundingClientRect();
+    const f = v.el.getBoundingClientRect();
+    ok(r.left >= f.left - 0.5 && r.right <= f.right + 0.5, `card inside the view: ${r.left}–${r.right} in ${f.left}–${f.right}`);
+    at += 7;
+    v.debug.advance(16);
+    eq(time.textContent, gst(new Date(at * 1000)), 'the clock ticks while the card shows');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: on a 375 px phone the title card still fits, nothing cut off', async () => {
+  const { v } = await below({ weatherClock: () => CARD_AT });
+  try {
+    await v.debug.descend();
+    v.debug.descendAt(DESCENT.end);
+    v.el.style.width = '375px';
+    const card = v.el.querySelector('.term-game__place');
+    for (const e of card.children) ok(e.scrollWidth <= e.clientWidth + 1, `${e.className} not cut off: ${e.scrollWidth} in ${e.clientWidth}`);
+    ok(parseFloat(getComputedStyle(card.children[0]).fontSize) >= 32, `COPPER 9 still big: ${getComputedStyle(card.children[0]).fontSize}`);
+    ok(card.getBoundingClientRect().right <= v.el.getBoundingClientRect().right + 0.5, 'card inside the phone view');
+  } finally {
+    v.el.style.width = '';
+    await shut(v);
+  }
+});
+
+test('descend: the surface is the mountain valley, and lands on the flat snow when the land fails to load', async () => {
+  const [a, b, c, w] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js'), import('../../src/world/walk.js')]);
+  const valley = await c.loadLand('/Assets/World/land/');
+  const built = [];
+  const world = (land) => ({
+    planTown: a.planTown,
+    createClouds: b.createClouds,
+    get land() {
+      return land();
+    },
+    createTown(T, r, o) {
+      built.push(o.land ?? null);
+      return a.createTown(T, r, { ...o, kit: null });
+    },
+  });
+  for (const [name, load, want] of [
+    ['the valley', () => Promise.resolve(valley), valley],
+    ['no land', () => Promise.reject(new Error('no land')), null],
+  ]) {
+    const v = await onSurface({ world: world(load), reduced: true });
+    try {
+      eq(v.debug.mode, 'surface', name);
+      ok(built.at(-1) === want, `${name}: the town is built ${want ? 'on the land' : 'on the flat snow'}`);
+      hold(v, 'KeyW');
+      hold(v, 'ShiftLeft');
+      v.debug.advance(8000);
+      hold(v, 'KeyW', false);
+      hold(v, 'ShiftLeft', false);
+      const p = v.debug.walker.pos;
+      ok(p[2] < -25, `${name}: ran north to z ${p[2].toFixed(1)}`);
+      ok(Math.abs(valley.height(p[0], p[2]) - w.groundHeight(p[0], p[2])) > 0.2, 'the land and the flat snow differ here');
+      const ground = want ? valley.height(p[0], p[2]) : w.groundHeight(p[0], p[2]);
+      near(p[1] - ground, w.WALK.eye, 0.02, `${name}: the eye over the ground`);
+    } finally {
+      await shut(v);
+    }
+  }
+});
+
+test('descend: in the valley the walker bumps into the town\'s tree trunks', async () => {
+  const [a, b, c, w] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js'), import('../../src/world/walk.js')]);
+  const valley = await c.loadLand('/Assets/World/land/');
+  const [sx, sz] = [0, 0];
+  const trunk = { i: 0, x: sx - 0.1, z: sz - 4, r: 0.4 };
+  let asked = 0;
+  const trunks = { count: 1, near: (x, z, r) => (asked++, Math.hypot(trunk.x - x, trunk.z - z) <= r ? [trunk] : []) };
+  const world = {
+    planTown: a.planTown,
+    createClouds: b.createClouds,
+    land: Promise.resolve(valley),
+    createTown(T, r, o) {
+      const town = a.createTown(T, r, { ...o, kit: null });
+      return new Proxy(town, { get: (t, k) => (k === 'trunks' ? trunks : t[k]) });
+    },
+  };
+  const v = await onSurface({ world, reduced: true });
+  try {
+    hold(v, 'KeyW');
+    for (let i = 0; i < 60; i++) {
+      v.debug.advance(100);
+      const p = v.debug.walker.pos;
+      ok(Math.hypot(p[0] - trunk.x, p[2] - trunk.z) >= trunk.r + w.WALK.radius - 1e-6, `in the trunk at ${p[0].toFixed(2)}, ${p[2].toFixed(2)}`);
+    }
+    hold(v, 'KeyW', false);
+    ok(asked > 0, 'the walker asked for the trunks near it');
+  } finally {
+    await shut(v);
+  }
+});
+
+test("surface: ' opens the dev panel; its presets and time slider steer the sky", async () => {
+  const v = await onSurface();
+  try {
+    const dev = () => v.el.querySelector('.term-dev');
+    const readout = () => v.el.querySelector(SKY).textContent;
+    ok(dev()?.hidden, 'shut at first');
+    const live = readout();
+    near(v.debug.time, dayTime(1234), 1e-9);
+    key(v.el, "'");
+    ok(!dev().hidden && !v.debug.paused, 'open, and not paused');
+    dev().querySelector('[data-weather="whiteout"]').click();
+    v.debug.advance(16);
+    ok(readout().startsWith('−47°'), `whiteout: ${readout()}`);
+    const slider = dev().querySelector('input[type="range"]');
+    slider.value = '360';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    near(v.debug.time, 0.25, 1e-9);
+    ok(dev().textContent.includes('06:00'), 'the clock shows 06:00');
+    dev().querySelector('[data-fast]').click();
+    v.debug.advance(1000);
+    ok(v.debug.time > 0.25 + 0.01, `fast runs the day: ${v.debug.time}`);
+    dev().querySelector('[data-weather="live"]').click();
+    dev().querySelector('[data-time="live"]').click();
+    v.debug.advance(16);
+    near(v.debug.time, dayTime(1234), 1e-9);
+    eq(readout(), live);
+    key(v.el, 'Escape');
+    ok(dev().hidden && !v.debug.paused, 'Escape shuts it first');
+    key(v.el, "'");
+    key(v.el, "'");
+    ok(dev().hidden, "' again shuts it");
+  } finally {
+    await shut(v);
+  }
+});
+
+test("surface: the dev panel's sky row sets the electromagnetic weather", async () => {
+  const v = await onSurface();
+  try {
+    key(v.el, "'");
+    const dev = v.el.querySelector('.term-dev');
+    const pick = (name) => dev.querySelector(`[data-em="${name}"]`).click();
+    eq(JSON.stringify(v.debug.em), JSON.stringify(emAt(1234)));
+    dev.querySelector('[data-weather="overcast"]').click();
+    v.debug.advance(16);
+    const under = { ...v.debug.weather };
+    pick('storm');
+    eq(v.debug.em.aurora, 1);
+    v.debug.advance(16);
+    ok(v.debug.weather.cloud < 0.5 * under.cloud, `a magnetic storm clears the sky: ${v.debug.weather.cloud} of ${under.cloud}`);
+    pick('quiet');
+    eq(v.debug.em.aurora + v.debug.em.flash, 0);
+    pick('aurora');
+    eq(v.debug.em.aurora, 0.75);
+    pick('live');
+    eq(JSON.stringify(v.debug.em), JSON.stringify(emAt(1234)));
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: a while after landing the day and its weather cross the view', async () => {
+  const v = await onSurface({ weatherClock: () => 1440 * 40 + 700 });
+  try {
+    v.debug.advance(3000);
+    const line = v.el.querySelector('.term-arrive');
+    ok(!/day/i.test(line.textContent), 'not over the title');
+    for (let i = 0; i < 4; i++) v.debug.advance(1000);
+    ok(/^Day \d+\. .*(sky|skies|cloud)/i.test(line.textContent) && line.classList.contains('is-on'), line.textContent);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: M opens the map and shuts it; walking goes on; Escape shuts it without pausing', async () => {
+  const [a, b, c] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js')]);
+  const land = c.loadLand('/Assets/World/land/');
+  const v = await onSurface({ reduced: true, world: { planTown: a.planTown, createClouds: b.createClouds, land, createTown: (T, r, o) => a.createTown(T, r, { ...o, kit: null }) } });
+  try {
+    const map = () => v.el.querySelector('.term-map');
+    ok(map()?.hidden, 'shut at first');
+    key(v.el, 'm');
+    ok(!map().hidden && !v.debug.paused, 'open, and not paused');
+    v.debug.advance(32);
+    ok(map().querySelector('.term-map__you').style.left, 'you are on it');
+    key(v.el, 'Escape');
+    ok(map().hidden && !v.debug.paused, 'Escape shuts it first');
+    key(v.el, 'm');
+    key(v.el, 'm');
+    ok(map().hidden, 'M again shuts it');
+    key(v.el, 'm');
+    key(v.el, "'");
+    ok(map().hidden && !v.el.querySelector('.term-dev').hidden, 'the dev panel takes its place');
+    key(v.el, 'Escape');
+    key(v.el, 'm');
+    document.dispatchEvent(new Event('pointerlockchange'));
+    key(v.el, 'Escape');
+    ok(map().hidden && !v.debug.paused, 'one press that frees the mouse only shuts the map');
+    await new Promise((go) => setTimeout(go, 350));
+    key(v.el, 'Escape');
+    ok(v.debug.paused, 'the next pauses');
+    key(v.el, 'm');
+    ok(!map().hidden && !v.debug.paused, 'M carries on with the map open');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the cold shows, freezing you wake by a real fire, and the map marks the fires', async () => {
+  const [a, b, c] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js')]);
+  const land = c.loadLand('/Assets/World/land/');
+  const v = await onSurface({ world: { planTown: a.planTown, createClouds: b.createClouds, land, createTown: (T, r, o) => a.createTown(T, r, { ...o, kit: null }) } });
+  const { keep } = v.debug;
+  try {
+    ok(/E picks up sticks/.test(live(v)), live(v));
+    v.debug.advance(500);
+    const [warm, use] = ['.term-hud', '.term-use'].map((q) => v.el.querySelector(q));
+    eq(warm.querySelector('[data-of="warmth"]').dataset.state, 'warm');
+    ok(overWhite(getComputedStyle(use)) >= 4.5, 'readable');
+    keep.heat = 0.0001;
+    const p0 = v.debug.walker.pos;
+    hold(v, 'KeyW');
+    v.debug.advance(4200);
+    const boot = v.el.querySelector('.term-wake');
+    ok(!boot.hidden && /DAY 1/.test(boot.textContent) && /°C/.test(boot.textContent), `starting up: ${boot.textContent}`);
+    v.debug.advance(3300);
+    hold(v, 'KeyW', false);
+    ok(boot.hidden, 'and done');
+    const p1 = v.debug.walker.pos;
+    ok(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) > 20, `woke at ${p1.map((q) => q.toFixed(0))}`);
+    ok(keep.lit().some((f) => Math.hypot(f.x - p1[0], f.z - p1[2]) < 9), 'by a fire');
+    ok(keep.heat > 0.3, `${keep.heat}`);
+    const lit = keep.lit().length;
+    ok(hold(v, 'KeyF').defaultPrevented, 'F is taken');
+    ok(/3 sticks/.test(live(v)), live(v));
+    key(v.el, 'm', { code: 'KeyM' });
+    v.debug.advance(50);
+    eq(v.el.querySelectorAll('.term-map__fire').length, lit);
+    key(v.el, 'm', { code: 'KeyM' });
+    const h = keep.heat;
+    key(v.el, 'Escape');
+    v.debug.advance(3000);
+    eq(keep.heat, h, 'paused, nothing cools');
+    ok(!/e use|f fire/.test(v.el.querySelector('.term-pause').textContent), 'no tips on the menu');
+    v.el.querySelector('.term-pause__orbit').click();
+    ok(warm.hidden && use.hidden, 'gone in orbit');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: holding the right mouse button looks closer, and turning slows with it', async () => {
+  const v = await onSurface();
+  const mouse = (type, more = {}) => v.el.dispatchEvent(new MouseEvent(type, { button: 2, bubbles: true, cancelable: true, ...more }));
+  const turned = () => {
+    const y = v.debug.walker.yaw;
+    drag(v, 50);
+    return Math.abs(v.debug.walker.yaw - y);
+  };
+  const drag = (view, dx) => {
+    const p = (type, x) => view.el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'pen', clientX: x, clientY: 200, bubbles: true }));
+    p('pointerdown', 500);
+    p('pointermove', 500 + dx);
+    p('pointerup', 500 + dx);
+  };
+  try {
+    v.debug.advance(16);
+    eq(v.debug.zoomed, 0);
+    const wide = turned();
+    mouse('mousedown');
+    v.debug.advance(800);
+    ok(v.debug.zoomed > 0.98, `${v.debug.zoomed}`);
+    ok(turned() < 0.5 * wide, 'slower');
+    ok(!mouse('contextmenu'), 'no browser menu');
+    mouse('mouseup');
+    v.debug.advance(800);
+    ok(v.debug.zoomed < 0.02, `${v.debug.zoomed}`);
+    mouse('mousedown');
+    v.debug.advance(400);
+    key(v.el, 'Escape');
+    key(v.el, 'Escape');
+    v.debug.advance(800);
+    ok(v.debug.zoomed < 0.02, 'pausing lets go');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: running tires you, and the reticle grows by something to use', async () => {
+  const v = await onSurface();
+  try {
+    hold(v, 'ShiftLeft');
+    hold(v, 'KeyW');
+    v.debug.advance(3000);
+    ok(v.debug.stamina < 0.95 && v.debug.walker.speed > 2, `${v.debug.stamina}`);
+    for (let i = 0; i < 10 && v.debug.stamina > 0; i++) v.debug.advance(3000);
+    v.debug.advance(500);
+    ok(v.debug.walker.speed < 2, `spent, you walk: ${v.debug.walker.speed}`);
+    const dot = v.el.querySelector('.term-dot');
+    ok(dot && !dot.closest('[hidden]'), 'reticle');
+    const [r, view] = [dot.getBoundingClientRect(), v.el.getBoundingClientRect()];
+    ok(Math.abs(r.x + r.width / 2 - view.x - view.width / 2) < 1 && Math.abs(r.y + r.height / 2 - view.y - view.height / 2) < 1 && r.width <= 14, 'small, in the middle');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the debug panel takes you to any place', async () => {
+  const w = await import('../../src/world/town.js');
+  const [b, c] = await Promise.all([import('../../src/world/clouds.js'), import('../../src/world/land.js')]);
+  const land = c.loadLand('/Assets/World/land/');
+  const v = await onSurface({ world: { planTown: w.planTown, createClouds: b.createClouds, land, createTown: (T, r, o) => w.createTown(T, r, { ...o, kit: null }) } });
+  try {
+    key(v.el, "'");
+    const go = [...v.el.querySelectorAll('[data-go]')];
+    ok(go.length > 12, `${go.length} places`);
+    go.find((q) => q.dataset.go === 'chapel').click();
+    v.debug.advance(50);
+    const p = v.debug.walker.pos;
+    ok(Math.hypot(p[0] - 150, p[2] + 330) < 45, `${p}`);
+  } finally {
+    await shut(v);
+  }
+});
+
+// the valley without its asset pack
+async function valleyWorld() {
+  const [a, b, c] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js')]);
+  const land = await c.loadLand('/Assets/World/land/');
+  return { planTown: a.planTown, createClouds: b.createClouds, land, createTown: (T, r, o) => a.createTown(T, r, { ...o, kit: null }) };
+}
+
+test('surface: the pod comes down once and stays; after that you wake where you last stood, each player their own', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const world = await valleyWorld();
+  const as = (who) => onSurface({ reduced: true, world, store, who: () => who });
+  const far = (p, x, z) => Math.hypot(p[0] - x, p[2] - z);
+  const a = await as('ann');
+  const pod = a.debug.pod;
+  ok(!a.debug.again && Math.hypot(pod.x, pod.z) < 30, 'the first time she falls by the crater');
+  a.debug.stand(-70, 178, 1);
+  a.debug.advance(32);
+  await shut(a);
+  const b = await as('ann');
+  const [p, was] = [b.debug.walker.pos, b.debug.pod];
+  ok(b.debug.again && far(p, -70, 178) < 1.5, `ann wakes at ${p.map((q) => q.toFixed(1))}`);
+  ok(Math.hypot(was.x - pod.x, was.z - pod.z) < 0.1, 'the pod is where it hit');
+  await shut(b);
+  const c = await as('bob');
+  ok(!c.debug.again && far(c.debug.walker.pos, 0, 0) < 30, 'bob falls for himself');
+  await shut(c);
+});
+
+test('surface: in the pod E lights the gold map, and E or Escape puts it out', async () => {
+  const v = await onSurface({ reduced: true, world: await valleyWorld() });
+  try {
+    const gold = () => v.el.querySelector('.term-gold');
+    v.debug.advance(32);
+    key(v.el, 'e', { code: 'KeyE' });
+    ok(gold().hidden, 'not from outside');
+    const p = v.debug.pod;
+    v.debug.stand(p.x, p.z, p.yaw - 1.2);
+    v.debug.advance(32);
+    ok(/map/i.test(v.el.querySelector('.term-use').textContent) && !v.el.querySelector('.term-use').hidden, v.el.querySelector('.term-use').textContent);
+    key(v.el, 'e', { code: 'KeyE' });
+    ok(!gold().hidden, 'lit');
+    v.debug.descendAt(20);
+    const s = v.debug.screen();
+    let [n, r, b] = [0, 0, 0];
+    for (let i = 0; i < s.data.length; i += 4) if (s.data[i] > 60) (n++, (r += s.data[i]), (b += s.data[i + 2]));
+    ok(n > 0.02 * s.w * s.h && r > 2.5 * b, `gold lines: ${n} px, red ${(r / n).toFixed(0)} blue ${(b / n).toFixed(0)}`);
+    ok(gold().querySelectorAll('.term-gold__name').length >= 8, 'the places are named');
+    hold(v, 'KeyW');
+    const at = [...v.debug.walker.pos];
+    v.debug.advance(500);
+    near(v.debug.walker.pos[2], at[2], 1e-6, 'you stand still while reading');
+    hold(v, 'KeyW', false);
+    key(v.el, 'Escape');
+    ok(gold().hidden && !v.debug.paused, 'Escape only puts it out');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: 1 opens the wheel, the view stays put, and the lamp lights the ground', async () => {
+  const v = await onSurface({ world: await valleyWorld() });
+  const glide = (y) => {
+    const r = v.el.getBoundingClientRect();
+    v.el.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + y, bubbles: true }));
+  };
+  const ground = () => {
+    const { data, w, h } = v.debug.screen();
+    let [n, k] = [0, 0];
+    for (let y = Math.floor(0.62 * h); y < 0.8 * h; y++) for (let x = Math.floor(0.3 * w); x < 0.5 * w; x++, k++) n += data[4 * (y * w + x)] + data[4 * (y * w + x) + 1] + data[4 * (y * w + x) + 2];
+    return n / k / 3;
+  };
+  try {
+    key(v.el, "'");
+    const slider = v.el.querySelector('.term-dev__slider');
+    slider.value = '60';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    key(v.el, "'");
+    v.debug.stand(-60, 185, 200 / 57.3);
+    v.debug.advance(200);
+    const dark = ground();
+    const { yaw, pitch } = v.debug.walker;
+    const wheel = v.el.querySelector('.term-wheel');
+    key(v.el, '1', { code: 'Digit1' });
+    ok(!wheel.hidden, 'open');
+    const press = () => ['pointerdown', 'pointerup'].forEach((q) => v.el.dispatchEvent(new PointerEvent(q, { pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true })));
+    glide(-120);
+    ok(!/lamp/i.test(wheel.textContent), 'gliding opens nothing');
+    press();
+    ok(/lamp/i.test(wheel.textContent), wheel.textContent);
+    glide(-80);
+    press();
+    ok(wheel.hidden && v.debug.walker.yaw === yaw && v.debug.walker.pitch === pitch, 'shut, and you still look the same way');
+    v.debug.advance(2500);
+    eq(v.debug.held.now.item, 'lamp');
+    ok(ground() > dark + 6, `${dark.toFixed(1)} to ${ground().toFixed(1)}`);
+    v.debug.held.click();
+    v.debug.advance(1200);
+    ok(ground() < dark + 4, `off: ${ground().toFixed(1)}`);
+    key(v.el, 'h', { code: 'KeyH' });
+    v.debug.advance(1200);
+    eq(v.debug.held.now.item, null, 'H puts it away');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: R by a burning fire lets the night go by, and the day clock keeps it', async () => {
+  const v = await onSurface({ world: await valleyWorld() });
+  try {
+    const [f] = v.debug.keep.lit();
+    v.debug.stand(f.x + 2.2, f.z, 0);
+    v.debug.advance(300);
+    const use = () => v.el.querySelector('.term-use').textContent;
+    ok(/rest until (dawn|dusk)/.test(use()), use());
+    const [was, until] = [v.debug.daylight, use().match(/dawn|dusk/)[0]];
+    key(v.el, 'r', { code: 'KeyR' });
+    v.debug.advance(4200);
+    const now = v.debug.daylight;
+    ok(Math.abs(now - (until === 'dawn' ? 0.26 : 0.76)) < 0.02 && now !== was, `${was} to ${now}`);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: E rides the mine lift down from the lake house into the cave, and next time you wake there', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const world = await valleyWorld();
+  const { SITES, SHAFT, siteToWorld } = await import('../../src/world/sites.js');
+  const s = SITES.find((q) => q.id === SHAFT.site);
+  const mean = (v) => {
+    const { data } = v.debug.screen();
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) n += data[i] + data[i + 1] + data[i + 2];
+    return n / (data.length * 0.75);
+  };
+  let v = await onSurface({ world, store, who: () => 'tester' });
+  try {
+    const [x, z] = siteToWorld(s, SHAFT.x, SHAFT.z);
+    const use = v.el.querySelector('.term-use');
+    v.debug.stand(x, z, s.yaw);
+    v.debug.advance(100);
+    ok(!/ride down/.test(use.textContent) || use.hidden, 'nothing from the room over it');
+    v.debug.stand(x, z, s.yaw + Math.PI, world.land.height(s.x, s.z) + SHAFT.floor);
+    v.debug.advance(100);
+    ok(!use.hidden && /ride down/.test(use.textContent), use.textContent);
+    hold(v, 'KeyE');
+    hold(v, 'KeyE', false);
+    v.debug.advance(1500);
+    ok(v.debug.mine.lift.moving && use.hidden, 'on its way');
+    for (let i = 0; i < 2000 && v.debug.mine.lift.depth < 125; i++) v.debug.mine.lift.step(1 / 60);
+    v.debug.advance(5000);
+    eq(v.debug.mine.where, 'below');
+    hold(v, 'KeyW');
+    v.debug.advance(3000);
+    hold(v, 'KeyW', false);
+    const { FEET } = await import('../../src/world/cave.js');
+    const foot = FEET.find((q) => q.id === 'tarn');
+    const out = Math.hypot(v.debug.walker.pos[0] - foot.x, v.debug.walker.pos[2] - foot.z);
+    ok(out > 3, `walked out: ${out.toFixed(1)} m`);
+    ok(mean(v) > 6, `drawn: ${mean(v).toFixed(1)}`);
+    eq(v.debug.mine.tunnel, 'tarn');
+    ok(/tunnel/i.test(v.el.querySelector('.term-arrive').textContent));
+    key(v.el, 'm', { code: 'KeyM' });
+    ok(/no map/i.test(live(v)), live(v));
+    window.dispatchEvent(new Event('pagehide'));
+  } finally {
+    await shut(v);
+  }
+  const p = JSON.parse(kept['vc-copper9']).tester;
+  ok(p.below, JSON.stringify(p));
+  v = await onSurface({ world, store, who: () => 'tester' });
+  try {
+    eq(v.debug.mine.where, 'below');
+    ok(Math.hypot(v.debug.walker.pos[0] - p.x, v.debug.walker.pos[2] - p.z) < 0.5, `woke at ${v.debug.walker.pos}`);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the lab lift goes down to its own tunnel, and riding up is kept as the lab', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const { SITES, SHAFTS, siteToWorld } = await import('../../src/world/sites.js');
+  const [s, shaft] = [SITES.find((q) => q.id === 'lab'), SHAFTS.find((q) => q.site === 'lab')];
+  const v = await onSurface({ world: await valleyWorld(), store, who: () => 'tester' });
+  const ride = (end) => {
+    const from = v.debug.mine.where;
+    hold(v, 'KeyE');
+    hold(v, 'KeyE', false);
+    v.debug.advance(1500);
+    ok(v.debug.mine.lift.moving, `${from}: ${v.el.querySelector('.term-use').textContent}`);
+    if (end === 'above') window.dispatchEvent(new Event('pagehide'));
+    for (let i = 0; i < 2000 && (end === 'below' ? v.debug.mine.lift.depth < 90 : v.debug.mine.lift.depth > 5); i++) v.debug.mine.lift.step(1 / 60);
+    v.debug.advance(5000);
+    eq(v.debug.mine.where, end);
+  };
+  try {
+    const [x, z] = siteToWorld(s, shaft.x, shaft.z);
+    v.debug.stand(x, z, s.yaw);
+    v.debug.advance(100);
+    ride('below');
+    eq(v.debug.mine.tunnel, 'lab');
+    ok(/tunnel/i.test(v.el.querySelector('.term-arrive').textContent), v.el.querySelector('.term-arrive').textContent);
+    ride('above');
+    const p = JSON.parse(kept['vc-copper9']).tester;
+    ok(!p.below && Math.hypot(p.x - x, p.z - z) < 1.5, JSON.stringify(p));
+    ok(/lab/i.test(live(v)), live(v));
+    ok(Math.hypot(v.debug.walker.pos[0] - x, v.debug.walker.pos[2] - z) < 1.5, 'out at the lab');
   } finally {
     await shut(v);
   }

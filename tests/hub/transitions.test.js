@@ -64,7 +64,7 @@ test('other rejections still reach the console on those pages', async () => {
 test('leaving, the hub skips its crossfade to every site', async () => {
   const { frame, win } = await page('/');
   try {
-    for (const to of ['Denver.html', 'RockyMountains.html', 'Aspen.html', 'ColoradoSprings.html', 'PikesPeak.html']) {
+    for (const to of ['Denver.html', 'RockyMountains.html', 'Aspen.html', 'ColoradoSprings.html', 'PikesPeak.html', 'RedRocks.html']) {
       eq(skipsTowards(win, to), true, `hub → ${to}`);
     }
   } finally {
@@ -79,7 +79,7 @@ test('leaving, Denver and Rocky Mountains keep the crossfade only towards a page
       for (const to of ['./', 'index.html', 'Denver.html', 'RockyMountains.html#route=maroon-bells']) {
         eq(skipsTowards(win, to), false, `${path} → ${to}`);
       }
-      for (const to of ['Aspen.html', 'ColoradoSprings.html', 'PikesPeak.html', null]) {
+      for (const to of ['Aspen.html', 'ColoradoSprings.html', 'PikesPeak.html', 'RedRocks.html', null]) {
         eq(skipsTowards(win, to), true, `${path} → ${to}`);
       }
     } finally {

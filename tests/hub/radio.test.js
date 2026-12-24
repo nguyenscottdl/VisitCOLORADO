@@ -9,14 +9,14 @@ const mem = () => {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
 };
 
-test('parses five places in order', async () => {
+test('parses every place in order', async () => {
   const body = PLACES.map((p, i) => ({ current: { temperature_2m: 40 + i, weather_code: 0 } }));
   let url = '';
   const d = await fetchWeather(PLACES, { fetchImpl: async (u) => { url = u; return fake(body)(); }, storage: mem() });
   eq(d.map((x) => x.id).join(), PLACES.map((p) => p.id).join());
   eq(d[1].tempF, 41);
   ok(url.startsWith('https://api.open-meteo.com/v1/forecast?latitude=') && url.includes('temperature_unit=fahrenheit') && url.includes('current=temperature_2m,weather_code'), url);
-  eq(new URL(url).searchParams.get('latitude').split(',').length, 5, 'one request for all five');
+  eq(new URL(url).searchParams.get('latitude').split(',').length, PLACES.length, 'one request for every place');
 });
 
 test('uses the cache inside 15 minutes, and fetches again after', async () => {

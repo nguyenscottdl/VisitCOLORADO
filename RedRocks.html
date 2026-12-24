@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day" class="rr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Red Rocks — The Amphitheatre Between the Rocks</title>
+<meta name="description" content="Red Rocks Park and Amphitheatre in Morrison, drawn in characters: the red sandstone and how it was made, how the amphitheatre was built, famous nights on the rocks, live Morrison weather and how to plan a visit.">
+<meta name="theme-color" content="#1c1613">
+<link rel="icon" type="image/svg+xml" href="Assets/Icons/rr-mark.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="Assets/Icons/site_favicon/apple-touch-icon.png">
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="preload" href="Assets/Fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Theme and season before first paint, shared with the main site
+  (function () {
+    var d = document.documentElement, t = null, s = null, now = new Date();
+    try { t = localStorage.getItem('rm-theme'); s = localStorage.getItem('rm-season'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') {
+      var h = 12;
+      try { h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(now); } catch (e) {}
+      t = h >= 6 && h < 18 ? 'day' : 'night';
+    }
+    if (!/^(autumn|winter|spring|summer)$/.test(s || '')) {
+      var m = now.getMonth() + 1;
+      try { m = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', month: 'numeric' }).format(now); } catch (e) {}
+      s = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    }
+    d.setAttribute('data-theme', t);
+    d.setAttribute('data-season', s);
+    d.className += ' js';
+  })();
+</script>
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/sections.css">
+<link rel="stylesheet" href="src/styles/redrocks.css">
+<script type="module" src="src/redrocks.js"></script>
+</head>
+<body class="rr-page">
+
+<a class="skip" href="#rocks">Skip to the rocks</a>
+
+<div class="cursor" id="cursor" aria-hidden="true">
+  <span class="cursor__ring"></span>
+  <span class="cursor__dot"></span>
+  <span class="cursor__label"></span>
+</div>
+
+<!-- ===================== NAV ===================== -->
+<header class="nav rr-nav" id="nav">
+  <a class="nav__brand" href="#top" aria-label="Red Rocks, Morrison: top of page">
+    <img class="rr-mark" src="Assets/Icons/rr-mark.svg" alt="" width="28" height="28" style="margin:-4px 0 0">
+    <span class="nav__name">Red Rocks</span>
+    <span class="nav__mark" aria-hidden="true">RR</span>
+    <span class="nav__loc">· Morrison</span>
+  </a>
+  <div class="nav__actions">
+    <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button class="icon-btn theme-btn" id="themeToggle" type="button" aria-label="Switch to night">
+      <span class="theme-btn__glyph" aria-hidden="true">☼</span>
+    </button>
+    <button class="icon-btn season-btn" id="seasonToggle" type="button" aria-label="Season colours">
+      <span class="season-btn__glyph" aria-hidden="true">❄&#xFE0E;</span>
+      <span class="season-btn__name" aria-hidden="true"></span>
+    </button>
+    <a class="pill pill--dark nav__cta" href="./"><span class="arrow" aria-hidden="true">←</span> VisitCOLORADO</a>
+    <button class="pill nav__menu" id="menuOpen" type="button" aria-haspopup="dialog" aria-controls="menu">Menu <span aria-hidden="true">··</span></button>
+  </div>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Site menu">
+  <div class="menu__inner">
+    <div class="menu__top">
+      <span class="nav__brand"><span class="nav__name">Red Rocks</span> <span class="nav__loc">· Morrison</span></span>
+      <button class="pill" id="menuClose" type="button">Close <span aria-hidden="true">✕</span></button>
+    </div>
+    <nav class="menu__links" aria-label="Sections">
+      <a href="./"><span class="mono">VC—00</span><span class="menu__label">VisitCOLORADO</span></a>
+      <a href="#rocks"><span class="mono">RR—01</span><span class="menu__label">The rocks</span></a>
+      <a href="#amphitheatre"><span class="mono">RR—02</span><span class="menu__label">The amphitheatre</span></a>
+      <a href="#nights"><span class="mono">RR—03</span><span class="menu__label">Famous nights</span></a>
+      <a href="#visit"><span class="mono">RR—04</span><span class="menu__label">Plan a visit</span></a>
+    </nav>
+    <div class="menu__aside">
+      <p class="kicker">/ home</p>
+      <a class="menu__sub" href="./">
+        <img src="Assets/Icons/vc-mark.svg" alt="" width="28" height="28">
+        <span>VisitCOLORADO</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <p class="kicker">/ more sites</p>
+      <a class="menu__sub" href="RockyMountains.html">
+        <img src="Assets/Icons/rm-mark.svg" alt="" width="28" height="28">
+        <span>Rocky Mountains</span>
+        <span class="mono" aria-hidden="true">↖</span>
+      </a>
+      <a class="menu__sub" href="Denver.html">
+        <img src="Assets/Icons/dn-mark.svg" alt="" width="28" height="28">
+        <span>Denver</span>
+        <span class="mono" aria-hidden="true">↗</span>
+      </a>
+      <a class="menu__sub" href="Aspen.html">
+        <img src="Assets/Icons/as-mark.svg" alt="" width="28" height="28">
+        <span>Aspen</span>
+        <span class="mono" aria-hidden="true">↗</span>
+      </a>
+      <p class="kicker">/ local time · <span data-clock>--:--</span> MT</p>
+    </div>
+  </div>
+</dialog>
+
+<main id="main">
+
+  <!-- ===================== THE BOWL ===================== -->
+  <section class="rr-hero" id="top" aria-labelledby="heroTitle">
+    <canvas class="rr-hero__art" id="heroArt" aria-hidden="true"></canvas>
+    <div class="rr-hero__scrim" aria-hidden="true"></div>
+    <div class="rr-hero__inner">
+      <p class="mono rr-weather" id="rrWeather" aria-live="polite">Morrison · 6,450 ft</p>
+      <p class="kicker rr-hero__kicker">/ Red Rocks Park · between Creation Rock and Ship Rock</p>
+      <h1 class="rr-title" id="heroTitle">Red <span class="nowrap">Rocks</span></h1>
+      <p class="rr-hero__lead">An open-air amphitheatre cut into the foothills between two walls of red sandstone: 9,525 seats, the plains below, and the city's lights past the stage.</p>
+      <div class="rr-hero__ctas">
+        <a class="rr-btn rr-btn--solid" href="#rocks">Into the rocks <span aria-hidden="true">↓</span></a>
+        <a class="rr-btn" href="#visit">Plan a night <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== RR—01 · THE ROCKS ===================== -->
+  <section class="rr-sec rr-rocks" id="rocks" aria-labelledby="rocksTitle" tabindex="-1">
+    <header class="rr-sec__head" data-reveal>
+      <span class="mono rr-code">RR—01</span>
+      <h2 class="rr-h2" id="rocksTitle">The rocks</h2>
+      <p class="kicker">/ Fountain Formation · about 300 million years</p>
+    </header>
+    <div class="rr-split">
+      <div class="rr-prose" data-reveal>
+        <p>The red is iron, in sand and gravel washed off the ancestral Rockies, mountains that stood here long before the ones you see now. The debris settled in great fans and turned to stone: the Fountain Formation, about 300 million years old.</p>
+        <p>When the present Rockies rose, the layers were bent up on edge. Wind and water did the rest, carving the fins that stand round the amphitheatre: Creation Rock to the north, Ship Rock to the south.</p>
+        <p>Near the amphitheatre a plaque marks where the sandstone meets the basement rock beneath it, 1.7 billion years old.</p>
+      </div>
+      <figure class="rr-strata" data-reveal>
+        <canvas class="rr-strata__art" id="strataArt" aria-hidden="true"></canvas>
+        <figcaption>
+          <p class="mono rr-strata__axis"><span>West · the mountains</span><span>East · the plains</span></p>
+          <ul class="rr-legend">
+            <li><i class="rr-legend__swatch rr-legend__swatch--base"></i>Basement rock · 1.7 billion years</li>
+            <li><i class="rr-legend__swatch rr-legend__swatch--fountain"></i>Fountain Formation · about 300 million years</li>
+            <li><i class="rr-legend__swatch rr-legend__swatch--soil"></i>Soil and juniper · today</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===================== RR—02 · THE AMPHITHEATRE ===================== -->
+  <section class="rr-sec rr-amph" id="amphitheatre" aria-labelledby="amphTitle" tabindex="-1">
+    <header class="rr-sec__head" data-reveal>
+      <span class="mono rr-code">RR—02</span>
+      <h2 class="rr-h2" id="amphTitle">The amphitheatre</h2>
+      <p class="kicker">/ built 1935–1941 · dedicated June 15, 1941</p>
+    </header>
+    <div class="rr-split">
+      <div class="rr-prose" data-reveal>
+        <p>In the Depression, young men from the Civilian Conservation Corps camp at Morrison, with other New Deal programmes, cut the bowl out between the rocks from 1935 to 1941.</p>
+        <p>Denver architect Burnham Hoyt laid the rows out to follow the rock, and the seats were built from sandstone quarried at Lyons. The amphitheatre was dedicated on June 15, 1941.</p>
+      </div>
+      <dl class="rr-facts" data-reveal>
+        <div><dt>Seats</dt><dd>9,525</dd></div>
+        <div><dt>Steps, stage to the top plaza</dt><dd>193</dd></div>
+        <div><dt>Stage to the top row</dt><dd>100 ft</dd></div>
+        <div><dt>Above sea level</dt><dd>6,450 ft</dd></div>
+        <div><dt>Of park around it</dt><dd>738 acres</dd></div>
+        <div><dt>National Historic Landmark</dt><dd>2015</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ===================== RR—03 · FAMOUS NIGHTS ===================== -->
+  <section class="rr-sec rr-nights" id="nights" aria-labelledby="nightsTitle" tabindex="-1">
+    <header class="rr-sec__head" data-reveal>
+      <span class="mono rr-code">RR—03</span>
+      <h2 class="rr-h2" id="nightsTitle">Famous nights</h2>
+      <p class="kicker">/ on the rocks, oldest first</p>
+    </header>
+    <ol class="rr-rail" data-reveal>
+      <li data-year="1911">
+        <span class="rr-rail__year">1911</span>
+        <h3 class="rr-rail__who">Mary Garden</h3>
+        <p>The soprano sings the first solo concert on the rocks, three decades before the seats are built.</p>
+      </li>
+      <li data-year="1941">
+        <span class="rr-rail__year">1941</span>
+        <h3 class="rr-rail__who">Opening night</h3>
+        <p>The amphitheatre is dedicated on June 15.</p>
+      </li>
+      <li data-year="1964">
+        <span class="rr-rail__year">1964</span>
+        <h3 class="rr-rail__who">The Beatles</h3>
+        <p>The Beatles play the rocks on their 1964 tour of North America.</p>
+      </li>
+      <li data-year="1983">
+        <span class="rr-rail__year">1983</span>
+        <h3 class="rr-rail__who">U2</h3>
+        <p>U2 film a concert here for <em>Under a Blood Red Sky</em>.</p>
+      </li>
+    </ol>
+    <p class="rr-note" data-reveal>For every show this season, see the <a href="https://www.redrocksonline.com/events/" target="_blank" rel="noopener noreferrer">official calendar <span aria-hidden="true">↗</span></a>.</p>
+  </section>
+
+  <!-- ===================== RR—04 · PLAN A VISIT ===================== -->
+  <section class="rr-sec rr-visit" id="visit" aria-labelledby="visitTitle" tabindex="-1">
+    <header class="rr-sec__head" data-reveal>
+      <span class="mono rr-code">RR—04</span>
+      <h2 class="rr-h2" id="visitTitle">Plan a visit</h2>
+      <p class="kicker">/ Morrison · west of Denver</p>
+    </header>
+    <ul class="rr-cards" data-reveal>
+      <li>
+        <h3>The park</h3>
+        <p>Free to enter: trails between the rocks, and the amphitheatre at its heart.</p>
+      </li>
+      <li>
+        <h3>Trading Post Trail</h3>
+        <p>A loop of about 1.4 miles from the Trading Post, through the fins and the junipers.</p>
+      </li>
+      <li>
+        <h3>Visitor Center</h3>
+        <p>Opening times, and the hours on show days, are on the official site.</p>
+      </li>
+      <li>
+        <h3>Getting there</h3>
+        <p>In the foothills at Morrison, west of Denver. On show nights, plan the drive and the parking with the official guide.</p>
+      </li>
+    </ul>
+    <p class="rr-links" data-reveal>
+      <a class="rr-btn rr-btn--solid" href="https://www.redrocksonline.com/events/" target="_blank" rel="noopener noreferrer">Shows &amp; tickets <span aria-hidden="true">↗</span></a>
+      <a class="rr-btn" href="https://www.redrocksonline.com/plan-your-visit/" target="_blank" rel="noopener noreferrer">Plan your visit <span aria-hidden="true">↗</span></a>
+    </p>
+  </section>
+
+</main>
+
+<!-- ===================== FOOTER ===================== -->
+<footer class="band rr-band" aria-labelledby="bandTitle">
+  <canvas class="band__art" id="bandArt" aria-hidden="true"></canvas>
+  <div class="band__inner">
+    <p class="kicker band__kicker" data-reveal>/ red rocks / morrison / the last row</p>
+    <h2 class="band__title" id="bandTitle" data-reveal>
+      <a href="./">Back to Visit<wbr><span class="nowrap">COLORADO <span class="band__arrow" aria-hidden="true">↖</span></span></a>
+    </h2>
+    <p class="band__lead" data-reveal>Every site on one live map, with the weather and Colorado radio.</p>
+    <ul class="band__links" data-reveal>
+      <li><a class="pill pill--band" href="RockyMountains.html">Rocky Mountains <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="Denver.html">Denver <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://www.redrocksonline.com/" target="_blank" rel="noopener noreferrer">Official Red Rocks site <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather · Open-Meteo <span aria-hidden="true">↗</span></a></li>
+    </ul>
+    <div class="band__foot">
+      <div class="band__based">
+        <p class="kicker">Part of</p>
+        <p>VisitCOLORADO</p>
+        <p>An independent page, not the official Red Rocks site.</p>
+        <p>Local time · <span data-clock>--:--</span> MT</p>
+      </div>
+      <p class="mono band__copy">© 2026 · Red Rocks · fan-made</p>
+      <a class="mono band__back" href="#top">← Back to top <span>RR / 00</span></a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

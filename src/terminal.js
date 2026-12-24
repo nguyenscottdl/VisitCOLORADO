@@ -10,6 +10,7 @@ import { createFlat } from './terminal/flat.js';
 import { prefetchTapes, decodeTapes, terminalScape } from './terminal/scape.js';
 import { createBoot, bootRows } from './terminal/boot.js';
 import { gst } from './terminal/gst.js';
+import { cellAt, hitOf } from './terminal/hit.js';
 
 const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,6 +37,12 @@ const ambience = (AC, master, mix) => {
     get bed() {
       return tapes.get('planet');
     },
+    get blizzard() {
+      return tapes.get('blizzard');
+    },
+    get steps() {
+      return tapes.get('steps');
+    },
   };
   scape = terminalScape(AC, { scene: mix.bus('scene', master), ui: mix.bus('ui', master) }, tapes);
   return scape;
@@ -60,9 +67,39 @@ let paused = false;
 let g = null;
 // CRT switch-on start; far in the past while the power gate shows
 let start = quick ? 0 : -1e9;
+// words a tap can pick in the last frame drawn
+let hits = [];
 
-// Opens the singularity view; the CRT rests while it is open
-async function launch() {
+// Uzi Server Control while it is open: it draws the screen instead of the shell
+let app = null;
+
+// Opens Uzi Server Control inside the CRT, in the terminal's own text
+async function openUzi({ token, user, role, note }) {
+  const [{ createUziApp }, { createAsciiView }] = await Promise.all([import('./terminal/uzi-app.js'), import('./terminal/uzi-ascii.js')]);
+  const view = await createAsciiView({ reduced, cellAspect: () => (g ? g.cw / g.ch : 0.5) }).catch(() => null);
+  app = createUziApp({
+    root: box,
+    token,
+    note,
+    who: `${user} · ${role}`,
+    view,
+    tick: () => scape?.click(),
+    onChange: () => {
+      dirty = true;
+    },
+  });
+  app.closed.then(() => {
+    app = null;
+    view?.dispose();
+    dirty = true;
+  });
+  dirty = true;
+  return { ok: true, closed: app.closed };
+}
+
+// Opens a program: Uzi Server Control in the CRT, or the singularity view, which rests the CRT
+async function launch(name, ctx = {}) {
+  if (name === 'uzi') return openUzi(ctx);
   const m = await import('./terminal/singularity.js');
   const view = await m.openSingularity({
     reduced,
@@ -72,6 +109,9 @@ async function launch() {
     ascii: setting('ascii'),
     openMixer: (b) => openMixer(b),
     mixerOpen,
+    where: ctx.where,
+    // a skipped login stands where darkxwolf17 stands
+    who: () => (ctx.user === 'guest' ? 'darkxwolf17' : ctx.user),
   });
   if (view.ok) {
     paused = true;
@@ -84,6 +124,13 @@ async function launch() {
     });
   }
   return view;
+}
+
+// The word under a tap, through the CRT curve when it is on
+function hitAt(e) {
+  if (!g || !hits.length || !(e.clientX || e.clientY)) return null;
+  const r = box.getBoundingClientRect();
+  return hitOf(hits, cellAt(e.clientX - r.left, e.clientY - r.top, g, { w: r.width, h: r.height, curved: crt?.mode === 'gl' }));
 }
 
 let term = null;
@@ -99,6 +146,7 @@ function startTerminal() {
     cellAspect: () => (g ? g.cw / g.ch : 0.5),
     pageRows: () => (g ? g.rows - 3 : 10),
     launch,
+    hitAt,
   });
   dirty = true;
 }
@@ -185,7 +233,9 @@ function layout() {
 
 function render() {
   let rows;
-  if (boot && boot.phase() !== 'done') {
+  if (app) {
+    rows = app.rows(g.cols, g.rows);
+  } else if (boot && boot.phase() !== 'done') {
     rows = bootRows(g.cols, g.rows, boot.phase() === 'power' ? null : boot.elapsed(), { reduced, blink: cursorOn });
   } else {
     rows = compose({
@@ -199,6 +249,7 @@ function render() {
     });
     term.clampScroll(rows.maxScroll);
   }
+  hits = rows.hits ?? [];
   paint(ctx, rows, g, cursorOn);
   crt.update();
   dirty = false;
@@ -213,6 +264,8 @@ function frame(t) {
   const moving = !reduced && crt.mode === 'gl';
   // the boot log flows on its own
   if (!reduced && boot?.phase() === 'boot' && t - last >= 33) dirty = true;
+  // the Uzi view turns
+  if (!reduced && app && t - last >= 33) dirty = true;
   const due = dirty || crt.power < 1 || (moving && t - last >= 33);
   if (!due) return;
   if (dirty) render();
@@ -243,7 +296,14 @@ Promise.all([fontReady, crtReady]).then(([, made]) => {
   }
   addEventListener('resize', layout);
   window.visualViewport?.addEventListener('resize', layout);
-  addEventListener('focus', () => paused || term?.focus());
+  addEventListener('focus', () => paused || (app ? app.focus() : term?.focus()));
+  // taps on the Uzi screen pick rows and actions
+  box.addEventListener('click', (e) => {
+    if (!app) return;
+    const id = hitAt(e);
+    if (id) app.tap(id);
+    app?.focus();
+  });
   // wheel up goes back through the output
   box.addEventListener(
     'wheel',

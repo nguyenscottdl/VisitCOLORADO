@@ -11,6 +11,7 @@ export const TONES = {
   red: '#ff876a',
   grey: '#b3beb8',
   bright: '#c8ffd9',
+  gold: '#ffd27a',
 };
 
 // Grid that fits the screen
@@ -133,8 +134,17 @@ export function compose({ cols, rows, clock, session, body, prompt, scroll = 0 }
   });
 
   let cursor = null;
+  const hits = [];
   const at = start + shown.length;
-  if (prompt && at < content.length && bw > 0) {
+  if (prompt?.segs && at < content.length && bw > 0) {
+    // a line of words with ids (the accounts menu); no cursor
+    let col = 2;
+    content[at] = [[' ', 'green'], ...prompt.segs.map(([text, tone, id]) => {
+      if (id) hits.push({ row: 1 + at, col, end: col + text.length, id });
+      col += text.length;
+      return [text, tone];
+    })];
+  } else if (prompt && at < content.length && bw > 0) {
     const label = prompt.label.slice(0, bw);
     const typed = fitTail(prompt.text, bw - label.length - 2);
     content[at] = [
@@ -152,6 +162,7 @@ export function compose({ cols, rows, clock, session, body, prompt, scroll = 0 }
     out[i] = fit(r, cols);
   });
   out.cursor = cursor;
+  out.hits = hits.filter((h) => h.col < cols - 1);
   out.scroll = sc;
   out.maxScroll = maxScroll;
   return out;

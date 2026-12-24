@@ -30,7 +30,7 @@ test('east is right, north is up', () => {
   ok(v.y(40) < v.y(39));
 });
 
-test('five places in spec order', () => eq(PLACES.map((p) => p.id).join(), 'rocky,denver,springs,pikes,aspen'));
+test('six places in spec order', () => eq(PLACES.map((p) => p.id).join(), 'rocky,denver,springs,pikes,aspen,redrocks'));
 
 test('desktop zooms in to the places (about 3.85 px/km)', () => near(makeView(1280, 800).pxPerKm, 3.85, 0.1));
 

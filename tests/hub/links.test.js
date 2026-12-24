@@ -1,7 +1,7 @@
 import { test, ok, eq } from './run.js';
 
 const page = async (f) => new DOMParser().parseFromString(await (await fetch('/' + f, { cache: 'no-store' })).text(), 'text/html');
-const SITES = ['Aspen.html', 'ColoradoSprings.html', 'Denver.html', 'PikesPeak.html'];
+const SITES = ['Aspen.html', 'ColoradoSprings.html', 'Denver.html', 'PikesPeak.html', 'RedRocks.html'];
 const txt = (a) => a.textContent.replace(/\s+/g, ' ').trim();
 
 test('every site: the top pill goes back to VisitCOLORADO, not the Rockies', async () => {
@@ -14,7 +14,7 @@ test('every site: the top pill goes back to VisitCOLORADO, not the Rockies', asy
 });
 
 test('every site: menu item 00 and the footer title go to VisitCOLORADO', async () => {
-  for (const f of ['Aspen.html', 'ColoradoSprings.html', 'Denver.html']) {
+  for (const f of ['Aspen.html', 'ColoradoSprings.html', 'Denver.html', 'RedRocks.html']) {
     const doc = await page(f);
     const first = doc.querySelector('.menu__links a');
     eq(first.getAttribute('href'), './', `${f} menu 00: ${txt(first)}`);
@@ -84,4 +84,16 @@ test('Aspen route links open the route on RockyMountains.html', async () => {
 test('vite builds the Rocky Mountains page', async () => {
   const src = await (await fetch('/vite.config.js', { cache: 'no-store' })).text();
   ok(/rocky:\s*resolve\(root,\s*'RockyMountains\.html'\)/.test(src));
+});
+
+test('every sub-site lists Red Rocks in its menu, and the hub links it', async () => {
+  for (const f of ['RockyMountains.html', 'Denver.html', 'ColoradoSprings.html', 'PikesPeak.html', 'Aspen.html']) {
+    const doc = await page(f);
+    const sub = [...doc.querySelectorAll('.menu .menu__sub')].find((a) => a.getAttribute('href') === 'RedRocks.html');
+    ok(sub && /Red Rocks/.test(txt(sub)), `${f}: no Red Rocks in the menu`);
+  }
+  const hub = await page('');
+  ok([...hub.querySelectorAll('.menu__links a')].some((a) => a.getAttribute('href') === 'RedRocks.html' && /VC—06/.test(txt(a))), 'hub menu VC—06');
+  ok(hub.querySelector('.vc-door[href="RedRocks.html"][data-place="redrocks"]'), 'hub door');
+  ok([...hub.querySelectorAll('.band__links a')].some((a) => a.getAttribute('href') === 'RedRocks.html'), 'hub footer pill');
 });

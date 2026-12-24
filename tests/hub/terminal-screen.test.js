@@ -1,5 +1,6 @@
 import { test, ok, eq } from './run.js';
 import { grid, compose, fitTail, TONES, BG } from '../../src/terminal/screen.js';
+import { bend, cellAt, hitOf } from '../../src/terminal/hit.js';
 import { LOGO_BIG, LOGO_SMALL, pickLogo } from '../../src/terminal/logo.js';
 
 const text = (row) => row.map((s) => s[0]).join('');
@@ -116,4 +117,38 @@ test('screen: no-wrap lines are cut, scrollback shows earlier rows', () => {
   const all = b.map((r) => r.map((s) => s[0]).join('')).join('\n');
   ok(all.includes('#'.repeat(76)) && !all.includes('#'.repeat(77)), 'cut at the body width');
   ok(all.includes('[scroll -'), all);
+});
+
+test('screen: a prompt of words draws them with no cursor and says where each one is', () => {
+  const segs = [['[ LOG IN ]', 'bright', 'login'], ['   ', 'green'], ['  REGISTER  ', 'dim', 'register'], ['   ← → Enter', 'dim']];
+  const out = at(60, 12, { body: [[['hello', 'green']]], prompt: { label: '', text: '', segs } });
+  eq(out.cursor, null);
+  const row = out.findIndex((r) => text(r).includes('[ LOG IN ]'));
+  ok(row > 0, out.map(text).join('\n'));
+  eq(out[row].find((s) => s[0] === '[ LOG IN ]')[1], 'bright');
+  eq(out.hits.length, 2);
+  for (const h of out.hits) {
+    eq(h.row, row);
+    const word = text(out[row]).slice(h.col, h.end);
+    eq(word, h.id === 'login' ? '[ LOG IN ]' : '  REGISTER  ', `${h.id} at ${h.col}`);
+  }
+  eq(at(60, 12, { prompt: { label: 'login:', text: 'x' } }).hits.length, 0);
+});
+
+test('screen: a tap on the curved glass finds the cell under it', () => {
+  const c = bend(400, 250, 800, 500);
+  ok(Math.abs(c.x - 400) < 1e-9 && Math.abs(c.y - 250) < 1e-9, 'the middle stays put');
+  const edge = bend(780, 250, 800, 500);
+  ok(edge.x > 780, `the glass bulges: ${edge.x}`);
+  const g = { cw: 10, ch: 20, ox: 5, oy: 10 };
+  eq(JSON.stringify(cellAt(5 + 10 * 7 + 1, 10 + 20 * 3 + 1, g, { w: 800, h: 500, curved: false })), '{"col":7,"row":3}');
+  const mid = cellAt(400, 250, g, { w: 800, h: 500 });
+  eq(JSON.stringify(mid), '{"col":39,"row":12}');
+  const hits = [{ row: 3, col: 2, end: 12, id: 'login' }, { row: 3, col: 15, end: 27, id: 'register' }];
+  eq(hitOf(hits, { row: 3, col: 2 }), 'login');
+  eq(hitOf(hits, { row: 3, col: 11 }), 'login');
+  eq(hitOf(hits, { row: 3, col: 12 }), null);
+  eq(hitOf(hits, { row: 3, col: 26 }), 'register');
+  eq(hitOf(hits, { row: 4, col: 20 }), null);
+  eq(hitOf(undefined, { row: 3, col: 2 }), null);
 });

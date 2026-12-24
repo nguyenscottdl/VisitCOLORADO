@@ -1,13 +1,9 @@
-import { test, ok, eq } from './run.js';
-import { checkLogin, USER, MAX_TRIES, LOCK_MS } from '../../src/terminal/login.js';
+import { test, eq } from './run.js';
+import * as login from '../../src/terminal/login.js';
 
-test('login: only darkxwolf17 / copper9', () => {
-  ok(checkLogin('darkxwolf17', 'copper9'));
-  ok(checkLogin('  darkxwolf17 ', 'copper9'), 'username trimmed');
-  for (const [u, p] of [['lain', 'copper9'], ['Darkxwolf17', 'copper9'], ['DARKXWOLF17', 'copper9'], ['darkxwolf17', 'Copper9'], ['darkxwolf17', 'copper9 '], ['', 'copper9'], ['copper9', 'darkxwolf17'], ['darkxwolf17', '']]) {
-    ok(!checkLogin(u, p), `${u} / ${p}`);
-  }
-  eq(USER, 'darkxwolf17');
-  eq(MAX_TRIES, 3);
-  eq(LOCK_MS, 5000);
+test('login: three wrong tries lock the fields for 5 s; no names or passwords in the client', () => {
+  eq(login.MAX_TRIES, 3);
+  eq(login.LOCK_MS, 5000);
+  eq('checkLogin' in login, false);
+  eq('USER' in login, false);
 });

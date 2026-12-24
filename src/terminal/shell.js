@@ -12,7 +12,9 @@ const HELP = [
   '  cd [path]     change folder',
   '  cat <file>    read a text file',
   '  open <image>  view an image as ASCII',
-  '  run <file>    run a .bat file',
+  '  run <file>    run a .bat file; run cyn.bat [server] joins a server',
+  '  run uzi.bat   Uzi Server Control (admin)',
+  '  servers       the four Uzi servers and their kubelets',
   '  date          galactic and local time',
   '  whoami        who is logged in',
   '  clear         clear the screen',
@@ -22,6 +24,9 @@ const HELP = [
 
 const MAX_TEXT = 262144;
 const FILE_CMDS = ['ls', 'cd', 'cat', 'open', 'run'];
+// files only the admin sees or runs
+const ADMIN_ONLY = ['uzi.bat'];
+const hiddenFor = (role, p) => role !== 'admin' && ADMIN_ONLY.includes(String(p).toLowerCase());
 
 // Splits a command line; quotes and "\ " keep spaces, other backslashes are slashes
 export function words(line) {
@@ -72,32 +77,58 @@ export function run(line, ctx) {
   if (FILE_CMDS.includes(cmd)) return files(cmd, w.slice(1), ctx);
   switch (cmd) {
     case 'help':
-      return { out: HELP };
+      return { out: ctx.role === 'admin' ? HELP : HELP.filter((l) => !l.includes('uzi.bat')) };
     case 'date': {
       const d = ctx.now();
       return { out: [gst(d), `local: ${d.toLocaleString()}`] };
     }
     case 'whoami':
-      return { out: [ctx.user] };
+      return { out: ctx.role ? [ctx.user, `role: ${ctx.role}`] : [ctx.user] };
     case 'clear':
       return { out: [], action: 'clear' };
     case 'logout':
       return { out: ['logged out'], action: 'logout' };
     case 'exit':
       return { out: ['connection closed'], action: 'exit' };
+    case 'servers':
+      return servers(ctx.net);
     default:
       return { out: [`${w[0]}: command not found`] };
   }
 }
 
+const TONE = { ready: 'green', starting: 'grey', stopped: 'grey', down: 'red' };
+
+// servers: the gate's view of the four; offline means nobody can join
+async function servers(net) {
+  const r = net ? await net.servers() : { online: false, servers: null };
+  const where = net ? net.url() : 'no link';
+  if (!r.servers) return { out: [[[`kubelet: OFFLINE · nothing answers at ${where}`, 'red']], 'no player can connect while the kubelet is offline'] };
+  const rows = r.servers.map((s) => [
+    [`  ${s.id.padEnd(16)}`, 'bright'],
+    [String(s.status).padEnd(9), TONE[s.status] ?? 'green'],
+    [`${s.players}/${s.max}`.padEnd(7), 'green'],
+    [s.node ?? '-', 'dim'],
+    ...(s.kubelet === false ? [['  kubelet not Ready', 'red']] : []),
+  ]);
+  return {
+    out: [
+      [[`kubelet: ${r.online ? 'online' : 'OFFLINE'} · gate ${where}`, r.online ? 'bright' : 'red']],
+      ...rows,
+      r.online ? 'join one: run cyn.bat <server>' : 'no player can connect while the kubelet is offline',
+    ],
+  };
+}
+
 // ls, cd, cat, open and run against the home folder
-async function files(cmd, args, { fs, cwd = '', cols = 76, cellAspect = 0.5, picture = loadPicture }) {
+async function files(cmd, args, { fs, cwd = '', cols = 76, cellAspect = 0.5, picture = loadPicture, role }) {
   let map;
   try {
     map = await fs.list();
   } catch {
     return { out: [`${cmd}: cannot read ~ (no listing)`] };
   }
+  map = new Map([...map].filter(([p]) => !hiddenFor(role, p)));
   const arg = args[0];
   const entry = (p) => (p === '' ? { path: '', size: 0, dir: true } : map.get(p));
   const sized = async (v) => {
@@ -138,8 +169,8 @@ async function files(cmd, args, { fs, cwd = '', cols = 76, cellAspect = 0.5, pic
   if (!arg) return { out: [`${cmd}: missing file name`] };
   const p = resolvePath(cwd, arg);
   // unlisted or unsized files are looked up by name
-  let e = entry(p);
-  if (!e?.dir && e?.size == null) e = await sized(e ?? { path: p, size: null, dir: false });
+  let e = hiddenFor(role, p) ? null : entry(p);
+  if (!hiddenFor(role, p) && !e?.dir && e?.size == null) e = await sized(e ?? { path: p, size: null, dir: false });
   if (!e) return missing(p, 'No such file');
   if (e.dir) return { out: [`${cmd}: ${arg}: Is a directory`] };
   const kind = kindOf(p, e);
@@ -166,8 +197,9 @@ async function files(cmd, args, { fs, cwd = '', cols = 76, cellAspect = 0.5, pic
   if (read.binary) return { out: [`${cmd}: ${arg}: binary file`] };
 
   if (cmd === 'run') {
-    const { out, start } = runBat(read.text);
-    return start.length ? { out, action: 'start', start, file: base(p) } : { out };
+    // words after the file name reach the bat as %1..%9
+    const { out, start, connect } = runBat(read.text, args.slice(1));
+    return start.length ? { out, action: 'start', start, connect, file: base(p) } : { out };
   }
   const lines = read.text.replace(/\t/g, '    ').split(/\r?\n/);
   if (lines.length && lines.at(-1) === '') lines.pop();

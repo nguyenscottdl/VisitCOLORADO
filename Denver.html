@@ -5,11 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Denver — The Mile High City, in Blocks</title>
-<meta name="description" content="Denver's sub-site: the City and County Building and the Capitol, parks and old restaurants on a street map, live weather and air quality, typical traffic for the hour, news and getting around, over a skyline drawn in characters.">
+<meta name="description" content="Denver's sub-site: the City and County Building and the Capitol, parks and old restaurants on a street map, live weather and air quality, a live traffic map, news and getting around, over a skyline drawn in characters.">
 <meta name="theme-color" content="#0c2148">
-<link rel="icon" type="image/x-icon" href="Assets/Icons/site_favicon/favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="Assets/Icons/site_favicon/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="Assets/Icons/site_favicon/favicon-16x16.png">
+<link rel="icon" type="image/svg+xml" href="Assets/Icons/dn-mark.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="Assets/Icons/site_favicon/apple-touch-icon.png">
 <link rel="manifest" href="Assets/Icons/site_favicon/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -134,13 +132,18 @@
         <span class="mono" aria-hidden="true">↖</span>
       </a>
       <a class="menu__sub" href="ColoradoSprings.html">
-        <img src="Assets/Icons/icon.png" alt="" width="28" height="28">
+        <img src="Assets/Icons/cs-mark.svg" alt="" width="28" height="28">
         <span>Colorado Springs</span>
         <span class="mono" aria-hidden="true">↗</span>
       </a>
       <a class="menu__sub" href="Aspen.html">
-        <img src="Assets/Icons/music.png" alt="" width="28" height="28">
+        <img src="Assets/Icons/as-mark.svg" alt="" width="28" height="28">
         <span>Aspen · Earth, Wind &amp; Fire</span>
+        <span class="mono" aria-hidden="true">↗</span>
+      </a>
+      <a class="menu__sub" href="RedRocks.html">
+        <img src="Assets/Icons/rr-mark.svg" alt="" width="28" height="28">
+        <span>Red Rocks</span>
         <span class="mono" aria-hidden="true">↗</span>
       </a>
       <p class="kicker">/ local time · <span data-clock>--:--</span> MT</p>
@@ -163,7 +166,7 @@
       <p class="dn-invite__elev" data-reveal data-units>5,280 ft</p>
       <p class="dn-invite__sub" data-reveal style="--d:1">The Mile High City</p>
       <div class="dn-rule" aria-hidden="true"><i></i></div>
-      <p class="dn-invite__lead" data-reveal style="--d:2">Block by block: the main hall and the Capitol, parks and old restaurants on a street map, the weather and the air, how the roads usually run at this hour, and the news.</p>
+      <p class="dn-invite__lead" data-reveal style="--d:2">Block by block: the main hall and the Capitol, parks and old restaurants on a street map, the weather and the air, live traffic, and the news.</p>
       <div class="hero__ctas dn-invite__ctas" data-reveal style="--d:3">
         <a class="pill pill--dark" href="#places">Walk the blocks <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
         <a class="pill" href="#weather">Weather &amp; traffic <span class="arrow arrow--down" aria-hidden="true">↓</span></a>
@@ -175,7 +178,7 @@
           <div><dt>Weather</dt><dd id="tkTemp">--</dd></div>
           <div><dt>Air · US AQI</dt><dd id="tkAir">--</dd></div>
           <div><dt id="tkSunLabel">Sunset</dt><dd id="tkSun">--:--</dd></div>
-          <div><dt>Roads · typical</dt><dd id="tkTraffic">--</dd></div>
+          <div><dt>Wind</dt><dd id="tkWind">--</dd></div>
           <div><dt>Elevation</dt><dd data-units>5,280 ft</dd></div>
         </dl>
       </aside>
@@ -251,12 +254,9 @@
       <header class="dn-block__bar">
         <span class="mono dn-code">BLK—03</span>
         <h2 class="dn-block__title" id="trafficTitle">Traffic</h2>
-        <p class="kicker dn-block__meta">/ the main roads</p>
+        <p class="kicker dn-block__meta">/ live · Waze and COtrip</p>
       </header>
-      <p class="dn-flag mono"><span aria-hidden="true">!</span> Typical for this hour — not live</p>
-      <p class="mono dn-muted dn-when" id="trafficWhen"></p>
-      <ol class="dn-roads" id="trafficBoard" aria-label="Typical traffic by road"></ol>
-      <p class="dn-note">A model of a usual day, worked out on this page: weekday rush hours around 7–9 a.m. and 4–6:30 p.m., calmer weekends, quiet nights. It knows nothing about crashes, closures, snow or game days.</p>
+      <p class="dn-note">Open Waze's live map of the city here, or COtrip for closures, chain laws and road cameras.</p>
       <div class="dn-live">
         <button class="pill pill--dark" id="liveTraffic" type="button" aria-expanded="false" aria-controls="liveMap">Show live traffic · Waze <span aria-hidden="true">↯</span></button>
         <p class="mono dn-muted">Loads a live map from Waze (embed.waze.com, which uses cookies) only when you press it.</p>
@@ -327,6 +327,7 @@
     <p class="band__lead" data-reveal>Every site on one live map, with the weather and Colorado radio.</p>
     <ul class="band__links" data-reveal>
       <li><a class="pill pill--band" href="RockyMountains.html" data-zoom="in">Rocky Mountains <span aria-hidden="true">↗</span></a></li>
+      <li><a class="pill pill--band" href="RedRocks.html">Red Rocks <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://www.denvergov.org/" target="_blank" rel="noopener noreferrer">City of Denver <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://www.visitdenver.com/" target="_blank" rel="noopener noreferrer">VISIT DENVER <span aria-hidden="true">↗</span></a></li>
       <li><a class="pill pill--band" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather · Open-Meteo <span aria-hidden="true">↗</span></a></li>

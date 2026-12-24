@@ -78,9 +78,9 @@ test('fs: ls merges the shipped files, the build list, the folder page and files
 
 test('fs: with no list anywhere, the shipped files are still there', async () => {
   const fs = createFs({ fetch: async () => none(), base: '/' });
-  eq([...(await fs.list()).keys()].sort().join(), 'cyn.bat,readme.txt');
+  eq([...(await fs.list()).keys()].sort().join(), 'cyn.bat,readme.txt,uzi.bat');
   const broken = createFs({ fetch: async () => { throw new Error('offline'); }, base: '/' });
-  eq([...(await broken.list()).keys()].sort().join(), 'cyn.bat,readme.txt');
+  eq([...(await broken.list()).keys()].sort().join(), 'cyn.bat,readme.txt,uzi.bat');
 });
 
 test('fs: stat learns a size, or null when the file is gone', async () => {

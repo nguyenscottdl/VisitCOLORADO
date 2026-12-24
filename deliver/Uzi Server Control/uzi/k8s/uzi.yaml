@@ -1,0 +1,497 @@
+# Uzi Server Control: the gate and four player servers, one server per node
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: uzi
+  labels:
+    app.kubernetes.io/part-of: uzi-server-control
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uzi-gate
+  namespace: uzi
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: uzi-gate-nodes
+  labels:
+    app.kubernetes.io/part-of: uzi-server-control
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: uzi-gate-nodes
+  labels:
+    app.kubernetes.io/part-of: uzi-server-control
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: uzi-gate-nodes
+subjects:
+  - kind: ServiceAccount
+    name: uzi-gate
+    namespace: uzi
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: uzi-gate
+  namespace: uzi
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [uzi-host]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: uzi-gate
+  namespace: uzi
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: uzi-gate
+subjects:
+  - kind: ServiceAccount
+    name: uzi-gate
+    namespace: uzi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uzi-data
+  namespace: uzi
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 64Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uzi-gate
+  namespace: uzi
+  labels:
+    uzi/role: gate
+spec:
+  replicas: 1
+  # one writer for the accounts database at a time
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      uzi/role: gate
+  template:
+    metadata:
+      labels:
+        uzi/role: gate
+    spec:
+      serviceAccountName: uzi-gate
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: gate
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command: [node, --disable-warning=ExperimentalWarning, /app/gate.js]
+          env:
+            - name: UZI_DB
+              value: /data/uzi.db
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            # sites besides localhost that may call the public door, comma separated
+            - name: UZI_SITES
+              value: ""
+          ports:
+            - name: http
+              containerPort: 7070
+            # players only: the door Tailscale Funnel reaches
+            - name: public
+              containerPort: 7071
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: code
+          configMap:
+            name: uzi-code
+        - name: data
+          persistentVolumeClaim:
+            claimName: uzi-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uzi-gate
+  namespace: uzi
+spec:
+  selector:
+    uzi/role: gate
+  ports:
+    - name: http
+      port: 7070
+      targetPort: http
+    - name: public
+      port: 7071
+      targetPort: public
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: made-in-heaven
+  namespace: uzi
+  labels:
+    uzi/role: server
+    uzi/server: made-in-heaven
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      uzi/server: made-in-heaven
+  template:
+    metadata:
+      labels:
+        uzi/role: server
+        uzi/server: made-in-heaven
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        uzi/server: made-in-heaven
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: server
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command: [node, /app/server.js]
+          env:
+            - name: SERVER_ID
+              value: made-in-heaven
+            - name: SERVER_NAME
+              value: Made in Heaven
+          ports:
+            - name: game
+              containerPort: 7000
+          readinessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: uzi-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: made-in-heaven
+  namespace: uzi
+  labels:
+    uzi/role: server
+spec:
+  selector:
+    uzi/server: made-in-heaven
+  ports:
+    - name: game
+      port: 7000
+      targetPort: game
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: epitaph
+  namespace: uzi
+  labels:
+    uzi/role: server
+    uzi/server: epitaph
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      uzi/server: epitaph
+  template:
+    metadata:
+      labels:
+        uzi/role: server
+        uzi/server: epitaph
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        uzi/server: epitaph
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: server
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command: [node, /app/server.js]
+          env:
+            - name: SERVER_ID
+              value: epitaph
+            - name: SERVER_NAME
+              value: Epitaph
+          ports:
+            - name: game
+              containerPort: 7000
+          readinessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: uzi-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: epitaph
+  namespace: uzi
+  labels:
+    uzi/role: server
+spec:
+  selector:
+    uzi/server: epitaph
+  ports:
+    - name: game
+      port: 7000
+      targetPort: game
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: c-moon
+  namespace: uzi
+  labels:
+    uzi/role: server
+    uzi/server: c-moon
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      uzi/server: c-moon
+  template:
+    metadata:
+      labels:
+        uzi/role: server
+        uzi/server: c-moon
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        uzi/server: c-moon
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: server
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command: [node, /app/server.js]
+          env:
+            - name: SERVER_ID
+              value: c-moon
+            - name: SERVER_NAME
+              value: C-Moon
+          ports:
+            - name: game
+              containerPort: 7000
+          readinessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: uzi-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: c-moon
+  namespace: uzi
+  labels:
+    uzi/role: server
+spec:
+  selector:
+    uzi/server: c-moon
+  ports:
+    - name: game
+      port: 7000
+      targetPort: game
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: holy-diver
+  namespace: uzi
+  labels:
+    uzi/role: server
+    uzi/server: holy-diver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      uzi/server: holy-diver
+  template:
+    metadata:
+      labels:
+        uzi/role: server
+        uzi/server: holy-diver
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        uzi/server: holy-diver
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: server
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command: [node, /app/server.js]
+          env:
+            - name: SERVER_ID
+              value: holy-diver
+            - name: SERVER_NAME
+              value: Holy Diver
+          ports:
+            - name: game
+              containerPort: 7000
+          readinessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: game }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: uzi-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: holy-diver
+  namespace: uzi
+  labels:
+    uzi/role: server
+spec:
+  selector:
+    uzi/server: holy-diver
+  ports:
+    - name: game
+      port: 7000
+      targetPort: game
