@@ -1,26 +1,43 @@
 // Everything the valley is made of that needs no graphics card: each structure's pieces and the snow on them, the trees, grass and rocks; worked out in a worker, or here in short steps
 
-import { SITES, SPIRE, PROPS, ROOFS, FLOORS, BLOWN, blownIn, deckAt, siteSolids } from './sites.js';
-import { columns } from './bulk.js';
+import { SITES, SPIRE, OUTER, PROPS, ROOFS, FLOORS, BLOWN, blownIn, deckAt, siteSolids, siteToWorld } from './sites.js';
+import { columns, treads } from './bulk.js';
 import { heaps } from './behind.js';
+import { cells } from './geometry.js';
 import { createForge } from './forge.js';
-import { church, lanternRow } from './halls.js';
-import { lakehouse, cage, oilLamp } from './lakehouse.js';
+import { lanternRow } from './halls.js';
+import { church } from './chapel.js';
+import { lakehouse } from './lakehouse.js';
+import { cage, oilLamp } from './pitcage.js';
 import { leaf } from './cellarwork.js';
+import { cabin, cabinDoor, cabinKey } from './cabin.js';
+import { lever } from './levers.js';
 import { spire, towers } from './spire.js';
+import { tentacles } from './tentacles.js';
+import { highrise, storeys, SPAN } from './highrise.js';
+import { towerCab, towerDot, towerLeaf, towerRing, towerSlide } from './towerlift.js';
+import { HIGH } from './highplan.js';
 import { gate, lab, camp, stacks, campfire } from './relics.js';
+import { building, footing, quarter } from './city.js';
+import { CORNERS, parkPart, pavements, arcade } from './citypark.js';
+import { QUARTERS, PARK } from './cityplan.js';
 import { crash } from './wreck.js';
 import { pod, hatch, bed } from './pod.js';
 import { cavern } from './cave.js';
 import { cathedral } from './cathedral.js';
+import { forecourt } from './forecourt.js';
 import { mine } from './mines.js';
+import { lockGlass, lockSteel } from './cleanway.js';
 import { handlamp, handcandle, handflame } from './handwork.js';
 import { planScenery } from './scenery.js';
 import { growForest, seedForest } from './forest.js';
 import { grassField } from './grass.js';
 import { planScatter, seedScatter, KINDS, scatterShape } from './scatter.js';
 import { terrainData } from './terrain.js';
+import { room, nooks } from './interiors.js';
+import { INSIDES } from './rooms.js';
 import { strokeData } from './brush.js';
+import { PLAIN } from './stuff.js';
 import { drape } from './drape.js';
 import { sphereOf } from './tiny.js';
 import * as tiny from './tiny.js';
@@ -38,13 +55,50 @@ export function finish(steps) {
   }
 }
 
+// the tower you can climb: its frame, and its storeys a few at a time, each seen only from about its own height
+function climbable() {
+  const s = SITES.find((q) => q.id === HIGH.site);
+  const [x, z] = siteToWorld(s, HIGH.x, HIGH.z);
+  const at = { x, z, yaw: s.yaw + HIGH.turn, r: 14, tall: true, plain: true };
+  return [
+    { it: { ...at, id: 'highrise' }, build: highrise, n: 200 },
+    ...SPAN.map(([a, b], i) => ({ it: { ...at, id: 'storeys', within: [HIGH.base + a * HIGH.floor - 1.6, HIGH.base + (b + 1) * HIGH.floor + 1.6] }, build: storeys(a, b), n: 201 + i })),
+  ];
+}
+
+// one side of the town by the Stacks, about its own middle
+function quarterThing(n) {
+  const s = SITES.find((q) => q.id === 'stacks');
+  const mid = [[-45, 35], [6, 54], [-86, 106]][n];
+  const [x, z] = siteToWorld(s, ...mid);
+  const shy = Object.fromEntries(QUARTERS[n].filter((h) => h[6].shy).map((h) => [h[6].shy, siteToWorld(s, h[0], h[1])]));
+  return { it: { id: 'quarter', x, z, yaw: s.yaw, r: 62, tall: true, plain: true, shy }, build: quarter(n, mid), n: 240 + n };
+}
+
+// the park in the middle of it, its pavements and the arch over the way up through the shops
+function parkThings() {
+  const s = SITES.find((q) => q.id === 'stacks');
+  const thing = (id, x, z, r, build, n, more = {}) => { const [a, b] = siteToWorld(s, x, z); return { it: { id, x: a, z: b, yaw: s.yaw, r, ...more }, build, n }; };
+  const { x, z, turn, w } = PARK.arch;
+  return [
+    ...CORNERS.map(([a, b, r], n) => thing('park', a, b, r, parkPart(n), 260 + n)),
+    thing('pavement', 0, 0, 120, pavements([0, 0]), 263, { plain: true }),
+    thing('arcade', x, z, 8, (f, g) => arcade(f, w, g), 264, { yaw: s.yaw + turn }),
+  ];
+}
+
 // every structure: what it is, how it is built and its number; the places first, then what stands between them, then the fires you build and the pod you come in
 export function things(land) {
   return [
     ...SITES.map((it, n) => ({ it, build: BUILD[it.id], n: it.n ?? n })),
     { it: SPIRE, build: spire, n: 9 },
     { it: { ...SPIRE, id: 'towers', coarse: 40 }, build: towers, n: 10 },
-    ...planScenery(land).items.map((it, n) => ({ it, build: it.build, n: 40 + n })),
+    { it: { ...SPIRE, id: 'tentacles', plain: true }, build: tentacles, n: 11 },
+    ...OUTER.map(([x, z, w, d, h, turn, o], n) => { const [a, b] = siteToWorld(SPIRE, x, z); return { it: { id: 'stack', x: a, z: b, yaw: SPIRE.yaw + turn, r: 0.7 * w, tall: true, plain: true }, build: (f, g) => { const { y, low } = footing(g, 0, 0, w, d, 0); f.within([0, y, 0], [0, 0, 0], () => building(f, { w, d, h, low, plain: true, ...o })); }, n: 120 + n }; }),
+    ...QUARTERS.map((_, n) => quarterThing(n)),
+    ...parkThings(),
+    ...climbable(),
+    ...planScenery(land).items.map((it, n) => ({ it, build: it.build, n: it.n ?? 40 + n })),
     ...Array.from({ length: PITS }, (_, n) => ({ it: { id: 'pit', x: 0, z: 0, yaw: n, r: 2, lies: true, pit: true }, build: (f) => campfire(f, 0, 0), n: 80 + n })),
     ...[pod, hatch, bed].map((build, n) => ({ it: { id: ['pod', 'hatch', 'bed'][n], x: 0, z: 0, yaw: 0, r: 3, craft: true }, build, n: 90 + n })),
   ];
@@ -96,7 +150,7 @@ function overhead(parts, x, z, y) {
 // kinds whose long thin pieces, legs and masts and limbs, are kept as they are
 const THIN = new Set(['steel', 'iron', 'bark', 'log']);
 // fewer triangles over the same points: every point goes to the first of its cell, apart by the way it faces when sided; null when little is saved
-function coarser({ kind, position: p, normal: q, index }, cell, sided, keep = 2.2) {
+export function coarser({ kind, position: p, normal: q, index }, cell, sided, keep = 2.2) {
   const long = (a, b) => (p[a * 3] - p[b * 3]) ** 2 + (p[a * 3 + 1] - p[b * 3 + 1]) ** 2 + (p[a * 3 + 2] - p[b * 3 + 2]) ** 2 > keep;
   const n = p.length / 3;
   const first = new Map();
@@ -136,6 +190,44 @@ const MID = 0.17;
 const COARSE = 0.68;
 const AWAY = 1.9;
 
+// what a structure's solid pieces come to from afar: one piece over the points they still use, each its own colour
+function wholeOf(parts, blunt = 0) {
+  const solid = parts.filter((p) => p.layer === 'main' && p.kind !== 'blanket' && !p.kind.startsWith('glow:'));
+  if (solid.length < 3) return null;
+  const far = solid.map((p) => p.far ?? p.index);
+  const away = solid.map((p, i) => p.away ?? far[i]);
+  const used = solid.map((p, i) => {
+    const at = new Int32Array(p.position.length / 3).fill(-1);
+    for (const list of [far[i], away[i]]) for (const v of list) at[v] = 0;
+    return at;
+  });
+  let n = 0;
+  for (const at of used) for (let v = 0; v < at.length; v++) if (at[v] === 0) at[v] = n++;
+  const [position, normal, color] = [0, 1, 2].map(() => new Float32Array(n * 3));
+  solid.forEach((p, i) => {
+    const tint = PLAIN[p.kind] ?? PLAIN.steel;
+    used[i].forEach((to, v) => {
+      if (to < 0) return;
+      for (let c = 0; c < 3; c++) (position[to * 3 + c] = p.position[v * 3 + c]), (normal[to * 3 + c] = p.normal[v * 3 + c]), (color[to * 3 + c] = Math.min(1, p.color[v * 3 + c] * tint[c]));
+    });
+  });
+  const join = (lists) => {
+    const out = new (n > 65535 ? Uint32Array : Uint16Array)(lists.reduce((q, l) => q + l.length, 0));
+    let k = 0;
+    lists.forEach((l, i) => l.forEach((v) => (out[k++] = used[i][v])));
+    return out;
+  };
+  const uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) (uv[i * 2] = (position[i * 3] + position[i * 3 + 2]) / 2.4), (uv[i * 2 + 1] = position[i * 3 + 1] / 2.4);
+  const { center: c, radius } = sphereOf(position);
+  const last = join(away);
+  return { position, normal, color, uv, index: join(far), away: (blunt && coarser({ kind: '', position, normal, index: last }, blunt, false)) || last, sphere: [c.x, c.y, c.z, radius] };
+}
+
+// the drifts marked on a thing, as the settling snow wants them
+export const driftsIn = (marks) => marks.filter((m) => m.name === 'drift').map(({ at, wide, long, high }) => [at[12], at[14], at[8], at[10], wide, long, high]);
+// how finely the snow on the broadest places is cut, in metres
+const CELLS = { lab: 0.2 };
 // one structure where it stands, with the snow that settles on it
 export function makeThing(T, { it, build, n }, ground = () => 0, seed = SEED, { floor = ground, walls = [] } = {}) {
   const f = createForge(T, seed + 101 * (n + 1), { drape: !it.pit && !it.craft && !it.tall && !it.plain });
@@ -146,49 +238,37 @@ export function makeThing(T, { it, build, n }, ground = () => 0, seed = SEED, { 
   };
   build?.(f, under);
   const made = pack(f);
-  made.bulk = it.pit || it.craft || it.id === 'towers' ? null : columns(made.parts, at.elements, floor, walls.filter((q) => Math.hypot(q.x - it.x, q.z - it.z) < it.r + 40));
+  made.bulk = it.pit || it.craft || ['towers', 'quarter', 'log', 'highrise', 'storeys'].includes(it.id) ? null : columns(made.parts, at.elements, floor, walls.filter((q) => Math.hypot(q.x - it.x, q.z - it.z) < it.r + 40));
+  made.treads = it.pit || it.craft || it.tall ? null : treads(made.parts, at.elements, ground);
   made.heaps = it.pit || it.craft ? null : heaps(made.parts, at.elements, it);
   made.roofed = (PROPS[it.id] ?? []).map(([, x, z, , , y = 0]) => overhead(made.parts, x, z, y + 1.6));
   const bare = made.marks.filter((m) => m.name === 'fire' || m.name === 'thaw' || m.name === 'open').map((m) => [m.at[12], m.at[13], m.at[14], m.reach ?? Math.max(0.75, 0.9 * m.size)]);
-  const snow = it.pit || it.craft || it.coarse || it.plain ? null : drape(made.parts, { ...(it.tall && { reach: 27, cell: 0.24 }), ground: under, seed: n, bare, rooms: ROOFS[it.id], blown: BLOWN[it.id] && { floor: FLOORS[it.id][0][4], at: (x, z) => blownIn(it.id, x, z) } });
+  const snow = it.pit || it.craft || it.coarse || it.plain ? null : drape(made.parts, { ...(it.tall ? { reach: 27, cell: 0.24 } : CELLS[it.id] && { cell: CELLS[it.id] }), ground: under, seed: n, bare, drifts: driftsIn(made.marks), rooms: ROOFS[it.id], blown: BLOWN[it.id] && { floor: FLOORS[it.id][0][4], at: (x, z) => blownIn(it.id, x, z) } });
   if (snow) made.parts.push({ layer: 'main', kind: 'blanket', ...snow, sphere: (({ center, radius }) => [center.x, center.y, center.z, radius])(sphereOf(snow.position)) });
   for (const p of made.parts) if (p.layer === 'main' && p.index.length > 6000 && (!p.kind.startsWith('glow:') || p.kind === 'glow:ooze')) {
-    const cell = p.kind === 'blanket' || it.coarse ? 1.6 * MID : MID;
+    const cell = p.kind === 'blanket' ? 1.9 * MID : it.coarse ? 1.6 * MID : MID;
     // rock and the like, already in big faces, need a coarser cut
     p.mid = coarser(p, cell, p.kind !== 'blanket') ?? coarser(p, 2.2 * cell, false);
     p.far = coarser(p, p.kind === 'rock' || it.coarse ? 1.4 * COARSE : COARSE, false);
   }
   // and across a valley, where a metre is a pixel or two
   for (const p of made.parts) if (p.far?.length > 6000) p.away = coarser(p, it.coarse ? 1.6 * AWAY : AWAY, false, 26);
+  if (!it.pit && !it.craft && !['spire', 'tentacles'].includes(it.id)) made.whole = wholeOf(made.parts, it.tall ? 1.5 : 0);
   return made;
 }
 
 // everything under the ground, each in the cave's own metres
-export const DEEP = { cavern, cathedral, cage, lamp: (f) => oilLamp(f), hoist: (f) => cage(f, 0.3), 'mine-lab': mine('lab'), 'mine-gate': mine('gate'), 'mine-stacks': mine('stacks'), leaf, 'mine-tarn': mine('tarn'), handlamp, handcandle, handflame };
-// cuts a big piece into squares of ground, so only those in view are drawn and near ones come first
-function cells({ index: I, position: P }, size = 22) {
-  const by = new Map();
-  for (let i = 0; i < I.length; i += 3) {
-    const [x, z] = [0, 2].map((k) => Math.floor((P[3 * I[i] + k] + P[3 * I[i + 1] + k] + P[3 * I[i + 2] + k]) / 3 / size));
-    const k = x * 4096 + z;
-    if (!by.has(k)) by.set(k, []);
-    by.get(k).push(I[i], I[i + 1], I[i + 2]);
-  }
-  return [...by].map(([key, list]) => {
-    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    for (const v of list) for (let k = 0; k < 3; k++) (box[k] = Math.min(box[k], P[3 * v + k])), (box[k + 3] = Math.max(box[k + 3], P[3 * v + k]));
-    return { index: new I.constructor(list), box, key };
-  });
-}
+export const DEEP = { cavern, cathedral, cage, lamp: (f) => oilLamp(f), hoist: (f) => cage(f, 0.3), 'mine-lab': mine('lab'), 'mine-gate': mine('gate'), 'mine-stacks': mine('stacks'), leaf, 'mine-tarn': mine('tarn'), towercab: towerCab, towerleaf: towerLeaf, towerring: towerRing, towerdot: towerDot, handlamp, handcandle, handflame, forecourt, lever, cabin: (f) => cabin(f), 'cabin-up': (f) => cabin(f, 0.3), cabinpane: (f) => cabinDoor(f, true), cabindoor: (f) => cabinDoor(f), 'key-up': (f) => cabinKey(f, true), 'key-down': (f) => cabinKey(f, false), 'lock-steel': lockSteel, 'lock-glass': lockGlass, towerslide: towerSlide };
+
 // how coarse each kind is cut for further off down there, in metres
-const ROUGH = { cavern: 0.5, gothic: 0.2 };
+const ROUGH = { cavern: 0.62, gothic: 0.2 };
 export const deepThing = (T, id, seed = SEED) => {
   const f = createForge(T, seed + 7001 + 101 * Object.keys(DEEP).indexOf(id), { dry: true });
   DEEP[id](f);
   const made = { id, ...pack(f) };
   const mine = id.startsWith('mine');
   for (const p of made.parts) {
-    if (p.index.length <= (mine ? 1500 : 45000)) continue;
+    if (p.index.length <= (mine ? 1500 : id === 'forecourt' ? 12000 : 45000)) continue;
     p.cells = cells(p);
     const rough = mine ? null : coarser(p, ROUGH[p.kind] ?? 0.12, p.kind !== 'cavern');
     if (!rough) continue;
@@ -199,37 +279,53 @@ export const deepThing = (T, id, seed = SEED) => {
 };
 export const deepThings = (T, seed = SEED) => Object.keys(DEEP).map((id) => deepThing(T, id, seed));
 
-// makes it all, resting after each step; T is three, or the small maths that stands in for it
-export function* makeValley(T, land, seed = SEED) {
+// one room behind a door, in its own metres, its corners in shadow
+export const makeRoom = (T, id, seed = SEED) => {
+  const f = createForge(T, seed + 9001 + 101 * Object.keys(INSIDES).indexOf(id), { dry: true });
+  room(f, id);
+  const made = { id, ...pack(f) };
+  nooks(made.parts);
+  return made;
+};
+
+// what is slow to make, in seconds or so; the rest take a moment
+const SLOW = { cavern: 8.1, spire: 7.8, gate: 7.5, lab: 6.2, cathedral: 5.3, scatter: 4.2, chapel: 3.7, trees: 3.7, camp: 3.4, graves: 3.3, tarn: 3, square: 2.8, stacks: 2.8, 'in-redline': 2.7, row: 2.7, park: 2.5, foundry: 2.4, slope: 2.2, turning: 2.1, 'in-station': 2.1, 'in-chapel': 2, 'in-flatchief': 2, 'in-flatwatch': 2, crash: 2, works: 1.9, shore: 1.8, 'in-townhall': 1.7, halfway: 1.7, grass: 1.7, 'in-rose': 1.5, 'in-bathhouse': 1.5, quarter: 1.4, halt: 1.4, 'in-ochre': 1.4, lastyard: 1.4, bank: 1.4, 'in-priest': 1.4, bridge: 1.4, motel: 1.3, terrace: 1.2, tentacles: 1.2, forecourt: 1.2, 'in-store': 1.2, 'in-flatmoving': 1.1, ridge: 1.1, bluff: 1.1 };
+const weigh = (q) => SLOW[q.name] ?? (q.to[0] === 'rooms' ? 0.6 : 0.3);
+// everything there is to make, each apart from the rest: its name, where it goes in what is made, and how; T is three, or the small maths that stands in for it
+export function jobs(T, land, seed = SEED) {
   const ground = land ? (x, z) => land.height(x, z) : () => 0;
-  const out = { things: [], trees: null, grass: null, scatter: null, shapes: null };
-  const plan = land && planScenery(land);
-  const stand = { floor: land ? (x, z) => Math.max(ground(x, z), deckAt(x, z, ground), plan.deck(x, z)) : ground, walls: [...siteSolids(), ...(plan?.solids ?? [])] };
-  for (const t of things(land)) {
-    out.things.push(makeThing(T, t, ground, seed, stand));
+  let stand = null;
+  const round = () => {
+    const plan = land && planScenery(land);
+    return (stand ??= { floor: land ? (x, z) => Math.max(ground(x, z), deckAt(x, z, ground), plan.deck(x, z)) : ground, walls: [...siteSolids(), ...(plan?.solids ?? [])] });
+  };
+  const all = [
+    ...things(land).map((t, i) => ({ name: t.it.id, to: ['things', i], make: () => makeThing(T, t, ground, seed, round()) })),
+    ...KINDS.map((_, kind) => ({ name: 'shape', to: ['shapes', kind], make: () => scatterShape(T, kind, seed).map((s) => ({ ...s, parts: pack(s.forge).parts, forge: undefined })) })),
+  ];
+  if (!land) return all;
+  return [
+    ...all,
+    { name: 'trees', to: ['trees'], make: () => growForest(land, seed) },
+    { name: 'scatter', to: ['scatter'], make: () => planScatter(land).data },
+    { name: 'grass', to: ['grass'], make: () => grassField(land).data },
+    { name: 'terrain', to: ['terrain'], make: () => terrainData(land) },
+    ...Object.keys(DEEP).map((id) => ({ name: id, to: ['deep', id], make: () => deepThing(T, id, seed) })),
+    ...Object.keys(INSIDES).map((id) => ({ name: `in-${id}`, to: ['rooms', id], make: () => makeRoom(T, id, seed) })),
+    { name: 'brush', to: ['brush'], make: () => strokeData() },
+  ];
+}
+const blank = (land) => ({ things: [], trees: null, grass: null, scatter: null, shapes: [], ...(land && { deep: {}, rooms: {} }) });
+const put = (out, [key, at], v) => (at === undefined ? (out[key] = v) : (out[key][at] = v));
+
+// makes it all here, resting after each step
+export function* makeValley(T, land, seed = SEED) {
+  const out = blank(land);
+  for (const q of jobs(T, land, seed)) {
+    put(out, q.to, q.make());
+    if (q.name === 'trees') seedForest(land, out.trees);
     yield;
   }
-  out.shapes = [];
-  for (let kind = 0; kind < KINDS.length; kind++) {
-    out.shapes.push(scatterShape(T, kind, seed).map((s) => ({ ...s, parts: pack(s.forge).parts, forge: undefined })));
-    yield;
-  }
-  if (!land) return out;
-  out.trees = growForest(land, seed);
-  seedForest(land, out.trees);
-  yield;
-  out.scatter = planScatter(land).data;
-  yield;
-  out.grass = grassField(land).data;
-  yield;
-  out.terrain = terrainData(land);
-  yield;
-  out.deep = {};
-  for (const id of Object.keys(DEEP)) {
-    out.deep[id] = deepThing(T, id, seed);
-    yield;
-  }
-  out.brush = strokeData();
   return out;
 }
 
@@ -250,23 +346,41 @@ export function* makeHere(land) {
 }
 
 const asked = new WeakMap();
-// has a worker make it; resolves to null if there is no worker
-export function premake(land) {
+// how many workers share it, leaving the page and the browser room
+const HANDS = 6;
+// has workers make it, the slowest first, telling how far they are, 0..1; resolves to null if there are none
+export function premake(land, tell = () => {}) {
   if (madeFor(land)) return Promise.resolve(madeFor(land));
   if (asked.has(land)) return asked.get(land);
   const p = new Promise((done) => {
-    let w = null;
+    const hands = [];
     const end = (m) => {
-      w?.terminate();
+      for (const w of hands) w.terminate();
       asked.delete(land);
       done(m && !madeFor(land) ? take(land, m) : madeFor(land));
     };
     try {
-      w = new Worker(new URL('./make.worker.js', import.meta.url), { type: 'module' });
-      w.onmessage = (e) => end(e.data);
-      w.onerror = w.onmessageerror = () => end(null);
+      const all = jobs(tiny, land);
+      const queue = all.map((_, i) => i).sort((a, b) => weigh(all[a]) - weigh(all[b]));
+      const whole = all.reduce((n, q) => n + weigh(q), 0);
+      const out = blank(land);
+      let [left, did] = [all.length, 0];
       const { size, res, cell, lake, roads, sun, min, max, heights, maskBytes } = land;
-      w.postMessage({ size, res, cell, lake, roads, sun, min, max, heights, maskBytes });
+      const next = (w) => queue.length && w.postMessage(queue.pop());
+      for (let n = Math.max(1, Math.min(HANDS, (navigator.hardwareConcurrency || 4) - 2)); n > 0; n--) {
+        const w = new Worker(new URL('./make.worker.js', import.meta.url), { type: 'module' });
+        hands.push(w);
+        w.onmessage = ({ data: [i, made] }) => {
+          put(out, all[i].to, made);
+          did += weigh(all[i]);
+          tell(--left ? did / whole : 1);
+          if (left) next(w);
+          else end(out);
+        };
+        w.onerror = w.onmessageerror = () => end(null);
+        w.postMessage({ size, res, cell, lake, roads, sun, min, max, heights, maskBytes });
+        next(w);
+      }
     } catch {
       end(null);
     }

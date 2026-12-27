@@ -17,7 +17,7 @@ const TIP = 3.67;
 const corner = (k, i) => [k * Math.sin((i / 6) * TAU), k * Math.cos((i / 6) * TAU)];
 
 // the sign's parts as convex outlines, its arrows' tips R metres from its middle
-function signed(R) {
+export function signed(R) {
   const h = R / TIP;
   const out = [];
   out.push(Array.from({ length: 6 }, (_, i) => corner(0.73 * h, i)));
@@ -274,9 +274,11 @@ export function monolith(f) {
     for (let k = 0; k < 1 + Math.floor(r() * 3); k++) f.tube(r() < 0.72 ? 'rubber' : 'copper', pts.map((p) => [p[0] + jit(0.12) + k * 0.2, p[1], p[2] + jit(0.12) - k * 0.16]), rad, 5, { cap: false, tone: 1.2 });
   }
   for (let i = 0; i < 9; i++) f.tube(i % 3 ? 'iron' : 'steel', climb(i * 0.72 + jit(0.2), 0.2, 26 + 74 * r(), 0.5, 0.16), 0.38 + 0.3 * r(), 10, { tone: 1.1 });
+  // a cable's end, in the lowest wall about it
+  const sunk = (a, y) => frameAt(a, y, Math.min(...[[0, 0], [0.05, 0], [-0.05, 0], [0, 0.5], [0, -0.5]].map(([b, z]) => skin(a + b, y + z))) - 0.18)[0];
   for (let i = 0; i < 76; i++) {
     const [a, y] = [r() * TAU, 8 + (H - 44) * r()];
-    const [p, q] = [at(a, y), at(a + 0.3 + 0.9 * r(), y + jit(9))];
+    const [p, q] = [sunk(a, y), sunk(a + 0.3 + 0.9 * r(), y + jit(9))];
     const [ox, oz] = [Math.sin(a + 0.5), Math.cos(a + 0.5)];
     const sag = 1.5 + 5 * r();
     f.tube('rubber', Array.from({ length: 9 }, (_, k) => { const t = k / 8; const c = 4 * t * (1 - t); return [mix(p[0], q[0], t) + ox * c * 1.6, mix(p[1], q[1], t) - sag * c, mix(p[2], q[2], t) + oz * c * 1.6]; }), 0.05 + 0.09 * r(), 5, { cap: false, tone: 1.2 });

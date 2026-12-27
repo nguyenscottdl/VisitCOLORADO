@@ -12,6 +12,12 @@ function rng(seed) {
   };
 }
 
+// the horns' two tunes: seconds to a beat, and each note with its beats
+const CHIMES = {
+  morning: [0.4, [[72, 1], [76, 1], [79, 1.5], [76, 0.5], [74, 1], [76, 1], [72, 2], [69, 1], [72, 1], [74, 1], [67, 1], [72, 3]]],
+  evening: [0.62, [[64, 1], [67, 1], [69, 2], [72, 1], [69, 1], [67, 2], [64, 1], [62, 1], [64, 3], [67, 1], [69, 1], [72, 1.5], [74, 0.5], [72, 1], [69, 1], [67, 1], [64, 1], [62, 1.5], [60, 0.5], [60, 3]]],
+};
+
 // A voom every 7–14 s
 export function createVoomClock(seed = 1) {
   const r = rng(seed);
@@ -87,8 +93,18 @@ const UNDER = {
   metal: { rate: 1.3, level: 0.05, low: 1800, high: 9000, knock: [[142, 0.24, 0.07]], ring: [[415, 0.1, 0.3], [1065, 0.075, 0.4], [2190, 0.03, 0.3], [3480, 0.012, 0.17]] },
   wood: { rate: 0.95, level: 0.05, low: 300, high: 2200, knock: [[118, 0.3, 0.12], [290, 0.1, 0.07]], ring: [[640, 0.1, 0.28], [1480, 0.055, 0.28], [2650, 0.016, 0.2]] },
   road: { rate: 1.22, level: 0.11, low: 900, high: 5200, knock: [[152, 0.24, 0.05]], ring: [[760, 0.05, 0.12], [1720, 0.028, 0.12], [3050, 0.01, 0.08]] },
+  earth: { rate: 0.92, level: 0.16, low: 90, high: 1700, knock: [[84, 0.2, 0.09]], ring: [[620, 0.012, 0.08]] },
   stone: { rate: 1.3, level: 0.06, low: 1400, high: 6500, knock: [[176, 0.2, 0.05]], ring: [[890, 0.075, 0.24], [2040, 0.045, 0.24], [3710, 0.016, 0.14]] },
 };
+
+// the tune the manor's instruments know: [note, beats], and its bass by the bar; and the radio station's call
+const TUNE = [[62, 1], [65, 1], [69, 1], [73, 1.5], [69, 0.5], [64, 1], [74, 1], [70, 1], [67, 1], [69, 3], [65, 1], [69, 1], [74, 1], [76, 1.5], [73, 0.5], [69, 1], [74, 1], [70, 1], [64, 1], [62, 3]];
+const BASS = [[50, 57, 65], [45, 57, 61], [43, 55, 62], [50, 57, 65], [46, 58, 62], [45, 55, 61], [43, 57, 61], [38]];
+const CALL = '-.-. .--. ----.';
+
+// floors with a recording of their own, and the beds that go round while you are where they sound: how loud each is played (their RMS: 0.13, 0.11, 0.009, 0.007); the tubes' buzz at half of what it would be
+const SOLES = { stone: 'stoneSteps', wood: 'woodSteps' };
+const BEDS = { church: 0.34, servers: 0.24, caveWind: 4.5, buzz: 1.4 };
 
 // a tape's sound mixed down to one channel
 function mono(buf) {
@@ -123,6 +139,32 @@ export function stepSlices(buf) {
     .filter(([a, b]) => b - a >= 0.08);
 }
 
+// the steps on a floor's recording, each with its loudest moment, without the faint ones: [from, to, peak]
+export function soleSlices(buf) {
+  const d = mono(buf);
+  const all = stepSlices(buf).map(([a, b]) => [a, b, d.subarray(Math.floor(a * buf.sampleRate), Math.floor(b * buf.sampleRate)).reduce((m, v) => Math.max(m, Math.abs(v)), 0)]);
+  const mid = all.map((s) => s[2]).sort((a, b) => a - b)[all.length >> 1] ?? 0;
+  return all.filter((s) => s[2] > 0.45 * mid);
+}
+
+// a door's recording cut at its longest hush: [from, to] in seconds of its opening, and of its falling shut
+export function doorSlices(buf) {
+  const d = mono(buf);
+  const win = Math.round(buf.sampleRate * 0.02);
+  const env = [];
+  for (let i = 0; i + win <= d.length; i += win) env.push(d.subarray(i, i + win).reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+  const peak = Math.max(...env, 0);
+  const loud = env.flatMap((v, k) => (v > 0.07 * peak ? [k] : []));
+  if (loud.length < 2) return null;
+  let cut = 1;
+  for (let k = 2; k < loud.length; k++) if (loud[k] - loud[k - 1] > loud[cut] - loud[cut - 1]) cut = k;
+  const slam = loud.slice(cut).find((k) => env[k] > 0.3 * peak) ?? loud[cut];
+  return { open: [Math.max(0, loud[0] * 0.02 - 0.01), loud[cut - 1] * 0.02 + 0.2], shut: [slam * 0.02 - 0.01, buf.duration] };
+}
+
+// how fast and how bright a door's recording plays for what the door is made of
+const LEAF = { wood: [1, 9000], metal: [0.84, 12000], great: [0.62, 6400], plastic: [1.2, 2600] };
+
 // seconds of silence before a tape's sound begins
 function lead(buf) {
   const d = buf.getChannelData(0);
@@ -133,13 +175,18 @@ function lead(buf) {
   return Math.max(0, i) / buf.sampleRate;
 }
 
-export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = null, steps: stepsTape = null } = {}) {
+export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = null, steps: stepsTape = null, door: doorTape = null, later = () => null } = {}) {
   const r = rng(seed);
   // a tape given as a buffer or as a function that returns one
   const tapeOf = (x) => (typeof x === 'function' ? x() : x) ?? null;
   let sliced = null;
+  let hinged = null;
   // the last few recorded steps played, so none comes back soon
   const lately = [];
+  // the floors' recordings cut into steps, the beds that sound now, and the tubes that are starting
+  const soles = new Map();
+  const beds = new Map();
+  let starting = null;
   const master = AC.createGain();
   master.connect(out);
   // a clock that can stand still, and whether it does
@@ -160,6 +207,8 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
   let lastRumble = -Infinity;
   let wind = null;
   let hearth = null;
+  let station = null;
+  let tuneTill = 0;
   // when the lake's ice next speaks
   let nextIce = 0;
   // when a tree next creaks and the mountains next sound, and the mine's own sounds while it has any
@@ -399,7 +448,7 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
       dive = null;
       return true;
     },
-    // the pod: 'burn' its engines braking, 'thud' its touchdown, 'hatch' the bolts and hiss of its door; 'boot' you starting up: a relay, two beeps and a rising hum; false when stopped
+    // the pod: 'burn' its engines braking, 'thud' its touchdown, 'hatch' the bolts and hiss of its door; 'boot' you starting up: a relay, a high beep and a low one, and a rising hum; 'picture' your eyes switching on; false when stopped
     pod(name) {
       if (!running) return false;
       const t0 = AC.currentTime + 0.01;
@@ -414,9 +463,10 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
         whoosh(t0 + 0.12, 2400, 500, 1.6, 0.06, 0.2, bus, 0.5);
       } else if (name === 'boot') {
         whoosh(t0, 1800, 700, 0.05, 0.22, 0.005, bus, 3);
-        for (const at of [0.3, 0.46]) sweep(t0 + at, 880, 880, 0.09, 0.07, 0.006, bus);
+        for (const [at, hz, long] of [[0.3, 2000, 0.09], [0.41, 1000, 0.17]]) sweep(t0 + at, hz, hz, long, 0.045, 0.004, bus);
         sweep(t0 + 0.6, 48, 190, 2.4, 0.12, 0.9, bus);
-        whoosh(t0 + 3.12, 5200, 900, 0.3, 0.16, 0.01, bus, 0.8);
+      } else if (name === 'picture') {
+        whoosh(t0, 5200, 900, 0.3, 0.16, 0.01, bus, 0.8);
       } else {
         for (const at of [0, 0.16, 0.31]) whoosh(t0 + at, 2100, 700, 0.07, 0.3, 0.008, bus, 3);
         whoosh(t0 + 0.4, 5200, 2600, 1.1, 0.12, 0.08, bus, 0.6);
@@ -486,6 +536,12 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
         for (const s of pit.parts) s.stop(t0 + 0.9);
         pit = null;
       }
+      if (station) {
+        station.g.gain.cancelScheduledValues(t0);
+        station.g.gain.setTargetAtTime(0, t0, 0.15);
+        for (const s of station.parts) s.stop(t0 + 0.9);
+        station = null;
+      }
       if (!wind) return;
       const { g, parts } = wind;
       wind = null;
@@ -515,6 +571,29 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
       const t0 = AC.currentTime + 0.005;
       const u = UNDER[ground] ?? UNDER.packed;
       const strong = (run ? 1.5 : 1) * (0.91 + 0.18 * r());
+      const own = SOLES[ground] && later(SOLES[ground]);
+      if (own) {
+        const cut = soles.get(own) ?? soles.set(own, { steps: soleSlices(own), last: [] }).get(own);
+        if (cut.steps.length) {
+          let k = Math.floor(r() * cut.steps.length);
+          for (let n = 0; n < cut.steps.length && cut.last.includes(k); n++) k = (k + 1) % cut.steps.length;
+          cut.last.push(k);
+          while (cut.last.length > Math.min(6, cut.steps.length - 2)) cut.last.shift();
+          const [a, b, peak] = cut.steps[k];
+          const s = src(own, false);
+          s.playbackRate.value = (run ? 1.07 : 1) * (0.94 + 0.12 * r());
+          const end = t0 + (b - a) / s.playbackRate.value;
+          const g = AC.createGain();
+          g.gain.setValueAtTime((0.3 * strong) / peak, t0);
+          g.gain.setValueAtTime((0.3 * strong) / peak, Math.max(t0, end - 0.05));
+          g.gain.linearRampToValueAtTime(0, end);
+          const pan = side && AC.createStereoPanner ? AC.createStereoPanner() : null;
+          if (pan) (pan.pan.value = 0.16 * side), s.connect(g).connect(pan).connect(dry);
+          else s.connect(g).connect(dry);
+          play(s, t0, end + 0.01, a);
+          return true;
+        }
+      }
       if (u.knock) {
         // what lies under the snow answers the boot
         for (const [f, level, dur] of u.knock) {
@@ -797,7 +876,7 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
         pit = { hum, rails, buzz, bp, parts, link: t0, drip: t0 + 0.3, bell: t0 + 9 + 12 * r(), groan: t0 + 2 + 3 * r() };
       }
       pit.hum.gain.setTargetAtTime(0.09 * below + 0.05 * church, t0, 0.8);
-      pit.buzz.gain.setTargetAtTime(0.0045 * dug, t0, 0.6);
+      pit.buzz.gain.setTargetAtTime(beds.has('buzz') ? 0 : 0.0045 * dug, t0, 0.6);
       // the rock leaning on the timber: a long low groan, a tick or two, grit running down
       if (dug > 0.1 && t0 > pit.groan) {
         pit.groan = t0 + 9 + 22 * r();
@@ -837,6 +916,47 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
       }
       return true;
     },
+    // the recorded beds of where you are, each 0..1, for as long as it is called: the cathedral, its servers, the wind in the cave, tubes that burn near you
+    beds(levels = {}) {
+      if (!running) return false;
+      const t0 = AC.currentTime;
+      for (const [name, loud] of Object.entries(BEDS)) {
+        const k = Math.min(1, Math.max(0, levels[name] ?? 0));
+        let b = beds.get(name);
+        if (!b) {
+          const tape = k > 0.01 ? later(name) : null;
+          if (!tape) continue;
+          const g = AC.createGain();
+          g.gain.value = 0;
+          const s = src(tape);
+          s.connect(g).connect(dry);
+          beds.set(name, (b = { g, s: play(s, t0), still: null }));
+        }
+        b.g.gain.setTargetAtTime(loud * k, t0, name === 'buzz' ? 0.25 : 1.1);
+        b.still = k > 0.01 ? null : (b.still ?? t0);
+        // long silent, it is let go
+        if (b.still !== null && t0 - b.still > 9) (b.s.stop(), b.g.disconnect(), beds.delete(name));
+      }
+      return true;
+    },
+    // strip lights switched on, flickering as they catch, or off
+    tubes(on) {
+      if (!running) return false;
+      const t0 = AC.currentTime + 0.005;
+      if (starting) starting.g.gain.setTargetAtTime(0, t0, 0.03), (starting = null);
+      const tape = on ? later('tubeStart') : null;
+      if (!tape) return true;
+      const g = AC.createGain();
+      const long = Math.min(9, tape.duration - 0.1);
+      g.gain.setValueAtTime(2.6, t0);
+      g.gain.setValueAtTime(2.6, t0 + long - 3);
+      g.gain.linearRampToValueAtTime(0, t0 + long);
+      const s = src(tape, false);
+      s.connect(g).connect(dry);
+      play(s, t0, t0 + long + 0.02);
+      starting = { g };
+      return true;
+    },
     // the cage setting off ('go') or landing ('stop'); false when stopped
     lift(name) {
       if (!running) return false;
@@ -855,11 +975,247 @@ export function createCosmos(AC, out, { seed = 1, bed = null, wind: windTape = n
       }
       return true;
     },
+    // the manor's piano or organ: a short slow waltz in a minor key; false while one is still playing
+    tune(of = 'piano') {
+      if (!running || AC.currentTime < tuneTill) return false;
+      const beat = of === 'organ' ? 0.56 : 0.47;
+      const t0 = AC.currentTime + 0.05;
+      const out = send(AC.createGain(), of === 'organ' ? 1.5 : 0.8);
+      const note = (n, from, long, k) => {
+        const f = 440 * 2 ** ((n - 69) / 12);
+        const t = t0 + from * beat;
+        const dur = of === 'organ' ? long * beat + 0.12 : Math.max(1.3, long * beat * 1.7) * (n < 55 ? 1.5 : 1);
+        for (const [m, a] of of === 'organ' ? [[0.5, 0.5], [1, 1], [2, 0.6], [3, 0.24], [4, 0.3], [8, 0.08]] : [[1, 1], [2.002, 0.5], [3.007, 0.26], [4.015, 0.14], [5.03, 0.07], [7.05, 0.03]]) {
+          const o = osc('sine', f * m);
+          const g = AC.createGain();
+          g.gain.setValueAtTime(0, t);
+          if (of === 'organ') {
+            g.gain.linearRampToValueAtTime(0.05 * k * a, t + 0.05);
+            g.gain.setValueAtTime(0.05 * k * a, t + dur - 0.1);
+            g.gain.linearRampToValueAtTime(0, t + dur);
+          } else {
+            g.gain.linearRampToValueAtTime(0.12 * k * a, t + 0.006);
+            g.gain.setTargetAtTime(0, t + 0.006, (0.3 * dur) / m ** 0.5);
+          }
+          o.connect(g).connect(out);
+          play(o, t, t + dur + 0.05);
+        }
+        if (of !== 'organ') whoosh(t, 1900, 700, 0.03, 0.03 * k, 0.003, out, 0.8);
+      };
+      let at = 0;
+      for (const [n, long] of TUNE) (n && note(n, at, long, 1), (at += long));
+      BASS.forEach(([a, b, c], i) => (note(a, 3 * i, of === 'organ' ? 3 : 1, 0.75), b && (note(b, 3 * i + 1, 1, 0.32), note(c, 3 * i + 1, 1, 0.32), note(b, 3 * i + 2, 1, 0.26), note(c, 3 * i + 2, 1, 0.26))));
+      tuneTill = t0 + at * beat;
+      return true;
+    },
+    // the little radio station, level 0..1 by how near you are, for as long as it is called: its hum, its hiss, and its call tapped out over and over
+    radio(level = 0) {
+      if (!running) return false;
+      const t0 = AC.currentTime;
+      if (!station) {
+        if (level < 0.01) return true;
+        const g = AC.createGain();
+        g.gain.value = 0;
+        const hiss = src(white);
+        const bp = AC.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 2300;
+        bp.Q.value = 0.9;
+        const k = AC.createGain();
+        k.gain.value = 0.016;
+        hiss.connect(bp).connect(k).connect(g);
+        const parts = [play(hiss, t0)];
+        for (const [hz, a] of [[100, 0.012], [200, 0.007], [301, 0.004]]) {
+          const o = osc('sine', hz);
+          const h = AC.createGain();
+          h.gain.value = a;
+          o.connect(h).connect(g);
+          parts.push(play(o, t0));
+        }
+        g.connect(dry);
+        station = { g, parts, next: t0 + 0.4, quiet: null };
+      }
+      station.g.gain.setTargetAtTime(level, t0, 0.25);
+      if (level > 0.01 && t0 > station.next) {
+        let t = t0 + 0.05;
+        for (const c of CALL) {
+          if (c !== ' ') {
+            const o = osc('sine', 640);
+            const e = AC.createGain();
+            const long = c === '-' ? 0.24 : 0.08;
+            e.gain.setValueAtTime(0, t);
+            e.gain.linearRampToValueAtTime(0.028, t + 0.008);
+            e.gain.setValueAtTime(0.028, t + long);
+            e.gain.linearRampToValueAtTime(0, t + long + 0.01);
+            o.connect(e).connect(station.g);
+            play(o, t, t + long + 0.03);
+            t += long;
+          }
+          t += c === ' ' ? 0.24 : 0.08;
+        }
+        station.next = t + 2.6;
+      }
+      station.quiet = level > 0.01 ? null : (station.quiet ?? t0);
+      if (station.quiet !== null && t0 - station.quiet > 4) (station.parts.forEach((p) => p.stop()), station.g.disconnect(), (station = null));
+      return true;
+    },
+    // a crow, up to n caws one after another, near 1 or far off towards 0; false when stopped
+    caw(near = 1, n = 3) {
+      if (!running) return false;
+      const p = AC.createStereoPanner();
+      p.pan.value = 1.5 * r() - 0.75;
+      send(p, 0.5 + 1.1 * (1 - near));
+      const low = 0.88 + 0.24 * r();
+      for (let i = 0, t = AC.currentTime + 0.02 + 0.2 * r(); i < 1 + Math.floor((n - 0.01) * (0.4 + 0.6 * r())); i++, t += 0.42 + 0.3 * r()) {
+        const dur = 0.24 + 0.12 * r();
+        const f = low * (430 + 50 * r());
+        const o = osc('sawtooth', f);
+        o.frequency.setValueAtTime(0.82 * f, t);
+        o.frequency.linearRampToValueAtTime(1.12 * f, t + 0.06);
+        o.frequency.linearRampToValueAtTime(0.74 * f, t + dur);
+        // its rasp: the throat opening and shutting many times a second
+        const rasp = AC.createGain();
+        rasp.gain.value = 0.55;
+        const beat = osc('triangle', 62 + 16 * r());
+        const deep = AC.createGain();
+        deep.gain.value = 0.45;
+        beat.connect(deep).connect(rasp.gain);
+        const e = env(t, 1.5 * (0.1 + 0.9 * near), 0.03, dur);
+        for (const [hz, q, k] of [[1150 * low, 5, 1], [1750 * low, 7, 0.7], [2900 * low, 8, 0.22 * near]]) {
+          const bp = AC.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.Q.value = q;
+          bp.frequency.value = hz;
+          const g = AC.createGain();
+          g.gain.value = k;
+          rasp.connect(bp).connect(g).connect(e);
+        }
+        o.connect(rasp);
+        e.connect(p);
+        play(o, t, t + dur + 0.05);
+        play(beat, t, t + dur + 0.05);
+      }
+      return true;
+    },
     // dry wood breaking; false when stopped
     snap() {
       if (!running) return false;
       const t0 = AC.currentTime + 0.005;
       for (const [d, k] of [[0, 0.5], [0.028 + 0.02 * r(), 0.3], [0.11 + 0.05 * r(), 0.16]]) crack(t0 + d, k, 1100 + 1500 * r(), 0.03, dry);
+      return true;
+    },
+    // a switch, a match or a stove's door: false when stopped
+    click(what) {
+      if (!running) return false;
+      const t0 = AC.currentTime + 0.005;
+      if (what === 'lever') for (const [d, k, q] of [[0, 0.3, 1500], [0.12, 0.22, 900], [0.36, 0.7, 260], [0.38, 0.5, 700], [0.46, 0.24, 1900]]) crack(t0 + d, k, q, 0.07, dry);
+      else if (what === 'button') for (const [d, k, q] of [[0, 0.3, 2600], [0.05, 0.16, 1500], [0.18, 0.12, 3400]]) crack(t0 + d, k, q, 0.012, dry);
+      else if (what === 'stove') for (const [d, k, q] of [[0, 0.5, 420], [0.05, 0.4, 1300], [0.2, 0.3, 800]]) crack(t0 + d, k, q, 0.05, dry);
+      else if (what === 'candle' || what === 'oil lamp') for (let i = 0; i < 5; i++) crack(t0 + 0.022 * i, 0.14, 3200 + 900 * r(), 0.02, dry);
+      else for (const [d, k] of [[0, 0.4], [0.03, 0.22]]) crack(t0 + d, k, 2300, 0.012, dry);
+      return true;
+    },
+    // the laboratory: 'slide' a pair of doors run by air, 'mist' the sprays of the chamber; 'bell' an apartment lift as it comes
+    glide(name) {
+      if (!running) return false;
+      const t0 = AC.currentTime + 0.01;
+      const out = send(AC.createGain(), 0.35);
+      if (name === 'mist') {
+        whoosh(t0, 5200, 3600, 1.9, 0.2, 0.25, out, 0.4);
+        whoosh(t0 + 0.05, 1500, 1100, 1.6, 0.08, 0.3, out, 0.6);
+        crack(t0, 0.25, 1900, 0.02, out);
+      } else if (name === 'bell') {
+        for (const [d, hz] of [[0, 1175], [0.34, 932]]) (sweep(t0 + d, hz, hz * 0.998, 0.9, 0.11, 0.004, out), sweep(t0 + d, hz * 2.01, hz * 2, 0.4, 0.03, 0.003, out));
+      } else {
+        whoosh(t0, 2600, 900, 0.34, 0.2, 0.02, out, 0.6);
+        sweep(t0 + 0.02, 96, 148, 0.42, 0.13, 0.05, out);
+        crack(t0 + 0.44, 0.3, 700, 0.03, out);
+      }
+      return true;
+    },
+    // your hands at the shrine and the bells: 'bell' two claps and a rattle on its rope, 'lots' sticks shaken in a box, 'strike' the great bronze bell, 'drum' the big drum
+    rite(name) {
+      if (!running) return false;
+      const t0 = AC.currentTime + 0.01;
+      const out = send(AC.createGain(), name === 'drum' ? 0.4 : 0.7);
+      if (name === 'bell') {
+        for (let i = 0; i < 15; i++) { const [t, k] = [t0 + 0.075 * i + 0.03 * r(), 0.1 * (1 - i / 17)]; crack(t, 0.9 * k, 2300 + 500 * r(), 0.03, out); for (const [hz, a] of [[1240, 0.5], [1985, 0.35], [3130, 0.2]]) sweep(t, hz * (0.99 + 0.02 * r()), hz * 0.985, 0.24, a * k, 0.002, out); }
+        for (const d of [1.7, 2.35]) (crack(t0 + d, 0.8, 1150, 0.035, out), crack(t0 + d + 0.004, 0.5, 2400, 0.02, out));
+      } else if (name === 'lots') {
+        for (let i = 0; i < 16; i++) crack(t0 + 0.07 * i + 0.03 * r(), 0.16 + 0.12 * r(), 1500 + 1500 * r(), 0.02, out);
+        for (const [d, hz] of [[1.35, 1900], [1.43, 1250]]) crack(t0 + d, 0.4, hz, 0.025, out);
+      } else if (name === 'strike') {
+        crack(t0, 0.6, 320, 0.06, out);
+        // its low partials beat against each other and hum on long after the blow
+        for (const [hz, k, l] of [[86, 0.42, 9], [87.3, 0.3, 8.5], [172, 0.26, 6], [208, 0.2, 4.6], [262, 0.13, 3.4], [377, 0.09, 2.2], [521, 0.05, 1.3]]) sweep(t0, hz, hz * 0.997, l, k, 0.006, out);
+      } else {
+        sweep(t0, 112, 58, 0.62, 0.8, 0.003, out);
+        sweep(t0, 196, 120, 0.24, 0.24, 0.002, out);
+        crack(t0, 0.5, 420, 0.05, out);
+      }
+      return true;
+    },
+    // the tune the horns play over the valley, 'morning' or 'evening', heard from so many metres off, coming back from the hills
+    chime(name, far = 0) {
+      if (!running) return false;
+      const t0 = AC.currentTime + 0.1 + Math.min(1.2, far / 340);
+      const near = 0.055 / (1 + far / 110) + 0.006;
+      const band = AC.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 1150;
+      band.Q.value = 0.45;
+      send(band, 0.9);
+      const beat = CHIMES[name][0];
+      let at = 0;
+      for (const [note, long] of CHIMES[name][1]) {
+        const hz = 440 * 2 ** ((note - 69) / 12);
+        for (const [d, k] of [[0, 1], [0.43, 0.36], [0.97, 0.18]]) for (const [m, a, l] of [[1, 1, 1.5], [2.004, 0.42, 0.9], [3.01, 0.2, 0.5]]) sweep(t0 + at + d, hz * m, hz * m * 0.999, l + 0.4 * long * beat, near * k * a, 0.012, band);
+        at += long * beat;
+      }
+      return true;
+    },
+    // a door of wood, metal or plastic: 'open' lifts its latch and swings it, 'shut' lets it fall to behind you
+    door(name, kind = 'wood') {
+      if (!running) return false;
+      const t0 = AC.currentTime + 0.01;
+      const out = send(AC.createGain(), 0.35);
+      const tape = tapeOf(doorTape);
+      if (tape && hinged?.tape !== tape) hinged = { tape, cut: doorSlices(tape) };
+      if (tape && hinged.cut) {
+        const [a, b] = hinged.cut[name === 'open' ? 'open' : 'shut'];
+        const [rate, high] = LEAF[kind] ?? LEAF.wood;
+        const s = src(tape, false);
+        s.playbackRate.value = rate * (0.97 + 0.06 * r());
+        const end = t0 + (b - a) / s.playbackRate.value;
+        const lp = AC.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = high;
+        const g = AC.createGain();
+        g.gain.setValueAtTime(name === 'open' ? 0.7 : 0.36, t0);
+        g.gain.setValueAtTime(name === 'open' ? 0.7 : 0.36, end - 0.15);
+        g.gain.linearRampToValueAtTime(0, end);
+        s.connect(lp).connect(g).connect(out);
+        play(s, t0, end + 0.01, a);
+        return true;
+      }
+      if (kind === 'metal') {
+        // a lever's clank and a hinge that groans low; shut, a boom that rings on
+        for (const [d, k, q] of name === 'open' ? [[0, 0.6, 1250], [0.05, 0.4, 2600], [0.1, 0.3, 780]] : [[0, 0.9, 340], [0.02, 0.6, 1100], [0.12, 0.35, 2100]]) crack(t0 + d, k, q, 0.05, out);
+        if (name === 'open') sweep(t0 + 0.18, 170, 235, 0.09, 0.5, 0.05, out);
+        else for (const [hz, k, l] of [[78, 0.6, 0.5], [212, 0.16, 0.9], [347, 0.09, 1.1]]) sweep(t0, hz, hz * 0.985, k, l, 0.004, out);
+      } else if (kind === 'plastic') {
+        // a seal that lets go with a pop; shut, a soft thud and a click
+        if (name === 'open') crack(t0, 0.35, 2400, 0.012, out), sweep(t0 + 0.09, 190, 90, 0.3, 0.09, 0.004, out), whoosh(t0 + 0.12, 700, 300, 0.3, 0.06, 0.05, out, 0.5);
+        else sweep(t0, 105, 62, 0.45, 0.16, 0.006, out), crack(t0 + 0.05, 0.3, 2600, 0.012, out);
+      } else if (name === 'open') {
+        crack(t0, 0.5, 1700, 0.02, out);
+        crack(t0 + 0.07, 0.35, 900, 0.03, out);
+        for (let i = 0, t = t0 + 0.16; i < 9; i++, t += 0.035 + 0.03 * r()) sweep(t, 330 + 26 * i + 60 * r(), 300 + 30 * i, 0.06, 0.07, 0.008, out);
+      } else {
+        sweep(t0, 120, 48, 0.6, 0.3, 0.004, out);
+        crack(t0, 0.7, 520, 0.05, out);
+        crack(t0 + 0.09, 0.4, 1900, 0.02, out);
+      }
       return true;
     },
     // holds every sound where it is, or lets them go on

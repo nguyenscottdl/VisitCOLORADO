@@ -23,6 +23,33 @@ const unit = (a) => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
+// the triangles of a flat outline [x, y, …]: a fan where it only bulges, cut ear by ear where it has a notch
+function ears(pts) {
+  const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+  const n = pts.length;
+  let all = 0;
+  for (let i = 1; i < n - 1; i++) all += turn(pts[0], pts[i], pts[i + 1]);
+  const way = Math.sign(all) || 1;
+  const fan = [];
+  let clean = true;
+  for (let i = 1; i < n - 1; i++) (clean &&= way * turn(pts[0], pts[i], pts[i + 1]) >= -1e-9), fan.push([0, i, i + 1]);
+  if (clean) return fan;
+  const left = pts.map((_, i) => i);
+  const out = [];
+  while (left.length > 3) {
+    const m = left.length;
+    const at = left.findIndex((b, i) => {
+      const [a, c] = [left[(i + m - 1) % m], left[(i + 1) % m]];
+      if (way * turn(pts[a], pts[b], pts[c]) <= 1e-12) return false;
+      return !left.some((q) => q !== a && q !== b && q !== c && way * turn(pts[a], pts[b], pts[q]) >= 0 && way * turn(pts[b], pts[c], pts[q]) >= 0 && way * turn(pts[c], pts[a], pts[q]) >= 0);
+    });
+    const i = at < 0 ? 0 : at;
+    out.push([left[(i + m - 1) % m], left[i], left[(i + 1) % m]]);
+    left.splice(i, 1);
+  }
+  return [...out, left];
+}
+
 // seeded random numbers in 0..1
 function rng(seed) {
   let a = seed >>> 0;
@@ -69,6 +96,9 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
   const UP = new THREE.Vector3(0, 1, 0);
   const ONE = new THREE.Vector3(1, 1, 1);
   const jit = (k) => (r() - 0.5) * 2 * k;
+  // a hair of its own that each board and block is thicker by, less on a thin one, so no two faces share one plane and flicker
+  let nth = 0;
+  const hair = (thick) => (0.0001 + 0.000055 * ((nth++ * 7) % 16)) * Math.min(1, thick / 0.02);
   // smooth noise in 0..1 on the plane, for lumps in the snow
   const table = Float32Array.from({ length: 4096 }, () => r());
   const lump = (x, z) => {
@@ -99,11 +129,12 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     return B.p.length / 3 - 1;
   }
   // a flat polygon through pts (counter-clockwise from its front), with one uv each
-  function poly(B, pts, uvs, tone, normal = null) {
+  function poly(B, pts, uvs, tone, normal = null, tris = null) {
     const n = normal ?? unit(cross(sub(pts[1], pts[0]), sub(pts[pts.length - 1], pts[0])));
     const first = B.p.length / 3;
     pts.forEach((p, i) => vert(B, p, n, uvs[i][0], uvs[i][1], tone));
-    for (let i = 1; i < pts.length - 1; i++) B.idx.push(first, first + i, first + i + 1);
+    if (tris) for (const [a, b, c] of tris) B.idx.push(first + a, first + b, first + c);
+    else for (let i = 1; i < pts.length - 1; i++) B.idx.push(first, first + i, first + i + 1);
   }
   const shade = (o, spread = 0.13) => {
     const k = 1 - spread + 2 * spread * r();
@@ -112,10 +143,12 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
   };
   const dim = (t, k) => (typeof t === 'number' ? t * k : t.map((c) => c * k));
 
-  // a board or beam from a to b, w wide and t thick across n: edges bevelled, ends sawn or snapped into splinters, bowed by bow metres; face: only its front, for siding
+  // a board or beam from a to b, w wide and t thick across n: edges bevelled, ends sawn or snapped into splinters, bowed by bow metres; face: only its front, for siding, endA, endB: with that end closed
   function plank(kind, a, b, w, t, o = {}) {
     const B = bin(kind);
     const d = unit(sub(b, a));
+    const e = hair(Math.min(w, t));
+    [a, b, w, t] = [add(a, d, -e), add(b, d, e), w + 2 * e, t + 2 * e];
     const len = Math.hypot(...sub(b, a));
     let n = o.n ?? (Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
     n = unit(add(n, d, -dot(n, d)));
@@ -158,8 +191,8 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
       const order = end ? list : [...list].reverse();
       poly(B, order, order.map((_, i) => [u0 + i * 0.01, (row + 0.5) / ROWS]), dim(tone, snapped ? 1.5 : 0.7));
     };
-    if (!o.face || snapA) cap(0, false, snapA);
-    if (!o.face || snapB) cap(seg, true, snapB);
+    if (!o.face || snapA || o.endA) cap(0, false, snapA);
+    if (!o.face || snapB || o.endB) cap(seg, true, snapB);
   }
 
   // a block with chamfered edges, its corners worn by wear metres, its top narrower by taper
@@ -169,7 +202,8 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
       const c = Math.min(o.bevel ?? 0.04, 0.24 * Math.min(w, h, d));
       const tile = TILE[kind] ?? 2;
       const tone = shade(o, 0.08);
-      const [X, Y, Z] = [w / 2, h / 2, d / 2];
+      const e = hair(Math.min(w, h, d));
+      const [X, Y, Z] = [w / 2 + e, h / 2 + e, d / 2 + e];
       const wear = o.wear ?? 0;
       const taper = o.taper ?? 0;
       const off = Array.from({ length: 8 }, () => [jit(wear), jit(wear), jit(wear)]);
@@ -208,11 +242,13 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
 
   // a grid of points fn(u, v) over 0..1 each way, shaded smooth; w and d are its size in metres for the texture, skip(u, v) leaves a cell open, and whole drops the scraps an opening cuts loose
   function sheet(kind, fn, nu, nv, o = {}) {
+    // seen from both its sides
+    if (o.both) sheet(kind, fn, nu, nv, { ...o, both: false, flip: !o.flip });
     const B = bin(kind);
     const tile = WOOD.has(kind) ? REPEAT : TILE[kind] ?? 2;
     const [w, d] = [o.w ?? 1, o.d ?? 1];
     const tone = shade(o, o.spread ?? 0.04);
-    const [ou, ov] = [r() * 3, r() * 3];
+    const [ou, ov] = o.at ?? [r() * 3, r() * 3];
     const P = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(fn(i / nu, j / nv));
     const g = (i, j) => P[(o.loop ? (j * (nu + 1) + (((i % nu) + nu) % nu)) : j * (nu + 1) + Math.min(nu, Math.max(0, i)))];
@@ -270,24 +306,45 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
       }
   }
 
+  // the way the axis of a turned piece points, or null where its points only ever go one way or bend
+  function turnedOn(pts, R) {
+    const far = pts.reduce((m, p) => (Math.hypot(...sub(p, pts[0])) > Math.hypot(...sub(m, pts[0])) ? p : m), pts[0]);
+    const a = unit(sub(far, pts[0]));
+    let [on, back, vol] = [false, false, 0];
+    for (let k = 1; k < pts.length; k++) {
+      const s = sub(pts[k], pts[k - 1]);
+      const h = dot(s, a);
+      if (Math.hypot(...add(s, a, -h)) > 1e-6) return null;
+      if (h > 1e-7) on = true;
+      else back = true;
+      vol += h * (R(k) ** 2 + R(k) * R(k - 1) + R(k - 1) ** 2);
+    }
+    return on && back ? (vol < 0 ? a.map((c) => -c) : a) : null;
+  }
+
   // a round piece along points, its radius one number, one per point, or a function of 0..1; ends closed unless cap is false
   function tube(kind, pts, rad, sides = 8, o = {}) {
     const B = bin(kind);
     const wood = WOOD.has(kind);
     const tile = wood ? REPEAT : TILE[kind] ?? 2;
     const tone = shade(o);
-    const R = (k) => (typeof rad === 'number' ? rad : Array.isArray(rad) ? rad[k] : rad(k / (pts.length - 1)));
+    // a list shorter than the points is spread along them
+    const spreadOut = (k) => { const s = (k / (pts.length - 1)) * (rad.length - 1); const i = Math.min(rad.length - 2, Math.floor(s)); return rad[i] + (rad[i + 1] - rad[i]) * (s - i); };
+    const R = (k) => (typeof rad === 'number' ? rad : Array.isArray(rad) ? (rad.length < pts.length ? spreadOut(k) : rad[k]) : rad(k / (pts.length - 1)));
     let e = null;
     let along = r();
     const v0 = r();
     const first = B.p.length / 3;
     const rings = [];
+    // a bowl or a cup turned on one straight axis, up its wall and down again: the axis keeps one way, so its outside looks out and its inside in
+    const axis = turnedOn(pts, R);
     pts.forEach((p, k) => {
-      const d = unit(sub(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)]));
+      const d = axis ?? unit(sub(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)]));
       e = e ? unit(add(e, d, -dot(e, d))) : unit(Math.abs(d[1]) > 0.9 ? cross(d, [0, 0, 1]) : cross(d, [0, 1, 0]));
       const f = cross(d, e);
       if (k) along += Math.hypot(...sub(p, pts[k - 1])) / tile;
       const [before, after] = [R(Math.max(0, k - 1)), R(Math.min(pts.length - 1, k + 1))];
+      const run = axis ? dot(sub(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)]), axis) || 1e-9 : 1;
       const slope = (before - after) / Math.max(1e-6, Math.hypot(...sub(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)])));
       const ring = [];
       for (let s = 0; s <= sides; s++) {
@@ -295,7 +352,7 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
         const out = add(e.map((c) => c * Math.cos(t)), f, Math.sin(t));
         const q = add(p, out, R(k) * (1 + (o.rough ? o.rough * (table[((s % sides) * 37 + k * 11) & 4095] - 0.5) : 0)));
         ring.push(q);
-        vert(B, q, add(out, d, slope), along, wood ? v0 + ((s / sides) * 4) / ROWS : v0 + (s / sides) * Math.max(0.25, (R(k) * TAU) / tile), tone);
+        vert(B, q, axis ? add(out.map((c) => c * run), d, before - after) : add(out, d, slope), along, wood ? v0 + ((s / sides) * 4) / ROWS : v0 + (s / sides) * Math.max(0.25, (R(k) * TAU) / tile), tone);
       }
       rings.push([ring, d]);
     });
@@ -315,7 +372,7 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     }
   }
 
-  // a moulding w wide and d deep swept along points lying in the plane facing n, mitred at each bend
+  // a moulding w wide and d deep swept along points lying in the plane facing n, mitred at each bend; back closes the side it lies on
   function sweep(kind, pts, w, d, n = [0, 0, 1], o = {}) {
     const B = bin(kind);
     const wood = WOOD.has(kind);
@@ -339,9 +396,9 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     });
     const v = (i) => (wood ? (row + 0.15 + (0.7 * i) / 5) / ROWS : (i * 0.1) / tile);
     for (let k = 0; k < last; k++)
-      for (let i = 0; i < 5; i++) {
-        const [p, q] = [at[k], at[k + 1]];
-        poly(B, [p.ring[i], p.ring[i + 1], q.ring[i + 1], q.ring[i]], [[p.u, v(i)], [p.u, v(i + 1)], [q.u, v(i + 1)], [q.u, v(i)]], tone);
+      for (let i = 0; i < (o.back ? 6 : 5); i++) {
+        const [p, q, j] = [at[k], at[k + 1], (i + 1) % 6];
+        poly(B, [p.ring[i], p.ring[j], q.ring[j], q.ring[i]], [[p.u, v(i)], [p.u, v(i + 1)], [q.u, v(i + 1)], [q.u, v(i)]], tone);
       }
     if (!closed) {
       const e0 = [...at[0].ring].reverse();
@@ -480,6 +537,20 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
         return [x, h * thick * Math.max(0.25, k) * bare - (1 - h) * 0.35 * Math.min(0.12, thick) - (1 - bare) * 0.08, z];
       }, nu, nv, { w, d, tone: o.tone ?? 1, spread: 0.02 })
     );
+    // its underside, seen where it hangs over
+    const [x, y, z] = [w / 2 + over, -0.36 * Math.min(0.12, thick), d / 2 + over];
+    if (!o.soft && !o.bare) within(p, rot, () => strip('snow', [[-x, y, -z], [x, y, -z]], [[-x, y, z], [x, y, z]], 0.8));
+  }
+
+  // a band between two lines of points as many as each other, facing the side they run anticlockwise on
+  function strip(kind, a, b, tone = 1) {
+    const B = bin(kind);
+    const tile = TILE[kind] ?? 2;
+    const uv = ([x, y, z]) => [(x + y) / tile, (z + y) / tile];
+    for (let i = 1; i < a.length; i++) {
+      const pts = [a[i - 1], a[i], b[i], b[i - 1]];
+      poly(B, pts, pts.map(uv), tone);
+    }
   }
 
   // icicles hanging along the edge from a to b, n of them, up to len metres long
@@ -494,6 +565,8 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     }
   }
 
+  // how far writing, panes and painted lines stand before what they lie on
+  const FORE = 0.0012;
   // a lit pane of a colour with the outline pts ([x, y] pairs, convex) in the current frame, facing +z
   function pane(colour, pts, z = 0, [su, sv] = [0, 0]) {
     const B = bin(`glow:${colour}`);
@@ -502,7 +575,7 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     const ys = pts.map((p) => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const mid = [(x0 + x1) / 2, (y0 + y1) / 2];
-    const at = ([x, y]) => vert(B, [x, y, z], [0, 0, 1], su + 0.001 + (0.998 * (x - x0)) / (x1 - x0), sv + 0.001 + (0.998 * (y - y0)) / (y1 - y0), 1);
+    const at = ([x, y]) => vert(B, [x, y, z + FORE], [0, 0, 1], su + 0.001 + (0.998 * (x - x0)) / (x1 - x0), sv + 0.001 + (0.998 * (y - y0)) / (y1 - y0), 1);
     const c = at(mid);
     const ring = pts.map(at);
     B.even = true;
@@ -517,16 +590,28 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     const was = B.even;
     B.even = false;
     const list = turning(pts) < 0 ? [...pts].reverse() : pts;
-    poly(B, list.map(([x, y]) => [x, y, o.z ?? 0]), list.map((p) => [o.run ? o.run(p) : 0, o.id ?? 0.5]), 1, [0, 0, 1]);
+    poly(B, list.map(([x, y]) => [x, y, (o.z ?? 0) + FORE]), list.map((p) => [o.run ? o.run(p) : 0, o.id ?? 0.5]), 1, [0, 0, 1], ears(list));
     B.even = was;
   }
   const turning = (pts) => pts.reduce((s, [x, y], k) => s + x * pts[(k + 1) % pts.length][1] - y * pts[(k + 1) % pts.length][0], 0);
+  // one picture [u0, v0, u1, v1] of a sheet on the rectangle [x0, y0, x1, y1] at z, facing +z; turned: a quarter round
+  function stamp(kind, [x0, y0, x1, y1], z, [u0, v0, u1, v1], tone = 1, turned = false) {
+    const B = bin(kind);
+    const was = B.even;
+    B.even = false;
+    z += FORE;
+    const uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    poly(B, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], turned ? [uv[1], uv[2], uv[3], uv[0]] : uv, tone, [0, 0, 1]);
+    B.even = was;
+  }
   // a slab with a convex outline pts ([x, y] pairs), its face at z = o.z and thick metres of it behind, the edge of its face bevelled
   function tablet(kind, pts, thick, o = {}) {
     const B = bin(kind);
     const tile = TILE[kind] ?? 2;
     const tone = shade(o, 0.1);
-    const [z, c] = [o.z ?? 0, o.bevel ?? 0.03];
+    const e = hair(thick);
+    const [z, c] = [(o.z ?? 0) + e, o.bevel ?? 0.03];
+    thick += 2 * e;
     const list = turning(pts) < 0 ? [...pts].reverse() : pts;
     const mid = list.reduce((m, p) => [m[0] + p[0] / list.length, m[1] + p[1] / list.length], [0, 0]);
     const inner = list.map(([x, y]) => {
@@ -536,8 +621,9 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     });
     const [ou, ov] = [r() * 3, r() * 3];
     const uv = ([x, y]) => [ou + x / tile, ov + y / tile];
-    poly(B, inner.map(([x, y]) => [x, y, z]), inner.map(uv), tone, [0, 0, 1]);
-    poly(B, [...list].reverse().map(([x, y]) => [x, y, z - thick]), [...list].reverse().map(uv), dim(tone, 0.8), [0, 0, -1]);
+    poly(B, inner.map(([x, y]) => [x, y, z]), inner.map(uv), tone, [0, 0, 1], ears(inner));
+    const behind = [...list].reverse();
+    poly(B, behind.map(([x, y]) => [x, y, z - thick]), behind.map(uv), dim(tone, 0.8), [0, 0, -1], ears(behind));
     list.forEach((p, i) => {
       const j = (i + 1) % list.length;
       const q = list[j];
@@ -595,11 +681,13 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     sheet,
     tube,
     sweep,
+    strip,
     stone,
     crag,
     mantle,
     icicles,
     pane,
+    stamp,
     ribbon,
     flat,
     tablet,
@@ -613,6 +701,42 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
     // a point of the current frame in the forge's own metres
     out(p) {
       return new THREE.Vector3(...p).applyMatrix4(frame).toArray();
+    },
+    // how high the lowest thing built so far is over a point of the current frame, in that frame's metres, or null
+    over(q) {
+      const [x, y, z] = new THREE.Vector3(...q).applyMatrix4(frame).toArray();
+      let best = Infinity;
+      for (const { p, idx } of bins.values()) for (let i = 0; i < idx.length; i += 3) {
+        const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
+        const [ax, bx, cx] = [p[a] - x, p[b] - x, p[c] - x];
+        if ((ax > 0 && bx > 0 && cx > 0) || (ax < 0 && bx < 0 && cx < 0)) continue;
+        const [az, bz, cz] = [p[a + 2] - z, p[b + 2] - z, p[c + 2] - z];
+        const [u, v, w] = [bx * cz - cx * bz, cx * az - ax * cz, ax * bz - bx * az];
+        if ((u < 0 || v < 0 || w < 0) && (u > 0 || v > 0 || w > 0)) continue;
+        const s = u + v + w;
+        if (!s) continue;
+        const h = (u * p[a + 1] + v * p[b + 1] + w * p[c + 1]) / s;
+        if (h > y && h < best) best = h;
+      }
+      return best < Infinity ? q[1] + best - y : null;
+    },
+    // what is built so far within box { x0, x1, z0, z1 } between the heights y0 and y1: (x, z, r) says whether any of it lies in that circle
+    crowded({ x0, x1, z0, z1 }, y0, y1, cell = 0.12) {
+      const [nx, nz] = [Math.ceil((x1 - x0) / cell), Math.ceil((z1 - z0) / cell)];
+      const full = new Uint8Array(nx * nz);
+      for (const { p, idx } of bins.values()) for (let i = 0; i < idx.length; i += 3) {
+        const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
+        if (Math.max(p[a + 1], p[b + 1], p[c + 1]) < y0 || Math.min(p[a + 1], p[b + 1], p[c + 1]) > y1) continue;
+        const [i0, i1] = [Math.max(0, Math.floor((Math.min(p[a], p[b], p[c]) - x0) / cell)), Math.min(nx - 1, Math.floor((Math.max(p[a], p[b], p[c]) - x0) / cell))];
+        const [j0, j1] = [Math.max(0, Math.floor((Math.min(p[a + 2], p[b + 2], p[c + 2]) - z0) / cell)), Math.min(nz - 1, Math.floor((Math.max(p[a + 2], p[b + 2], p[c + 2]) - z0) / cell))];
+        for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) full[j * nx + k] = 1;
+      }
+      return (x, z, r) => {
+        for (let j = Math.max(0, Math.floor((z - r - z0) / cell)); j <= Math.min(nz - 1, (z + r - z0) / cell); j++) for (let k = Math.max(0, Math.floor((x - r - x0) / cell)); k <= Math.min(nx - 1, (x + r - x0) / cell); k++) {
+          if (full[j * nx + k] && Math.hypot(x0 + (k + 0.5) * cell - x, z0 + (j + 0.5) * cell - z) < r) return true;
+        }
+        return false;
+      };
     },
     // builds fn, then lowers or lifts all of it until the lowest part of it is in the ground g(x, z), sink metres deep
     settle(fn, g, { part = 0.06, sink = 0.03 } = {}) {
@@ -636,18 +760,22 @@ export function createForge(THREE, seed = 1, { drape = false, dry = false } = {}
       fn();
       layer = keep;
     },
-    // a flat convex slab: the outline pts in the frame's x, y, depth d back from z = 0
+    // a flat convex slab: the outline pts in the frame's x, y, depth d back from z = o.z
     slab(kind, pts, d, o = {}) {
       const B = bin(kind);
       const tile = WOOD.has(kind) ? REPEAT : TILE[kind] ?? 2;
-      const tone = shade(o, 0.06);
+      const tone = shade(o, o.spread ?? 0.06);
       const uv = (q) => [q[0] / tile, q[1] / tile];
-      poly(B, pts.map(([x, y]) => [x, y, 0]), pts.map(uv), tone);
+      const e = hair(d);
+      const z = (o.z ?? 0) + e;
+      d += 2 * e;
+      const way = Math.sign(turning(pts)) || 1;
+      poly(B, pts.map(([x, y]) => [x, y, z]), pts.map(uv), tone, [0, 0, way], ears(pts));
       const back = [...pts].reverse();
-      poly(B, back.map(([x, y]) => [x, y, -d]), back.map(uv), tone);
+      poly(B, back.map(([x, y]) => [x, y, z - d]), back.map(uv), tone, [0, 0, -way], ears(back));
       pts.forEach((a, i) => {
         const b = pts[(i + 1) % pts.length];
-        poly(B, [[a[0], a[1], 0], [a[0], a[1], -d], [b[0], b[1], -d], [b[0], b[1], 0]], [[a[0] / tile, 0], [a[0] / tile, d / tile], [b[0] / tile, d / tile], [b[0] / tile, 0]], dim(tone, 0.85));
+        poly(B, [[a[0], a[1], z], [a[0], a[1], z - d], [b[0], b[1], z - d], [b[0], b[1], z]], [[a[0] / tile, 0], [a[0] / tile, d / tile], [b[0] / tile, d / tile], [b[0] / tile, 0]], dim(tone, 0.85));
       });
     },
     // a cone or a truncated one, standing on p

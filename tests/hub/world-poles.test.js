@@ -10,8 +10,9 @@ const toRoad = (land, x, z) => Math.min(...land.roads.flatMap((r) => r.points.ma
 test('poles: line the roads', async () => {
   const land = await theLand();
   const poles = planPoles(land);
-  const long = land.roads.reduce((a, r) => a + r.points.length * 4, 0);
-  ok(poles.length > long / 60 && poles.length < long / 25, `${poles.length} poles`);
+  // few: none close behind another, and only where a plough goes
+  const least = Math.min(...poles.flatMap(([x, , z], i) => poles.slice(i + 1).map(([a, , b]) => Math.hypot(a - x, b - z))));
+  ok(poles.length > 10 && least > 45, `${poles.length} poles, two ${least.toFixed(0)} m apart`);
   const off = poles.map(([x, , z]) => toRoad(land, x, z));
   ok(off.every((d) => d > 6 && d < 9.5), `off the road ${Math.min(...off).toFixed(1)}..${Math.max(...off).toFixed(1)} m`);
   ok(poles.every(([x, y, z]) => Math.abs(y - land.height(x, z)) < 0.6), 'standing on the land');

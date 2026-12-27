@@ -1,5 +1,5 @@
 import { test, ok, eq, near } from './run.js';
-import { DESCENT, POD, PLANET, descentAt, diveCamera, podAt, podCamera, wakeCamera, returnAt, landing, pinAt } from '../../src/world/descent.js';
+import { AWAKE, DESCENT, POD, PLANET, bootAt, descentAt, diveCamera, podAt, podCamera, wakeCamera, returnAt, landing, pinAt } from '../../src/world/descent.js';
 import { cameraBasis } from '../../src/terminal/view-camera.js';
 import { layout } from '../../src/terminal/bodies.js';
 
@@ -40,11 +40,9 @@ test('descent: the camera never goes below the landing height, its radius never 
 });
 
 test('descent: storm cloud covers the hand-over, thick enough to wait in, and the scene changes only there', () => {
-  for (const again of [false, true]) {
-    for (let t = 0; t <= 5.2; t += 0.05) eq(descentAt(t, { again }).scene, t < 5 ? 'orbit' : 'town', `scene at ${t.toFixed(2)}`);
-    for (const t of [4.999, 5, DESCENT.hold]) eq(descentAt(t, { again }).thick, 1, `solid at ${t}`);
-    ok(descentAt(3.8).thick === 0 && descentAt(DESCENT.base).thick === 0, 'clear before and after');
-  }
+  for (let t = 0; t <= 5.2; t += 0.05) eq(descentAt(t).scene, t < 5 ? 'orbit' : 'town', `scene at ${t.toFixed(2)}`);
+  for (const t of [4.999, 5, DESCENT.hold]) eq(descentAt(t).thick, 1, `solid at ${t}`);
+  ok(descentAt(3.8).thick === 0 && descentAt(DESCENT.base).thick === 0, 'clear before and after');
   for (let t = 0; t <= 11; t += 0.05) if (t < 3.4 || t > 5.0) eq(descentAt(t).heat, 0, `heat at ${t.toFixed(2)}`);
   ok(descentAt(4.4).heat > 0.9, 'the heat peaks inside the entry');
   ok(descentAt(4.6).cloud > 0.5 && descentAt(5.5).cloud > 0.3, 'cloud streaks around the hand-over');
@@ -95,23 +93,32 @@ test('descent: the title comes as you step out; then it is done', () => {
 test('descent: back again you boot up on the ground: text in the dark, the picture on, lost once, sharp, then up on your feet', () => {
   const at = (t) => descentAt(t, { again: true });
   ok(DESCENT.woke < DESCENT.end, 'shorter than the first time');
-  eq(at(DESCENT.wake).lids, 1, 'all dark');
-  const run = Array.from({ length: 640 }, (_, k) => at(DESCENT.wake + 0.01 * k));
+  const run = Array.from({ length: 1200 }, (_, k) => at(0.01 * k));
+  ok(run.every((d) => d.scene === 'town' && !d.cloud && !d.thick && !d.heat && !d.shake && !d.chrome), 'no dive and no clouds');
+  ok(run[0].lids === 1 && at(DESCENT.load).lids === 1 && at(DESCENT.load).log > 0.7, 'all dark, and held there while the ground loads');
   const text = run.filter((d) => d.log > 0);
-  ok(text.length > 220 && text.every((d) => d.lids === 1), `${text.length / 100} s of text, all of it on black`);
+  ok(text.length > 650 && text.every((d) => d.lids === 1), `${text.length / 100} s of text, all of it on black`);
+  ok(bootAt(2.9, AWAKE.short).log > 0.9 && bootAt(3.5, AWAKE.short).lids < 0.8, 'passed out, you restart sooner');
   ok(Math.max(...text.map((d) => d.log)) === 1, 'the self-test finishes');
   const on = run.filter((d, k) => k && run[k - 1].lids > 0.5 && d.lids <= 0.5).length;
   eq(on, 2, 'the picture comes on, goes, and comes back');
   const grain = run.filter((d) => d.lids < 1).map((d) => d.grain);
   ok(grain[0] >= 12 && grain.at(-1) === 0 && grain.every((g, k) => !k || g <= grain[k - 1]), 'from big blocks down to a sharp picture');
-  eq(at(3).log, 0, 'no text on the way down');
-  eq(descentAt(7).log ?? 0, 0, 'nor the first time');
+  eq(descentAt(7).log ?? 0, 0, 'none the first time');
   const pose = { pos: [3, 21.1, 4], yaw: 1, pitch: -0.1 };
-  const [low, up] = [wakeCamera(at(DESCENT.wake), pose), wakeCamera(at(DESCENT.woke), pose)];
+  const [low, up] = [wakeCamera(at(0), pose), wakeCamera(at(DESCENT.woke), pose)];
   ok(low.pos[1] < 20.4 && Math.abs(low.roll) > 0.8, 'lying on your side');
   pose.pos.forEach((v, i) => near(up.pos[i], v, 1e-6));
   ok(Math.abs(up.roll) < 1e-6 && Math.abs(up.pitch + 0.1) < 1e-6 && at(DESCENT.woke).done && at(DESCENT.woke).lids === 0, 'standing as you were');
-  eq(at(9).fall, 0, 'nothing falls');
+  eq(at(14).fall, 0, 'nothing falls');
+});
+
+test('descent: back again with reduced motion the text stands still, then the ground is there', () => {
+  const at = (t) => descentAt(t, { reduced: true, again: true });
+  const [a, b, end] = [at(0), at(0.3), at(0.6)];
+  ok(a.lids === 1 && b.lids === 1 && a.log === b.log && a.log > 0.7 && a.scene === 'town', 'one still page');
+  ok(at(0.31).lids === 0 && at(0.31).white === 0 && at(0.31).log === 0, 'no fade');
+  ok(end.done && end.rise === 1);
 });
 
 test('descent: reduced motion is a 0.6 s fade through white, with no dive', () => {

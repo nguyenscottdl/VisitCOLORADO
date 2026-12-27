@@ -1,5 +1,5 @@
 import { test, ok, eq, near } from './run.js';
-import { WEATHERS, weatherAt, dayAt, outlook, clearedBy, seedOf, shelterAt, describe } from '../../src/world/weather.js';
+import { WEATHERS, weatherAt, dayAt, outlook, clearedBy, seedOf, shelterAt, leeAt, describe } from '../../src/world/weather.js';
 import { DAY } from '../../src/world/sky.js';
 
 const FIELDS = { snow: 0.02, fog: 0.02, cloud: 0.02, light: 0.02, gust: 0.25, wind: 0.25, temp: 0.2, dir: 0.01 };
@@ -124,4 +124,12 @@ test('weather: describe', () => {
 test('weather: the lab roof muffles the wind', () => {
   ok(shelterAt(-95, -110, 0, []) <= 0.2, `inside: ${shelterAt(-95, -110, 0, [])}`);
   eq(shelterAt(-95, -140, 0, []), 1, 'outside');
+});
+
+test('weather: a bank or a rise upwind keeps the wind off, one downwind does not', () => {
+  const land = { height: (x, z) => (z < -5 ? 4 : 0) };
+  ok(leeAt(land, 0, 0, 0) < 0.5, `under it ${leeAt(land, 0, 0, 0)}`);
+  eq(leeAt(land, 0, 0, Math.PI), 1, 'the wind from the other side');
+  eq(leeAt(land, 0, 60, 0), 1, 'far off');
+  eq(leeAt({ height: () => 0 }, 0, 0, 0), 1, 'flat');
 });

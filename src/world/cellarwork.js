@@ -1,7 +1,7 @@
 // The cellar under the lake house, built: a small hole dug in dirt and half fallen in, steep broken stairs, the old mine's lift set in its back wall, and the trapdoor's leaves
 
 import { CELLAR, SHAFT } from './sites.js';
-import { chain, dab, lightproof } from './works.js';
+import { dab, cribbing, lightproof } from './works.js';
 import { noise } from './cave.js';
 
 const { x0, x1, z0, z1, floor: LOW, stair, posts } = CELLAR;
@@ -153,10 +153,10 @@ export function cellar(f, { lamp }) {
   // the shaft: timber cribbing down into the dark, a collar round it, guide irons and rails
   f.within([SHAFT.x, LOW, SHAFT.z], FLAT, () => {
     for (let s = 0; s < 4; s++) f.within(FLAT, [0, (s * Math.PI) / 2, 0], () => {
-      for (let y = -0.1; y > -7; y -= 0.31) f.plank('lining', [-h - 0.1, y, h + 0.06], [h + 0.1, y, h + 0.06], 0.325, 0.12, { n: [0, 0, 1], tone: 0.9 * (1 + jit(0.2)), bevel: 0.02 });
       f.plank('log', [-h - 0.22, 0.02, h + 0.12], [h + 0.22, 0.02, h + 0.12], 0.22, 0.12, { tone: 0.62 });
     });
     for (const k of [-1, 1]) f.plank('iron', [k * (h - 0.05), -LOW - 0.5, 0], [k * (h - 0.05), -7, 0], 0.1, 0.07, { n: [k, 0, 0], tone: 1.5 });
+    cribbing(f, h, 0, 7);
     lightproof(f, h, -0.12, -7.3);
     // iron props and chains across where the rock wants to come in
     for (const k of [-1, 1]) for (const z of [-0.95, 0.95]) f.plank('log', [k * (h + 0.05), -0.1, z], [k * (h + 0.05), -LOW - 0.1, z], 0.16, 0.14, { n: [k, 0, 0], tone: 0.55 });

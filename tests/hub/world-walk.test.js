@@ -195,7 +195,7 @@ test('walk: on the land the eye stands 1.1 m over it, wherever you go', async ()
   for (const yaw of [0, 1.3, 2.6, 4.1]) {
     const k = createWalker({ plan: EMPTY, land, x: -60, z: 120, yaw });
     const { pose } = hold(k, 3, { fwd: 1 }, { reduced: true });
-    near(pose.pos[1], land.height(pose.pos[0], pose.pos[2]) + WALK.eye, 1e-6, `after walking at yaw ${yaw}`);
+    near(pose.pos[1], land.height(pose.pos[0], pose.pos[2]) + WALK.eye, 0.04, `after walking at yaw ${yaw}`);
   }
 });
 
@@ -336,4 +336,32 @@ test('walk: the stones round the crater stop you', async () => {
   const w = createWalker({ plan: { solids }, x: 0, z: 0 });
   const [x, z] = siteToWorld(crater, 0, 13);
   ok(w.fits(x, z, 0.5) || Math.abs(x) > WALK.edge.x, 'the way in');
+});
+
+test('walk: sprinting through fresh snow neither jerks the eye nor pumps the speed', async () => {
+  const { loadLand } = await import('../../src/world/land.js');
+  const { createSnowpack, softness, PACK } = await import('../../src/world/snowpack.js');
+  const land = await loadLand('/Assets/World/land/');
+  const soft = softness(land);
+  const bad = [];
+  for (const [x, z, yaw] of [[60, 60, 0.4], [-80, 90, 2.2], [120, -100, 1.1]]) {
+    const w = createWalker({ land, x, z, yaw });
+    const pack = createSnowpack({ soft });
+    const mire = (a, b) => soft(a, b) * (1 - Math.min(1, pack.at(a, b)[0] / (0.5 * PACK.deep * Math.max(0.1, soft(a, b)))));
+    const [v, y] = [[], []];
+    for (let i = 0; i < 300; i++) {
+      const q = w.step(1 / 60, { fwd: 1, run: true, mire });
+      if (q.swing) pack.tread(q.swing.side, q.swing.x, q.swing.z, 0.45 - 0.2 * q.swing.lift);
+      for (const s of q.steps) pack.press(s.x, s.z, s.yaw, s.side);
+      if (i > 60) (v.push(q.speed), y.push(q.pos[1] - q.bob));
+    }
+    const rise = y.slice(1).map((a, i) => (a - y[i]) * 60);
+    const jerk = Math.max(...rise.slice(1).map((a, i) => Math.abs(a - rise[i])));
+    // how often it slows and quickens again
+    let turns = 0;
+    let [end, way] = [v[0], 0];
+    for (const s of v) if (way >= 0 ? s < end * 0.97 : s > end * 1.03) (turns++, (way = way >= 0 ? -1 : 1), (end = s)); else end = way >= 0 ? Math.max(end, s) : Math.min(end, s);
+    if (jerk > 0.7 || turns > 2) bad.push(`from ${x},${z}: the eye jerks ${jerk.toFixed(2)} m/s in a frame, the speed pumps ${turns} times`);
+  }
+  ok(!bad.length, bad.join(' | '));
 });

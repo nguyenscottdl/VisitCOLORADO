@@ -28,6 +28,31 @@ function noise(x, z) {
 }
 const ridged = (x, z) => 1 - Math.abs(2 * noise(x, z) - 1);
 
+// the rock the shelter's gate is cut in, in the gate's own metres: where its face runs, and how high it stands over the yard at (x, z)
+export const cliffAt = (x) => -15 + 10 * ease(24, 70, x);
+export function gateRock(x, z) {
+  const up = ease(-46, -24, x) * (1 - ease(84, 116, x)) * ease(0, 15, cliffAt(x) - z) * (1 - ease(100, 128, -z));
+  return up * (14 + 9 * ridged(x / 31 + 3, z / 31) + 5 * ridged(x / 12, z / 12 + 5));
+}
+// fills the hollow behind the gate with it, up to the mountain
+function closeRock({ heights, res }, at, gate, raised) {
+  const base = gate.h;
+  for (let j = 0; j < res; j++) {
+    const z = at(j) - gate.z;
+    if (z > 0 || z < -130) continue;
+    for (let i = 0; i < res; i++) {
+      const x = at(i) - gate.x;
+      if (x < -46 || x > 116) continue;
+      const rock = gateRock(x, z);
+      if (rock <= 0) continue;
+      const over = base + rock - heights[j * res + i];
+      // the two run into each other without a crease
+      const up = Math.min(rock, over > 3 ? over : over < -3 ? 0 : (over + 3) ** 2 / 12);
+      if (up > 0.05) raised.set(j * res + i, up);
+    }
+  }
+}
+
 // land: the open land { heights, mask, res, cell, size, height, lake, sun }; roads: every laid road; pads: [{ x, z, r }]
 export function raisePeaks({ heights, mask, res, cell, size, lake, sun }, roads, pads) {
   const at = (i) => -size / 2 + i * cell;
@@ -63,6 +88,12 @@ export function raisePeaks({ heights, mask, res, cell, size, lake, sun }, roads,
       }
   }
   for (const [k, up] of raised) heights[k] += up;
+  const gate = pads.find((p) => p.id === 'gate');
+  if (gate) {
+    const rock = new Map();
+    closeRock({ heights, res }, at, { ...gate, h: heights[idx(gate.z) * res + idx(gate.x)] }, rock);
+    for (const [k, up] of rock) (heights[k] += up), raised.set(k, up);
+  }
   relight({ heights, mask, res, cell, sun }, raised);
   return raised.size;
 }

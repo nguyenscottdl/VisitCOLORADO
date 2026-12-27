@@ -1,62 +1,85 @@
-// The boot-up you come to behind: a self-test typed over the dark, with where and when you are, before the picture switches on
+// The boot-up you come to behind: a machine's log pouring down until there is ground to stand on, painted off the page and bent like your view
 
-const WIDE = 28;
-const LOAD = 12;
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const check = (what, status) => `${what} ${'.'.repeat(Math.max(2, WIDE - what.length))} ${status}`;
-const degrees = (t) => `${t < 0 ? '−' : ''}${Math.abs(Math.round(t))} °C`;
+import { createBootLog } from './bootlog.js';
+import { createBootPainter } from './bootpaint.js';
+import { loadDotFont } from './dotfont.js';
 
-// each line: when it comes, 0..1 through the test, its tone and its words at k
-const LINES = [
-  [0.01, 'bright', () => 'COPPER 9 FIELD UNIT · COLD START'],
-  [0.05, 'dim', () => 'BIOS 3.050 · NO KEYBOARD FOUND'],
-  [0.09, 'dim', () => ''],
-  [0.1, '', (k) => check('MEMORY TEST', `${Math.round((65536 * clamp01((k - 0.1) / 0.16)) / 512) * 512}K${k > 0.26 ? ' OK' : ''}`)],
-  [0.28, '', () => check('LEFT HAND', 'OK')],
-  [0.32, '', () => check('RIGHT HAND', 'OK')],
-  [0.36, '', () => check('LEGS', '2 OF 2')],
-  [0.42, 'cold', (k, f) => check('OUTSIDE', degrees(f.temp))],
-  [0.46, (f) => (f.heat < 0.5 ? 'warn' : ''), (k, f) => check('CORE HEAT', `${Math.round(100 * f.heat)}%`)],
-  [0.5, '', () => check('SNOW IN JOINTS', 'CLEARED')],
-  [0.56, 'dim', () => ''],
-  [0.58, '', (k, f) => check('SERVER', f.server.toUpperCase().slice(0, 14))],
-  [0.62, '', (k, f) => check('LAST SEEN', `DAY ${f.day}`)],
-  [0.66, '', (k, f) => check('POSITION', (f.place || 'open snow').toUpperCase().slice(0, 16))],
-  [0.74, 'bright', (k) => {
-    const n = clamp01((k - 0.74) / 0.22);
-    return check('PICTURE', `${'█'.repeat(Math.round(LOAD * n)).padEnd(LOAD, '░')} ${Math.round(100 * n)}%`).replace(/\.{6} /, ' ');
-  }],
-];
-
-// the lines there are k of the way through; facts: { day, place, server, temp in °C, heat 0..1 }
-export function wakeRows(k, { day = 1, place = '', server = '', temp = 0, heat = 1 } = {}) {
-  const f = { day, place, server, temp, heat };
-  return LINES.filter(([at]) => k >= at).map(([, tone, text]) => ({ tone: typeof tone === 'function' ? tone(f) : tone, text: text(k, f) }));
-}
-
-// the lines on the page: show(k, facts) draws them, and nothing at 0
-export function createWakeScreen(doc) {
+// the screen on the page: show(when, facts) with when { s seconds in, hold: how long it goes on by itself, end 0..1 through handing over to the picture, rate: how fast that goes }, or null to put it away
+export function createWakeScreen(doc, { still = false } = {}) {
   const el = doc.createElement('div');
-  el.className = 'term-wake mono';
+  el.className = 'term-wake';
   el.setAttribute('aria-hidden', 'true');
   el.hidden = true;
+  let hand = null;
+  let size = [960, 600, 1];
+  let now = null;
+  const surface = () => {
+    el.replaceChildren(doc.createElement('canvas'));
+    return el.firstChild;
+  };
+  // painted here, frame by frame
+  function local() {
+    loadDotFont(doc);
+    const paint = createBootPainter(surface());
+    return {
+      tell(m) {
+        if (m.size) paint.size(...m.size);
+        if (m.hide) paint.rest();
+        if (m.show) paint.draw(m.show);
+      },
+      dispose: () => paint.dispose(),
+    };
+  }
+  // painted by another thread, which goes on while this one is busy
+  function helper() {
+    let w = null;
+    try {
+      const sheet = surface().transferControlToOffscreen();
+      w = new Worker(new URL('./boot.worker.js', import.meta.url), { type: 'module' });
+      w.onerror = () => {
+        w.terminate();
+        hand = local();
+        hand.tell({ size });
+      };
+      w.postMessage({ sheet }, [sheet]);
+      return { tell: (m) => w.postMessage(m), dispose: () => w.terminate() };
+    } catch {
+      w?.terminate();
+      return local();
+    }
+  }
   return {
     el,
-    show(k, facts) {
-      if (k <= 0) {
-        if (!el.hidden) el.replaceChildren();
+    // the words on it now
+    get text() {
+      if (!now) return '';
+      const log = createBootLog(now);
+      for (let s = 0; s < now.s; s += 0.1) log.step({ ...now, s, end: 0 }, now.facts);
+      log.step(now, now.facts);
+      return [...log.rows, ...(log.status ? [log.status] : [])].map((r) => r.text).join('\n');
+    },
+    setSize(w, h, dpr = 1) {
+      size = [w, h, dpr];
+      hand?.tell({ size });
+    },
+    show(when, facts = {}) {
+      if (!when) {
+        if (now) hand?.tell({ hide: true });
+        now = null;
         el.hidden = true;
         return;
       }
-      const rows = wakeRows(k, facts);
-      while (el.children.length > rows.length) el.lastChild.remove();
-      rows.forEach((r, i) => {
-        const p = el.children[i] ?? el.appendChild(doc.createElement('p'));
-        const cls = `term-wake__line${r.tone ? ` term-wake__line--${r.tone}` : ''}`;
-        if (p.className !== cls) p.className = cls;
-        if (p.textContent !== r.text) p.textContent = r.text;
-      });
+      now = { ...when, s: still ? when.hold : when.s, short: (facts.load ?? null) === null, still, facts: { ...facts } };
       el.hidden = false;
+      if (!hand) {
+        hand = still ? local() : helper();
+        hand.tell({ size });
+      }
+      hand.tell({ show: now });
+    },
+    dispose() {
+      hand?.dispose();
+      hand = null;
     },
   };
 }

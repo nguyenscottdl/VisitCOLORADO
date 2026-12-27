@@ -1,5 +1,5 @@
 import { test, ok, eq } from './run.js';
-import { createVoomClock, createZoomVoom, createCosmos, stepSlices } from '../../src/terminal/cosmos.js';
+import { createVoomClock, createZoomVoom, createCosmos, stepSlices, doorSlices, soleSlices } from '../../src/terminal/cosmos.js';
 
 test('voom clock: one every 7–14 s, seeded', () => {
   const times = (seed) => {
@@ -413,6 +413,42 @@ async function outside(seconds, call) {
 }
 const beyond = (d, quiet) => rms(d.map((v, i) => v - quiet[i]));
 
+test('cosmos: a crow caws, hoarse and in the middle of what you hear, softer from afar', async () => {
+  const loud = async (k) => {
+    const { buf } = await offline(2.5, (c) => ok(c.caw(k, 3)));
+    const d = buf.getChannelData(0);
+    let turns = 0;
+    for (let i = 1; i < d.length; i++) if (d[i] > 0 !== d[i - 1] > 0) turns++;
+    return { rms: Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length), hz: turns / 2 / 2.5 };
+  };
+  const [near, far] = [await loud(1), await loud(0.3)];
+  ok(near.rms > 0.006 && near.rms < 0.12 && far.rms < 0.6 * near.rms, `${near.rms.toFixed(4)}, ${far.rms.toFixed(4)}`);
+  ok(near.hz > 350 && near.hz < 3200, `about ${near.hz.toFixed(0)} Hz`);
+});
+
+test('cosmos: the manor’s piano dies away between notes, its organ holds them, and one tune plays at a time', async () => {
+  const heard = async (of) => {
+    let again = null;
+    const { buf } = await offline(6, (c) => (ok(c.tune(of)), (again = c.tune(of))));
+    ok(!again, 'not two at once');
+    const d = buf.getChannelData(0);
+    const loud = Array.from({ length: 60 }, (_, i) => rms(d, i * 4410, (i + 1) * 4410));
+    return { all: rms(d, 0, d.length), low: Math.min(...loud.slice(4)), high: Math.max(...loud) };
+  };
+  const [piano, organ] = [await heard('piano'), await heard('organ')];
+  for (const q of [piano, organ]) ok(q.all > 0.005 && q.high < 0.3, JSON.stringify(q));
+  ok(organ.low / organ.high > 1.3 * (piano.low / piano.high), `${JSON.stringify(piano)} ${JSON.stringify(organ)}`);
+});
+
+test('cosmos: the radio station hums and taps out its call, silent far off', async () => {
+  const loud = async (k) => {
+    const { buf } = await offline(5, (c) => c.radio(k));
+    return rms(buf.getChannelData(0), 22050, 44100 * 5);
+  };
+  const [near, none] = [await loud(1), await loud(0)];
+  ok(near > 0.001 && near > 1.15 * none, `${near.toFixed(4)}, ${none.toFixed(4)}`);
+});
+
 test('cosmos: trees creak and crack in a strong wind, and the mountains answer', async () => {
   const [quiet, breeze, open, wood] = await Promise.all([outside(16, () => {}), outside(16, (c) => c.wild({ wind: 0.1, wood: 1 })), outside(16, (c) => c.wild({ wind: 0.9, wood: 0 })), outside(16, (c) => c.wild({ wind: 0.9, wood: 1 }))]);
   ok(beyond(open, quiet) > 1e-3, `mountains ${beyond(open, quiet)}`);
@@ -428,4 +464,59 @@ test('cosmos: the lift rattles as it runs, and the cave hums and drips', async (
   ok(beyond(dug, quiet) > 5e-4, `timber and tubes in a tunnel ${beyond(dug, quiet)}`);
   const { buf } = await offline(1, (c) => ok(c.lift('go') && c.lift('stop')));
   ok(rms(buf.getChannelData(0), 0, 20000) > 3e-3);
+});
+
+test('cosmos: the lab doors slide with a sigh, and the chamber hisses while it sprays', async () => {
+  for (const name of ['slide', 'mist']) {
+    const { buf } = await offline(2, (c) => ok(c.glide(name)));
+    const d = buf.getChannelData(0);
+    const peak = d.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    ok(rms(d, 0, 20000) > 2e-3 && peak < 0.7, `${name} ${rms(d, 0, 20000)} to ${peak}`);
+  }
+});
+
+test('cosmos: the door recording opens at once, then falls to', async () => {
+  const bytes = await (await fetch('/Assets/Sounds/door.mp3')).arrayBuffer();
+  const buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+  const { open, shut } = doorSlices(buf);
+  ok(open[1] - open[0] > 0.6 && open[1] < 2.4, `open ${open.map((v) => v.toFixed(2))}`);
+  ok(shut[0] > 3.4 && shut[1] - shut[0] > 0.8, `shut ${shut.map((v) => v.toFixed(2))}`);
+  const loud = async (name, kind, tape) => {
+    const { buf: out } = await offline(1.6, (c) => ok(c.door(name, kind)), null, { door: () => tape });
+    const d = out.getChannelData(0);
+    const peak = (a, b) => d.slice(44100 * a, 44100 * b).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    return [peak(0, 0.3), peak(0, 1.6)];
+  };
+  for (const kind of ['wood', 'metal', 'plastic']) for (const name of ['open', 'shut']) {
+    const [soon, all] = await loud(name, kind, buf);
+    ok(soon > 0.03 && all < 0.7, `${kind} ${name}: ${soon.toFixed(3)} at first, ${all.toFixed(3)} at most`);
+  }
+  const [, made] = await loud('open', 'wood', null);
+  ok(made > 0.01, 'made up when there is no recording');
+});
+
+test('cosmos: floors have recorded steps, places recorded beds, tubes a recorded start, and each falls quiet again', async () => {
+  const { decodeTapes, LATER } = await import('../../src/terminal/scape.js');
+  const AC = new OfflineAudioContext(2, 1, 44100);
+  const tapes = decodeTapes(AC, new Map(), { base: '/Assets/Sounds/' });
+  for (const k of Object.keys(LATER)) eq(tapes.later(k), null, `${k} is only fetched when it is asked for`);
+  for (let i = 0; i < 200 && Object.keys(LATER).some((k) => !tapes.later(k)); i++) await new Promise((go) => setTimeout(go, 50));
+  const got = Object.fromEntries(Object.keys(LATER).map((k) => [k, tapes.later(k)]));
+  ok(Object.values(got).every(Boolean), `came: ${Object.keys(got).filter((k) => got[k])}`);
+  for (const k of ['stoneSteps', 'woodSteps']) ok(soleSlices(got[k]).length >= 6, `${soleSlices(got[k]).length} steps on ${k}`);
+  const heard = async (secs, fn, take = (k) => got[k]) => {
+    const { buf } = await offline(secs, fn, null, { later: take });
+    const d = buf.getChannelData(0);
+    return (a, b) => Math.sqrt(d.subarray(44100 * a, 44100 * b).reduce((s, v) => s + v * v, 0) / (44100 * (b - a)));
+  };
+  for (const ground of ['stone', 'wood']) {
+    const asked = [];
+    const loud = await heard(0.6, (c) => c.step({ ground }), (k) => (asked.push(k), got[k]));
+    ok(asked.includes(`${ground}Steps`) && loud(0, 0.4) > 0.008 && loud(0, 0.4) < 0.2, `${ground}: ${loud(0, 0.4).toFixed(4)}`);
+  }
+  const bed = {};
+  for (const k of ['church', 'servers', 'caveWind', 'buzz']) bed[k] = (await heard(5, (c) => c.beds({ [k]: 1 })))(3, 5);
+  ok(bed.church > 0.015 && bed.church < 0.08 && bed.servers > 0.01 && bed.caveWind > 0.01 && bed.buzz > 0.003 && bed.buzz < 0.5 * bed.church, JSON.stringify(bed));
+  const start = await heard(3, (c) => c.tubes(true));
+  ok(start(0, 1.5) > 0.004, `tubes starting ${start(0, 1.5).toFixed(4)}`);
 });

@@ -173,6 +173,14 @@ export function shelterAt(x, z, dir, blocks) {
   return 1 - 0.65 * lee;
 }
 
+// how much of the wind the land upwind lets through to (x, z): 0.3 right under a bank, 1 on the flat
+export function leeAt(land, x, z, dir) {
+  const here = land.height(x, z) + 0.6;
+  let lee = 0;
+  for (const d of [3, 6, 10, 16, 26]) lee = Math.max(lee, clamp01(((land.height(x + Math.sin(dir) * d, z - Math.cos(dir) * d) - here) / d - 0.08) / 0.24));
+  return 1 - 0.7 * lee;
+}
+
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const snowWord = (s) => (s < 0.2 ? 'flurries' : s < 0.45 ? 'light snow' : s < 0.7 ? 'snow' : s < 0.95 ? 'heavy snow' : 'whiteout');
 

@@ -1,10 +1,14 @@
 // The house over the lake: its front corner torn out, everything in it thrown about, and a trapdoor in its floor over the cellar where the old mine's lift is
 
-import { SHAFT as PIT, CELLAR } from './sites.js';
+import { oilLamp } from './pitcage.js';
+import { CELLAR, FIRS_OUT, SITES } from './sites.js';
+import { litFir } from './houses.js';
 import { cellar } from './cellarwork.js';
 import { hoard } from './hoard.js';
 import { dab, windowed, roofDeck, roofSnow, chimney, chain, firewood, mast, tubes, fence, drift } from './works.js';
 import { FENCES } from './fences.js';
+import { letterbox } from './street.js';
+import { calendar, cushion, daruma, galley, godShelf, HOME, scroll } from './tatami.js';
 
 const TAU = Math.PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -13,12 +17,12 @@ const ring = (rad, n = 24, from = 0, to = TAU) => Array.from({ length: n + 1 }, 
 // the house in its site's metres
 export const HOUSE = { X: 5.2, Z0: -4.6, Z1: 4.4, eave: 3.3, ridge: 7.2, floor: 0.1, loft: 2.85 };
 const { X, Z0, Z1, eave: EAVE, ridge: RIDGE, floor: FLOOR, loft: LOFT } = HOUSE;
-const ROOM = { wood: [0.56, 0.68, 0.64] };
+const CLAY = [1.0, 0.9, 0.7];
 
 // whether the wall t metres round from the torn corner is gone at height y
 const torn = (t, y, wide = 3.1) => y > 0.16 + 0.3 * Math.abs(Math.sin(t * 2.7 + 0.4)) && t < wide + 0.2 * y + 0.6 * Math.sin(y * 1.9 + 0.7) + 0.35 * Math.sin(y * 5.3);
 
-// a boarded wall in the frame's x, y: weatherboards out, studs, and painted boards in; top(x) is how high it goes, holes [x, w, y0, y1], gone(x, y) where it is torn away
+// a wall in the frame's x, y: charred boards out, posts, and clay on laths in; top(x) is how high it goes, holes [x, w, y0, y1], gone(x, y) where it is torn away
 function wall(f, W, top, holes, gone = () => false) {
   const { jit } = f;
   const on = (x, y) => y < top(x) && !gone(x, y) && !holes.some(([hx, w, a, b]) => Math.abs(x - hx) < w / 2 && y > a && y < b);
@@ -43,30 +47,30 @@ function wall(f, W, top, holes, gone = () => false) {
   for (let i = 0; i < n; i++) {
     const x = -W / 2 + (i + 0.5) * (W / n);
     for (const [a, b, ta, tb] of runs(top(x), (y) => on(x, y), (y) => gone(x, y - 0.1) || gone(x, y + 0.1))) {
-      f.plank('wood', [x, a, 0.05], [x + jit(0.004), b, 0.05], W / n - 0.008, 0.035, { n: [0, 0, 1], bevel: 0.006, tone: 0.72 * (1 + jit(0.14)), snapA: ta ? 0.4 : 0, snapB: tb ? 0.45 : 0 });
-      if (b - a > 1) f.plank('wood', [x + W / n / 2, a, 0.08], [x + W / n / 2, b, 0.08], 0.05, 0.022, { n: [0, 0, 1], face: true, bevel: 0.005, tone: 0.6 });
+      f.plank('char', [x, a, 0.05], [x + jit(0.004), b, 0.05], W / n - 0.008, 0.035, { n: [0, 0, 1], bevel: 0.006, tone: 1.5 * (1 + jit(0.2)), snapA: ta ? 0.4 : 0, snapB: tb ? 0.45 : 0 });
+      if (b - a > 1) f.plank('wood', [x + W / n / 2, a, 0.08], [x + W / n / 2, b, 0.08], 0.05, 0.022, { n: [0, 0, 1], face: true, bevel: 0.005, tone: [0.5, 0.42, 0.36] });
     }
   }
   const high = Math.max(top(0), top(W / 2 - 0.1), top(0.1 - W / 2));
   for (let y = 0.12; y < high; y += 0.21)
     for (const [a, b, ta, tb] of runs(W, (v) => on(v - W / 2, y), (v) => gone(v - W / 2 - 0.1, y) || gone(v - W / 2 + 0.1, y)))
-      f.plank('paint', [a - W / 2, y, -0.1], [b - W / 2, y + jit(0.004), -0.1], 0.203, 0.024, { n: [0, 0, -1], bevel: 0.005, tone: ROOM.wood.map((c) => c * (0.5 + jit(0.05))), snapA: ta ? 0.35 : 0, snapB: tb ? 0.35 : 0 });
-  for (let x = -W / 2 + 0.07; x < W / 2; x += 0.62)
-    for (const [a, b, ta, tb] of runs(top(x), (y) => on(x, y) || (gone(x, y) && !gone(x, y - 0.5) && y < top(x)), () => true)) if (!ta || !tb) f.plank('dark', [x, a, -0.03], [x, b, -0.03], 0.05, 0.09, { n: [1, 0, 0], snapA: ta && gone(x, a) ? 0.3 : 0, snapB: tb ? 0.4 : 0, tone: 1.2 });
+      f.plank(y < 0.8 ? 'wood' : 'plaster', [a - W / 2, y, -0.1], [b - W / 2, y + jit(0.004), -0.1], 0.203, 0.024, { n: [0, 0, -1], bevel: 0.005, tone: y < 0.8 ? 0.5 + jit(0.05) : CLAY.map((c) => c * (0.94 + jit(0.03))), snapA: ta ? 0.35 : 0, snapB: tb ? 0.35 : 0 });
+  for (let x = -W / 2 + 0.07; x < W / 2; x += 0.92)
+    for (const [a, b, ta, tb] of runs(top(x), (y) => on(x, y) || (gone(x, y) && !gone(x, y - 0.5) && y < top(x)), () => true)) if (!ta || !tb) f.plank('dark', [x, a, -0.07], [x, b, -0.07], 0.1, 0.12, { n: [1, 0, 0], snapA: ta && gone(x, a) ? 0.3 : 0, snapB: tb ? 0.4 : 0, tone: 1.2 });
 }
 
 // ---- what was in the house ----
 
 // a round-legged table, its top at y 0.76
-function table(f, p, rot, w = 1.7, d = 0.95) {
+export function table(f, p, rot, w = 1.7, d = 0.95, high = 0.76) {
   f.within(p, rot, () => {
-    for (let i = 0; i < 5; i++) f.plank('dark', [-w / 2, 0.76, -d / 2 + (i + 0.5) * (d / 5)], [w / 2, 0.76, -d / 2 + (i + 0.5) * (d / 5)], d / 5 - 0.006, 0.035, { tone: 1.35 });
-    for (const a of [-1, 1]) for (const b of [-1, 1]) f.tube('dark', [[a * (w / 2 - 0.1), 0.74, b * (d / 2 - 0.09)], [a * (w / 2 - 0.1), 0.4, b * (d / 2 - 0.09)], [a * (w / 2 - 0.08), 0, b * (d / 2 - 0.08)]], [0.035, 0.045, 0.022], 7, { tone: 1.2 });
-    for (const b of [-1, 1]) f.plank('dark', [-w / 2 + 0.1, 0.69, b * (d / 2 - 0.09)], [w / 2 - 0.1, 0.69, b * (d / 2 - 0.09)], 0.09, 0.022, { n: [0, 0, 1], tone: 1.1 });
+    for (let i = 0; i < 5; i++) f.plank('dark', [-w / 2, high, -d / 2 + (i + 0.5) * (d / 5)], [w / 2, high, -d / 2 + (i + 0.5) * (d / 5)], d / 5 - 0.006, 0.035, { tone: 1.35 });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) f.tube('dark', [[a * (w / 2 - 0.1), high - 0.02, b * (d / 2 - 0.09)], [a * (w / 2 - 0.1), 0.5 * high, b * (d / 2 - 0.09)], [a * (w / 2 - 0.08), 0, b * (d / 2 - 0.08)]], [0.035, 0.045, 0.022], 7, { tone: 1.2 });
+    for (const b of [-1, 1]) f.plank('dark', [-w / 2 + 0.1, high - 0.07, b * (d / 2 - 0.09)], [w / 2 - 0.1, high - 0.07, b * (d / 2 - 0.09)], 0.09, 0.022, { n: [0, 0, 1], tone: 1.1 });
   });
 }
 // a slatted chair; short of a leg when broken
-function chair(f, p, rot, broken = false) {
+export function chair(f, p, rot, broken = false) {
   f.within(p, rot, () => {
     f.block('dark', [0, 0.45, 0], [0.42, 0.035, 0.42], [0, 0, 0], { bevel: 0.012, tone: 1.5 });
     for (const a of [-1, 1]) for (const b of [-1, 1]) {
@@ -78,7 +82,7 @@ function chair(f, p, rot, broken = false) {
   });
 }
 // a sagging sofa with its cushions pulled off
-function sofa(f, p, rot) {
+export function sofa(f, p, rot) {
   const cloth = { tone: [0.5, 0.2, 0.17], bevel: 0.07, wear: 0.02 };
   f.within(p, rot, () => {
     f.block('cloth', [0, 0.24, 0], [2.1, 0.3, 0.85], [0, 0, 0], cloth);
@@ -89,7 +93,7 @@ function sofa(f, p, rot) {
   });
 }
 // books: loose ones thrown over a floor, r metres round p
-function books(f, p, rad, n) {
+export function books(f, p, rad, n) {
   const { r, jit } = f;
   for (let i = 0; i < n; i++) {
     const [a, d] = [r() * TAU, rad * Math.sqrt(r())];
@@ -102,7 +106,7 @@ function books(f, p, rad, n) {
   }
 }
 // a tall bookcase, a few books still on its shelves
-function bookcase(f, p, rot) {
+export function bookcase(f, p, rot, full = 0.24) {
   const { r } = f;
   f.within(p, rot, () => {
     for (const k of [-1, 1]) f.plank('dark', [k * 0.6, 0, 0], [k * 0.6, 2.05, 0], 0.32, 0.03, { n: [1, 0, 0], tone: 1.2 });
@@ -110,12 +114,12 @@ function bookcase(f, p, rot) {
     for (let i = 0; i < 6; i++) {
       f.plank('dark', [-0.6, 0.06 + i * 0.39, 0], [0.6, 0.06 + i * 0.39, 0], 0.3, 0.025, { tone: 1.25 });
       if (i === 5) continue;
-      for (let x = -0.52; x < 0.5; x += 0.05) if (r() < 0.24) f.block('ochre', [x, 0.2 + i * 0.39, 0.01], [0.04, 0.24, 0.17], [0, 0, f.jit(0.12)], { tone: [[1.1, 0.4, 0.35], [0.5, 0.7, 0.85], [0.5, 0.62, 0.42]][Math.floor(r() * 3)], bevel: 0.004 });
+      for (let x = -0.52; x < 0.5; x += 0.05) if (r() < full) f.block('ochre', [x, 0.2 + i * 0.39, 0.01], [0.04, 0.24, 0.17], [0, 0, f.jit(0.12)], { tone: [[1.1, 0.4, 0.35], [0.5, 0.7, 0.85], [0.5, 0.62, 0.42]][Math.floor(r() * 3)], bevel: 0.004 });
     }
   });
 }
 // an iron stove on its feet, its pipe up to y and broken off there
-function stove(f, p, turn, up) {
+export function stove(f, p, turn, up) {
   f.within(p, [0, turn, 0], () => {
     f.block('iron', [0, 0.52, 0], [0.72, 0.62, 0.6], [0, 0, 0], { bevel: 0.05, tone: 1.4 });
     f.block('iron', [0, 0.86, 0], [0.82, 0.06, 0.7], [0, 0, 0], { bevel: 0.02, tone: 1.5 });
@@ -149,51 +153,12 @@ function bed(f, p, rot) {
     }, 14, 10, { w: 1.4, d: 1.1, tone: [0.5, 0.3, 0.42], flip: true });
   });
 }
-// a kitchen bench along a wall: cupboards with their doors hanging, a sink and a tap
-function kitchen(f, p, turn) {
-  const { r, jit } = f;
-  f.within(p, [0, turn, 0], () => {
-    const W = 3.4;
-    f.block('dark', [0, 0.42, -0.04], [W, 0.78, 0.5], [0, 0, 0], { tone: 0.5 });
-    f.block('dark', [0, 0.88, 0], [W + 0.08, 0.06, 0.66], [0, 0, 0], { tone: 1.6, bevel: 0.012 });
-    for (let i = 0; i < 5; i++) {
-      const x = -W / 2 + (i + 0.5) * (W / 5);
-      const open = [0, 1.9, 0, 0.7, 0][i];
-      f.within([x - W / 10 + 0.02, 0.46, 0.23], [0, -open, i === 3 ? -0.12 : 0], () => {
-        f.block('paint', [W / 10 - 0.02, 0, 0], [W / 5 - 0.03, 0.66, 0.025], [0, 0, 0], { tone: [0.3, 0.42, 0.4], bevel: 0.008 });
-        f.stone('copper', [W / 5 - 0.09, 0.1, 0.03], [0.04, 0.04, 0.04], [0, 0, 0], { round: 1, n: 2 });
-      });
-    }
-    f.block('china', [0.6, 0.9, 0], [0.62, 0.05, 0.46], [0, 0, 0], { tone: 1.8, bevel: 0.02 });
-    f.block('void', [0.6, 0.915, 0], [0.5, 0.03, 0.34], [0, 0, 0], {});
-    f.tube('steel', [[0.6, 0.9, -0.24], [0.6, 1.2, -0.24], [0.6, 1.24, -0.16], [0.6, 1.16, -0.1]], 0.016, 7);
-    for (let i = 0; i < 9; i++) {
-      const x = -1.5 + i * 0.2 + jit(0.06);
-      const kind = Math.floor(r() * 3);
-      if (kind === 0) f.tube('china', [[x, 0.91, jit(0.14)], [x, 1.0 + 0.08 * r(), jit(0.14)]], 0.045, 8, { tone: 1.4 });
-      if (kind === 1) f.tube('iron', [[x, 0.91, 0.02], [x, 1.03, 0.02]], [0.09, 0.1], 10, { tone: 1.6 });
-      if (kind === 2) f.tube('steel', [[x - 0.1, 0.95, jit(0.1)], [x + 0.12, 0.95, jit(0.1)]], [0.04, 0.015], 8);
-    }
-    // one wall cupboard still up, another hanging by a corner
-    f.block('paint', [-0.95, 1.95, -0.1], [1.3, 0.7, 0.34], [0, 0, 0], { tone: [0.3, 0.42, 0.4], bevel: 0.01 });
-    f.block('paint', [0.85, 1.82, -0.1], [1.3, 0.7, 0.36], [0, 0, -0.24], { tone: [0.3, 0.42, 0.4], bevel: 0.01 });
-  });
-}
-// a tall clock on its face
-function clock(f, p, rot) {
-  f.within(p, rot, () => {
-    f.block('dark', [0, 1.0, 0], [0.42, 1.5, 0.26], [0, 0, 0], { tone: 1.3, bevel: 0.02 });
-    f.block('dark', [0, 0.14, 0], [0.54, 0.3, 0.34], [0, 0, 0], { tone: 1.2, bevel: 0.03 });
-    f.block('dark', [0, 1.93, 0], [0.54, 0.44, 0.34], [0, 0, 0], { tone: 1.3, bevel: 0.03 });
-    f.within([0, 1.95, 0.175], [0, 0, 0], () => {
-      f.tube('paint', [[0, 0, 0], [0, 0, 0.012]], 0.15, 18, { tone: 1.05, capTone: 1 });
-      for (const [t, l] of [[0.5, 0.11], [2.4, 0.075]]) f.plank('iron', [0, 0, 0.02], [l * Math.cos(t), l * Math.sin(t), 0.02], 0.012, 0.006, { n: [0, 0, 1] });
-    });
-    f.tube('copper', [[0, 0.9, 0.14], [0, 0.9, 0.155]], 0.075, 14);
-  });
+// a wall clock over a narrow chest
+export function clock(f, p, rot) {
+  f.within(p, rot, () => HOME.clock(f));
 }
 // a box of boards
-function crate(f, p, rot, s = 0.6, tone = 1) {
+export function crate(f, p, rot, s = 0.6, tone = 1) {
   f.within(p, rot, () => {
     for (const [r0, r1] of [[0, 0], [Math.PI / 2, 0], [Math.PI, 0], [-Math.PI / 2, 0], [0, -Math.PI / 2]])
       f.within([0, s / 2, 0], [r1, r0, 0], () => {
@@ -203,7 +168,7 @@ function crate(f, p, rot, s = 0.6, tone = 1) {
   });
 }
 // a framed picture
-const picture = (f, p, rot, w, h, tone) => f.within(p, rot, () => {
+export const picture = (f, p, rot, w, h, tone) => f.within(p, rot, () => {
   f.block('dark', [0, 0, 0], [w, h, 0.03], [0, 0, 0], { tone: 1.7, bevel: 0.012 });
   f.block('ochre', [0, 0, 0.012], [w - 0.1, h - 0.1, 0.014], [0, 0, 0], { tone, bevel: 0.002 });
 });
@@ -212,7 +177,8 @@ function thrownAbout(f) {
   const { r, jit } = f;
   const y = FLOOR;
   // the great room: everything slid toward the corner that went
-  table(f, [-2.25, y + 0.19, 0.35], [1.35, 0.5, 0.2], 1.25, 0.9);
+  table(f, [-2.25, y + 0.19, 0.35], [1.35, 0.5, 0.2], 1.1, 0.8, 0.38);
+  for (const [x, z, t, c] of [[-3.0, 1.6, 0.4, [0.3, 0.16, 0.34]], [-0.3, 0.9, 1.1, [0.24, 0.32, 0.5]], [3.9, 1.3, 0.2, [0.3, 0.16, 0.34]]]) cushion(f, x, z, t, c, y);
   chair(f, [-3.6, y, 2.9], [0, 2.2, 0]);
   chair(f, [-2.0, y + 0.2, 3.3], [-1.5, 0.7, 0.1], true);
   chair(f, [-3.4, y + 0.22, -0.35], [1.62, -0.9, 0]);
@@ -229,13 +195,13 @@ function thrownAbout(f) {
   crate(f, [4.55, y, 3.85], [0, 0.3, 0], 0.7);
   crate(f, [4.5, y + 0.7, 3.8], [0, 0.7, 0], 0.5, 1.2);
   crate(f, [3.9, y, 4.02], [0, 1.1, 0], 0.45, 1.1);
-  // a rug dragged into folds
-  f.sheet('cloth', (u, v) => {
-    const [a, b] = [u - 0.5, v - 0.5];
-    return [-1.05 + a * 3 + 0.3 * b, y + 0.02 + 0.09 * Math.max(0, Math.sin(a * 13 + b * 2)) * Math.max(0, 1 - Math.abs(a - 0.15) * 2.6), 1.9 + b * 1.9 + 0.12 * Math.sin(a * 7)];
-  }, 34, 10, { w: 3, d: 1.9, flip: true, tone: [0.55, 0.3, 0.3], shade: (u, v) => (Math.min(u, v, 1 - u, 1 - v) < 0.06 ? 1.7 : Math.abs(Math.sin(u * 22)) * Math.abs(Math.sin(v * 14)) > 0.55 ? 1.35 : 1) });
+  // mats torn up and slid over each other
+  for (const [x, z, t, up] of [[-1.3, 1.5, 0.16, 0], [-0.9, 2.5, -0.32, 0.03], [3.4, 1.62, 0.05, 0]]) f.within([x, y + 0.03 + up, z], [up ? 0.05 : 0, t, 0], () => {
+    f.block('cloth', [0, 0, 0], [1.76, 0.05, 0.88], [0, 0, 0], { bevel: 0.008, tone: [0.92, 0.84, 0.48] });
+    for (const k of [-1, 1]) f.block('cloth', [0, 0.001, k * 0.425], [1.765, 0.053, 0.03], [0, 0, 0], { bevel: 0.006, tone: [0.1, 0.16, 0.12] });
+  });
   // the kitchen along the right wall, the stove by it
-  kitchen(f, [X - 0.4, y, -2.65], -Math.PI / 2);
+  f.within([X - 0.42, y, -2.65], [0, -Math.PI / 2, 0], () => galley(f, () => {}));
   stove(f, [2.2, y, -3.95], 0, 2.6);
   f.tube('iron', [[1.4, y + 0.09, -2.9], [2.7, y + 0.09, -2.4]], 0.085, 10, { cap: false, tone: 1.3 });
   // the back left: a bed under the broken loft
@@ -246,9 +212,10 @@ function thrownAbout(f) {
     for (const k of [-0.3, 0.3]) f.plank('iron', [k, 0.02, 0.285], [k, 0.47, 0.285], 0.05, 0.01, { n: [0, 0, 1], tone: 1.8 });
   });
   // pictures: some still up, some down
-  picture(f, [2.2, 2.05, Z1 - 0.16], [0, Math.PI, 0.2], 0.8, 0.6, [0.4, 0.62, 0.7]);
-  picture(f, [4.55, 2.3, Z1 - 0.16], [0, Math.PI, -0.1], 0.45, 0.55, [0.62, 0.55, 0.42]);
-  picture(f, [X - 0.16, 1.85, 2.9], [0, -Math.PI / 2, -0.35], 0.6, 0.75, [0.8, 0.5, 0.35]);
+  f.within([2.2, 1.75, Z1 - 0.15], [0, Math.PI, 0], () => scroll(f, [0, 0, 0], '静水', { w: 0.44, h: 1.0, tilt: 0.24 }));
+  f.within([4.6, 1.75, Z1 - 0.15], [0, Math.PI, 0], () => calendar(f, [0, 0, 0]));
+  f.within([X - 0.13, 2.2, 2.95], [0, -Math.PI / 2, 0], () => godShelf(f, [0, 0, 0]));
+  daruma(f, [0.45, y, 1.55], 1.3, 0.6);
   picture(f, [-0.7, y + 0.05, 3.5], [-1.45, 0.6, 0], 0.9, 0.65, [0.5, 0.6, 0.42]);
   // crockery, bottles, paper and splinters over the floor
   f.fine(() => {
@@ -268,6 +235,7 @@ function thrownAbout(f) {
 
 export function lakehouse(f, g = () => 0) {
   const { r, jit } = f;
+  for (const fir of FIRS_OUT.tarn) litFir(f, SITES.find((s) => s.id === 'tarn').yaw, fir, g);
   const zc = (Z0 + Z1) / 2;
   const D = Z1 - Z0;
   const gable = (x) => EAVE + (RIDGE - EAVE) * (1 - Math.abs(x) / X);
@@ -313,11 +281,9 @@ export function lakehouse(f, g = () => 0) {
     for (const k of [-1, 1]) f.plank('wood', [k * 0.68, 0, 0.04], [k * 0.68, 2.26, 0.04], 0.16, 0.26, { n: [0, 0, 1], tone: 0.6 });
     f.plank('wood', [-0.85, 2.3, 0.05], [0.85, 2.3, 0.05], 0.2, 0.28, { n: [0, 0, 1], tone: 0.6 });
   });
-  // the door itself, off its hinges and leant on the wall outside
-  f.within([X + 0.56, 0.02, 3.15], [0, 0, 0.18], () => f.within([0, 0, 0], [0, Math.PI / 2, 0], () => {
-    for (let i = 0; i < 6; i++) f.plank('red', [-0.55 + i * 0.2, 0, 0], [-0.55 + i * 0.2, 2.1, 0], 0.19, 0.045, { n: [0, 0, 1], snap: 0.15 });
-    for (const y of [0.3, 1, 1.8]) f.plank('red', [-0.6, y, 0.035], [0.55, y, 0.035], 0.14, 0.03, { n: [0, 0, 1], tone: 0.8 });
-  }));
+  // its sill, and a letterbox of painted tin on the wall by it
+  f.block('stone', [X + 0.12, FLOOR - 0.07, 1.6], [0.6, 0.14, 1.36], [0, 0, 0], { bevel: 0.03, tone: 0.8 });
+  f.within([X + 0.12, 1.32, 2.72], [0, Math.PI / 2, 0], () => letterbox(f));
   // the loft over the back rooms: joists, boards broken short on the left, a ladder up to it
   for (let z = Z0 + 0.35; z < -0.6; z += 0.62) f.plank('dark', [-X + 0.1, LOFT - 0.12, z], [X - 0.1, LOFT - 0.12, z], 0.08, 0.17, { tone: 1.1 });
   for (let x = -X + 0.2; x < X; x += 0.27) {
@@ -391,18 +357,17 @@ export function lakehouse(f, g = () => 0) {
       for (let i = 0; i < 6; i++) f.plank('dark', [-0.6, 0.12, -0.5 + i * 0.2], [0.6, 0.12, -0.5 + i * 0.2], 0.12, 0.024, { tone: 0.7, snap: 0.3 });
       for (const x of [-0.52, 0, 0.52]) f.plank('dark', [x, 0.06, -0.55], [x, 0.06, 0.55], 0.08, 0.09, { tone: 0.55 });
     });
-    for (let i = 0; i < 7; i++) f.stone('glow:ember', [jit(0.4), 0.12 + 0.4 * r(), jit(0.4)], [0.2, 0.07, 0.16], [jit(0.4), r() * 3, 0], { n: 2, rough: 0.2 });
-    f.mark('fire', [0, 0.5, 0], { size: 0.8, reach: 1.15 });
+    f.mark('fire', [0, 0.5, 0], { size: 0.8, reach: 1.15, bed: 0.045, ring: 0.55 });
     f.mark('light', [0, 1.1, 0], { colour: 'ember', power: 20, reach: 15, fire: true });
   });
   f.within([-10.4, 0.62, -1.5], [0, 0.3, 0], () => {
     for (const k of [false, true])
-      f.sheet(k ? 'dark' : 'red', (u, v) => {
+      f.sheet(k ? 'dark' : 'wood', (u, v) => {
         const t = 2 * u - 1;
         const w = 0.68 * (1 - Math.abs(t) ** 2.6);
         const q = (v - 0.5) * Math.PI;
         return [w * Math.sin(q), 0.1 + (0.5 + 0.1 * t * t) * Math.cos(q) ** 0.8 - (k ? 0.03 : 0), t * 1.95];
-      }, 18, 14, { w: 4, d: 2, flip: !k });
+      }, 18, 14, { w: 4, d: 2, flip: k });
     f.plank('dark', [0, 0.62, -1.75], [0, 0.62, 1.75], 0.07, 0.1, {});
     for (const z of [-1.1, 1.1]) for (const k of [-1, 1]) f.plank('wood', [k * 0.65, -0.62, z], [k * 0.4, 0.12, z], 0.09, 0.07, { n: [0, 0, 1] });
   });
@@ -411,52 +376,4 @@ export function lakehouse(f, g = () => 0) {
   drift(f, [-X - 1, -0.05, -2.6], 6, 2.8, 1, Math.PI / 2);
   drift(f, [3.2, -0.05, Z0 - 1], 5, 2.8, 1.1, 0);
   drift(f, [-3.2, -0.05, Z0 - 1], 4.4, 2.6, 1, 0);
-}
-
-// the cage on its chain: a plank floor in an iron frame, open to its front, a hipped iron hood, bars to hold; floor at y 0; links is how much of the chain hangs over it
-export function cage(f, links = 10.1) {
-  const h = PIT.cage / 2;
-  const H = 2.35;
-  for (let i = 0; i < 9; i++) f.plank('dark', [-h, -0.035, -h + (i + 0.5) * (PIT.cage / 9)], [h, -0.035, -h + (i + 0.5) * (PIT.cage / 9)], PIT.cage / 9 - 0.012, 0.06, { tone: 1.3 });
-  for (const k of [-1, 1]) {
-    f.plank('iron', [-h, -0.13, k * (h - 0.05)], [h, -0.13, k * (h - 0.05)], 0.1, 0.13, { tone: 1.6 });
-    f.plank('iron', [k * (h - 0.05), -0.13, -h], [k * (h - 0.05), -0.13, h], 0.1, 0.13, { tone: 1.6 });
-  }
-  for (const a of [-1, 1]) for (const b of [-1, 1]) {
-    f.plank('rust', [a * (h - 0.05), -0.05, b * (h - 0.05)], [a * (h - 0.05), H, b * (h - 0.05)], 0.085, 0.085, { n: [0, 0, 1] });
-    f.block('iron', [a * (h - 0.05), 0.02, b * (h - 0.05)], [0.18, 0.14, 0.18], [0, 0, 0], { bevel: 0.02, tone: 1.7 });
-    f.plank('rust', [a * (h - 0.05), H, b * (h - 0.05)], [0, H + 0.62, 0], 0.07, 0.06, {});
-  }
-  // the hood: four iron leaves
-  for (let s = 0; s < 4; s++) f.within([0, 0, 0], [0, (s * Math.PI) / 2, 0], () => f.sheet('corr', (u, v) => [mix(-h, h, u) * (1 - 0.9 * v), H + 0.02 + 0.58 * v, h * (1 - 0.9 * v)], 10, 4, { w: 2, d: 1.2, flip: true, tone: 0.8 }));
-  for (let s = 0; s < 4; s++) f.within([0, 0, 0], [0, (s * Math.PI) / 2, 0], () => f.sheet('rust', (u, v) => [mix(-h, h, u) * (1 - 0.9 * v), H + 0.58 * v, h * (1 - 0.9 * v)], 6, 3, { w: 2, d: 1.2, tone: 0.6 }));
-  // three barred sides, a waist rail and a cross in each
-  for (const turn of [Math.PI / 2, Math.PI, -Math.PI / 2])
-    f.within([0, 0, 0], [0, turn, 0], () => {
-      const z = h - 0.05;
-      for (const y of [0.42, 0.98, H - 0.04]) f.tube('rust', [[-h, y, z], [h, y, z]], 0.024, 7);
-      for (let i = 1; i < 9; i++) f.tube('iron', [[-h + (i * PIT.cage) / 9, 0, z], [-h + (i * PIT.cage) / 9, 0.98, z]], 0.011, 5, { cap: false, tone: 1.7 });
-      for (const k of [-1, 1]) f.plank('iron', [k * h, 0.98, z + 0.01], [-k * h, H - 0.05, z + 0.01], 0.045, 0.014, { n: [0, 0, 1], tone: 1.6 });
-    });
-  // the lever that calls it
-  f.block('iron', [h - 0.14, 1.12, h - 0.2], [0.14, 0.24, 0.16], [0, 0, 0], { bevel: 0.02, tone: 1.8 });
-  f.tube('rust', [[h - 0.16, 1.16, h - 0.2], [h - 0.34, 1.42, h - 0.2]], 0.016, 6);
-  f.stone('red', [h - 0.35, 1.44, h - 0.2], [0.07, 0.07, 0.07], [0, 0, 0], { round: 1, n: 3, tone: 1.6 });
-  // the ring and its chain
-  f.tube('iron', ring(0.13, 14).map(([a, b]) => [a, H + 0.82 + b, 0]), 0.03, 7, { cap: false, tone: 1.6 });
-  chain(f, [0, H + 0.9, 0], [0, H + 0.9 + links, 0], 0.075);
-}
-// the oil lamp that swings in it: its hook at the origin, hanging down
-export function oilLamp(f, burn = {}) {
-  chain(f, [0, 0, 0], [0, -0.3, 0], 0.022);
-  f.tube('iron', ring(0.12, 12, 0, Math.PI).map(([a, b]) => [a, -0.42 + b, 0]), 0.008, 5, { tone: 1.8 });
-  f.tube('copper', [[0, -0.36, 0], [0, -0.4, 0], [0, -0.46, 0]], [0.03, 0.075, 0.085], 14);
-  f.tube('glow:candle', [[0, -0.47, 0], [0, -0.56, 0], [0, -0.67, 0]], [0.05, 0.068, 0.045], 12);
-  for (let i = 0; i < 4; i++) {
-    const t = (i / 4) * TAU + 0.4;
-    f.tube('iron', [[0.075 * Math.cos(t), -0.45, 0.075 * Math.sin(t)], [0.092 * Math.cos(t), -0.56, 0.092 * Math.sin(t)], [0.075 * Math.cos(t), -0.69, 0.075 * Math.sin(t)]], 0.006, 5, { cap: false, tone: 1.8 });
-  }
-  f.tube('copper', [[0, -0.68, 0], [0, -0.7, 0], [0, -0.79, 0], [0, -0.81, 0]], [0.06, 0.1, 0.1, 0.075], 14);
-  f.tube('copper', [[0.09, -0.74, 0], [0.125, -0.74, 0]], 0.014, 6);
-  f.mark('light', [0, -0.57, 0], { colour: 'candle', power: 11, reach: 11, ...burn });
 }

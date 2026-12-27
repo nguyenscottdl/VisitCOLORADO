@@ -1,4 +1,4 @@
-// The valley as a hologram: a net of gold wire over its relief, with its roads, lake, places, fires and you
+// The valley as a hologram: a net of white wire over its relief, with its roads, lake, places, fires and you
 import { SITES } from './sites.js';
 
 // the ground it shows, in world metres
@@ -51,37 +51,36 @@ uniform vec2 uYou;
 uniform float uTime;
 uniform float uGain;
 uniform float uReach;
+uniform vec4 uSpan;
 varying vec3 vAt;
 varying float vFar;
 void main() {
-  // brighter up the slopes and at every 50 m of height, dying away at the edges
-  float up = clamp(vAt.y / 330.0, 0.0, 1.0);
-  float line = smoothstep(0.42, 0.5, abs(fract(vAt.y / 67.5) - 0.5));
-  float edge = smoothstep(1.0, 0.8, max(abs(vAt.x) / 640.0, abs(vAt.z) / 600.0));
+  // brighter up the slopes and at every step of height, dying away at the edges; the span is how far out x and z go, how high it is, and a step
+  float up = clamp(vAt.y / uSpan.z, 0.0, 1.0);
+  float line = smoothstep(0.42, 0.5, abs(fract(vAt.y / uSpan.w) - 0.5));
+  float edge = smoothstep(1.0, 0.8, max(abs(vAt.x) / uSpan.x, abs(vAt.z) / uSpan.y));
   // a ring sweeps out from where you stand
   float ring = mod(uTime * 0.16, 1.4) * uReach;
   float d = distance(vAt.xz, uYou);
   float sweep = exp(-pow((d - ring) / 26.0, 2.0)) + 0.5 * exp(-(ring - d) / 150.0) * step(d, ring);
   float a = (0.16 + 0.5 * up + 0.35 * line + 0.9 * sweep) * edge * uGain * mix(1.0, 0.45, smoothstep(700.0, 1900.0, vFar));
-  gl_FragColor = vec4(mix(vec3(0.95, 0.52, 0.09), vec3(1.0, 0.86, 0.45), clamp(up + sweep * 0.6, 0.0, 1.0)) * a, 1.0);
+  gl_FragColor = vec4(mix(vec3(0.46, 0.53, 0.58), vec3(0.93, 0.97, 1.0), clamp(up + sweep * 0.6, 0.0, 1.0)) * a, 1.0);
 }`;
 
-// draws the hologram with a view's renderer over the whole canvas
-export function createHolo(THREE, renderer, land) {
+// what a hologram is drawn with: its net, its wires, you on it, and the eye that goes round it, over the whole canvas; tall is where you stand on the net, given metres from its middle
+export function holoOf(THREE, renderer, net, { span, tall }) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x050301);
+  scene.background = new THREE.Color(0x030405);
   const camera = new THREE.PerspectiveCamera(38, 1, 5, 6000);
   const bin = [];
   const keep = (x) => (bin.push(x), x);
-  const net = valleyNet(THREE, land);
   keep(net.fill);
   keep(net.wire);
-  const U = { uYou: { value: new THREE.Vector2() }, uTime: { value: 0 }, uGain: { value: 1 }, uReach: { value: 900 } };
-  scene.add(new THREE.Mesh(net.fill, keep(new THREE.MeshBasicMaterial({ color: 0x090501, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }))));
+  const U = { uYou: { value: new THREE.Vector2() }, uTime: { value: 0 }, uGain: { value: 1 }, uReach: { value: 900 }, uSpan: { value: new THREE.Vector4(...span) } };
+  scene.add(new THREE.Mesh(net.fill, keep(new THREE.MeshBasicMaterial({ color: 0x06080a, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }))));
   scene.add(new THREE.LineSegments(net.wire, keep(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: U }))));
-  const y = (x, z) => land.height(x, z) * STEEP;
-  const gold = (hex, o = {}) => keep(new THREE.LineBasicMaterial({ color: hex, toneMapped: false, ...o }));
-  const [bright, mid, warm] = [gold(0xffe2a0), gold(0xffae2e), gold(0xff5a1f)];
+  const wire = (hex, o = {}) => keep(new THREE.LineBasicMaterial({ color: hex, toneMapped: false, ...o }));
+  const [bright, mid, warm] = [wire(0xf2f8fc), wire(0xa4b2bc), wire(0xff6a3a)];
   const pairs = (list, mat) => {
     const g = keep(new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3));
@@ -90,24 +89,7 @@ export function createHolo(THREE, renderer, land) {
     return l;
   };
   const chain = (pts) => pts.slice(1).flatMap((p, i) => [pts[i], p]);
-  const over = (x, z, up = 2.5) => [x - CX, y(x, z) + up, z - CZ];
-  const circle = (x, z, r, n = 48) => Array.from({ length: n + 1 }, (_, i) => over(x + r * Math.cos((i / n) * 2 * Math.PI), z + r * Math.sin((i / n) * 2 * Math.PI)));
-  for (const way of land.roads ?? []) pairs(chain(way.points.flatMap(([x, z], i, all) => {
-    const [nx, nz] = all[i + 1] ?? [x, z];
-    return [0, 0.5].map((t) => over(x + (nx - x) * t, z + (nz - z) * t, 3.5));
-  })), bright);
-  if (land.lake) for (const k of [1, 0.72, 0.44, 0.16]) pairs(chain(circle(land.lake.x, land.lake.z, land.lake.r * k)), k === 1 ? bright : mid);
-  // every place: its ground ringed, a post, and a small turning crystal on top
   const gem = keep(new THREE.EdgesGeometry(keep(new THREE.OctahedronGeometry(9))));
-  const names = [];
-  const gems = SITES.map((s) => {
-    pairs([...chain(circle(s.x, s.z, s.r)), over(s.x, s.z, 0), over(s.x, s.z, POST)], mid);
-    const m = new THREE.LineSegments(gem, bright);
-    m.position.set(...over(s.x, s.z, POST + 9));
-    scene.add(m);
-    names.push({ id: s.id, at: new THREE.Vector3(...over(s.x, s.z, POST + 26)) });
-    return m;
-  });
   const mark = (mat, size) => {
     const m = new THREE.LineSegments(gem, mat);
     m.scale.setScalar(size);
@@ -115,29 +97,26 @@ export function createHolo(THREE, renderer, land) {
     scene.add(m);
     return m;
   };
+  // the crystals that turn over the places
+  const gems = [];
+  const crystal = (at) => {
+    const m = mark(bright, 1);
+    m.visible = true;
+    m.position.set(...at);
+    gems.push(m);
+  };
   // you: a dart lying the way you face, under a tall thin beam
-  const you = pairs([[-9, 0, 9], [0, 0, -15], [0, 0, -15], [9, 0, 9], [9, 0, 9], [0, 0, 4], [0, 0, 4], [-9, 0, 9], [0, 0, 0], [0, 190, 0]], gold(0xffffff));
-  const pod = mark(bright, 0.7);
-  const embers = Array.from({ length: 12 }, () => mark(warm, 0.55));
+  const you = pairs([[-9, 0, 9], [0, 0, -15], [0, 0, -15], [9, 0, 9], [9, 0, 9], [0, 0, 4], [0, 0, 4], [-9, 0, 9], [0, 0, 0], [0, 190, 0]], wire(0xffffff));
   const v = new THREE.Vector3();
-  names.push({ id: 'you', at: new THREE.Vector3() }, { id: 'pod', at: new THREE.Vector3() });
   return {
-    // t in ms; turn, tilt and far steer the eye; you { pos, yaw }; fires and pod are { x, z }; returns where each name stands, as parts of the view, or null behind you
-    render({ t = 0, turn = 0, tilt = 0.62, far = 1, you: me, fires = [], pod: craft = null, still = false, aspect = 1 }) {
-      const [mx, mz] = [me.pos[0], me.pos[2]];
-      U.uYou.value.set(mx - CX, mz - CZ);
+    pairs, chain, mark, crystal, bright, mid, warm,
+    // me: { x, z, yaw } from its middle; names: [{ id, at, hidden }]; returns where each stands, as parts of the view, or null behind you
+    draw(names, { t = 0, turn = 0, tilt = 0.62, far = 1, still = false, aspect = 1, me }) {
+      U.uYou.value.set(me.x, me.z);
       U.uTime.value = still ? 3.1 : t / 1000;
-      you.position.set(...over(mx, mz, 9));
+      you.position.set(me.x, (me.y ?? tall(me.x, me.z)) + 9, me.z);
       you.rotation.y = me.yaw;
-      names.at(-2).at.set(...over(mx, mz, 200));
       gems.forEach((m, i) => (m.rotation.y = still ? 0.4 : t / 1400 + i));
-      pod.visible = Boolean(craft);
-      names.at(-1).hidden = !craft || Math.hypot(craft.x - mx, craft.z - mz) < 40;
-      if (craft) (pod.position.set(...over(craft.x, craft.z, 12)), names.at(-1).at.set(...over(craft.x, craft.z, 30)));
-      embers.forEach((m, i) => {
-        m.visible = Boolean(fires[i]);
-        if (fires[i]) (m.position.set(...over(fires[i].x, fires[i].z, 9)), (m.scale.y = still ? 0.6 : 0.6 + 0.2 * Math.sin(t / 90 + i * 2)));
-      });
       camera.aspect = aspect;
       const d = 1320 * far * Math.max(1, 1.25 / aspect);
       camera.position.set(d * Math.sin(turn) * Math.cos(tilt), 40 + d * Math.sin(tilt), d * Math.cos(turn) * Math.cos(tilt));
@@ -146,7 +125,7 @@ export function createHolo(THREE, renderer, land) {
       camera.updateMatrixWorld();
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
-      return names.map(({ id, at, hidden }) => {
+      return [...names, { id: 'you', at: you.position.clone().setY(you.position.y + 191) }].map(({ id, at, hidden }) => {
         v.copy(at).project(camera);
         return { id, at: hidden || v.z > 1 ? null : [0.5 + v.x / 2, 0.5 - v.y / 2] };
       });
@@ -154,5 +133,45 @@ export function createHolo(THREE, renderer, land) {
     dispose() {
       for (const x of bin) x.dispose();
     },
+  };
+}
+
+// the hologram of the valley
+export function createHolo(THREE, renderer, land) {
+  const y = (x, z) => land.height(x, z) * STEEP;
+  const h = holoOf(THREE, renderer, valleyNet(THREE, land), { span: [640, 600, 330, 67.5], tall: (x, z) => y(x + CX, z + CZ) });
+  const { pairs, chain, mark, crystal, bright, mid, warm } = h;
+  const over = (x, z, up = 2.5) => [x - CX, y(x, z) + up, z - CZ];
+  const circle = (x, z, r, n = 48) => Array.from({ length: n + 1 }, (_, i) => over(x + r * Math.cos((i / n) * 2 * Math.PI), z + r * Math.sin((i / n) * 2 * Math.PI)));
+  for (const way of land.roads ?? []) pairs(chain(way.points.flatMap(([x, z], i, all) => {
+    const [nx, nz] = all[i + 1] ?? [x, z];
+    return [0, 0.5].map((t) => over(x + (nx - x) * t, z + (nz - z) * t, 3.5));
+  })), bright);
+  if (land.lake) for (const k of [1, 0.72, 0.44, 0.16]) pairs(chain(circle(land.lake.x, land.lake.z, land.lake.r * k)), k === 1 ? bright : mid);
+  // every place: its ground ringed, a post, and a small turning crystal on top
+  const names = SITES.map((s) => {
+    pairs([...chain(circle(s.x, s.z, s.r)), over(s.x, s.z, 0), over(s.x, s.z, POST)], mid);
+    crystal(over(s.x, s.z, POST + 9));
+    return { id: s.id, at: new THREE.Vector3(...over(s.x, s.z, POST + 26)) };
+  });
+  const craft = { id: 'pod', at: new THREE.Vector3() };
+  names.push(craft);
+  const pod = mark(bright, 0.7);
+  const embers = Array.from({ length: 12 }, () => mark(warm, 0.55));
+  return {
+    // t in ms; turn, tilt and far steer the eye; you { pos, yaw }; fires and pod are { x, z }; returns where each name stands, as parts of the view, or null behind you
+    render({ you: me, fires = [], pod: down = null, ...o }) {
+      const { t = 0, still = false } = o;
+      const [mx, mz] = [me.pos[0], me.pos[2]];
+      pod.visible = Boolean(down);
+      craft.hidden = !down || Math.hypot(down.x - mx, down.z - mz) < 40;
+      if (down) (pod.position.set(...over(down.x, down.z, 12)), craft.at.set(...over(down.x, down.z, 30)));
+      embers.forEach((m, i) => {
+        m.visible = Boolean(fires[i]);
+        if (fires[i]) (m.position.set(...over(fires[i].x, fires[i].z, 9)), (m.scale.y = still ? 0.6 : 0.6 + 0.2 * Math.sin(t / 90 + i * 2)));
+      });
+      return h.draw(names, { ...o, me: { x: mx - CX, z: mz - CZ, yaw: me.yaw } });
+    },
+    dispose: h.dispose,
   };
 }

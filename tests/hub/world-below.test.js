@@ -1,6 +1,9 @@
 import { test, ok, eq } from './run.js';
 import { loadLand } from '../../src/world/land.js';
 import { createWalker, WALK } from '../../src/world/walk.js';
+import * as THREE from 'three';
+import { createStuff } from '../../src/world/stuff.js';
+import { TERMINAL } from '../../src/world/forecourt.js';
 
 // ---- the lift ----
 
@@ -42,6 +45,66 @@ test('below: the lamp swings while the cage runs and settles after', async () =>
   calm.ride({ still: true });
   calm.step(1 / 60);
   ok(!calm.moving && calm.side === 'bottom' && Math.hypot(...calm.swing) === 0, 'still: there at once');
+});
+
+test('below: the lever goes over and the doors shut before the cage moves, and they open at the end', async () => {
+  const { createLift } = await import('../../src/world/lift.js');
+  const lift = createLift();
+  eq(`${lift.arm} ${lift.gate}`, '0 0');
+  lift.ride();
+  while (lift.depth === 0) lift.step(1 / 60);
+  ok(lift.arm === 1 && lift.gate === 1, `off with the lever at ${lift.arm}, the doors at ${lift.gate}`);
+  while (lift.moving) (lift.step(1 / 60), ok(lift.depth === lift.deep || lift.gate === 1, 'shut all the way'));
+  for (let i = 0; i < 80; i++) lift.step(1 / 60);
+  eq(`${lift.arm} ${lift.gate}`, '1 0');
+});
+
+test('below: the lab lift is a closed cabin of steel with buttons, its doors as wide as the way in', async () => {
+  const { deepThing } = await import('../../src/world/make.js');
+  const THREE = await import('three');
+  const mesh = (id, x = 0, z = 0) => deepThing(THREE, id).parts.map((p) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p.position, 3));
+    g.setIndex(new THREE.BufferAttribute(p.index, 1));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    m.position.set(x, 0, z);
+    m.updateMatrixWorld();
+    return Object.assign(m, { name: p.kind });
+  });
+  const cabin = mesh('cabin');
+  const ray = new THREE.Raycaster();
+  const cast = (list, d, y = 1.1) => (ray.set(new THREE.Vector3(0, y, 0), new THREE.Vector3(...d).normalize()), ray.intersectObjects(list)[0]);
+  let open = 0;
+  for (let a = 0; a < 6.28; a += 0.05) for (const y of [0.2, 1.1, 2]) {
+    const d = [Math.sin(a), 0, Math.cos(a)];
+    const front = d[2] > 0 && Math.abs(d[0] / d[2]) < 0.82;
+    const hit = cast(cabin, d, y);
+    if (!front) ok(hit?.distance < 1.6, `a gap at ${a.toFixed(2)}, ${y} m up`);
+    else if (!hit || hit.distance > 1.7) open++;
+  }
+  ok(open > 40, 'open in front');
+  ok(cast(cabin, [0, 1, 0]).distance < 1.4 && cast(cabin, [0, -1, 0]).distance < 1.12, 'a ceiling and a floor');
+  ok(cabin.some((m) => m.name === 'glow:tube'), 'lit from its ceiling');
+  const { panes } = await import('../../src/world/levers.js');
+  ok(panes(0).every(([x]) => Math.abs(x) > 0.82 + 0.19), 'out of the way when open');
+  const shut = panes(1).flatMap(([x, z, , inner]) => mesh(inner ? 'cabinpane' : 'cabindoor', x, z));
+  for (const x of [-0.7, -0.4, -0.05, 0.05, 0.4, 0.7]) for (const y of [-0.8, -0.3, 0.9]) ok(ray.set(new THREE.Vector3(x, 1.1 + y, 0), new THREE.Vector3(0, 0, 1)) ?? ray.intersectObjects(shut)[0], `the doors shut at ${x}, ${y}`);
+});
+
+test('below: at each lift you are told of its lever, in the lab of its button, within reach', async () => {
+  const { createMine } = await import('../../src/terminal/mine.js');
+  const { SHAFTS, SITES, siteToWorld } = await import('../../src/world/sites.js');
+  const land = await loadLand('/Assets/World/land/');
+  const top = createWalker({ land, x: 0, z: 0 });
+  const mine = createMine({ land, top });
+  for (const s of SHAFTS.filter((q) => q.site !== 'tarn')) {
+    const at = SITES.find((q) => q.id === s.site);
+    const [x, z] = siteToWorld(at, s.x, s.z);
+    top.place(x, z, at.yaw, land.height(at.x, at.z) + s.floor);
+    const { text, hand } = mine.offer();
+    ok((s.site === 'lab' ? /button/ : /lever/).test(text), `${s.site}: ${text}`);
+    ok(Math.hypot(hand.x - x, hand.z - z) < 1.45 && Math.abs(hand.y - top.pose.pos[1]) < 0.7, `${s.site}: at hand`);
+  }
 });
 
 // ---- the cave ----
@@ -370,6 +433,37 @@ test('below: the cathedral is the wreck of a server lab: racks, batteries, a gre
   for (let q = 6; q < 60; q += 6) ok(Math.abs((at([0.3, CHURCH.y + 1.5, CHURCH.z + q], [0, -1, 0], 3)?.d ?? 9) - 1.38) < 0.15, `the way is clear at ${q} m`);
 });
 
+test('below: the pews at the front are research tables too, with instruments and computers, and you can get round them', async () => {
+  const { BENCHES, PEWS, SCREENS, labSolids } = await import('../../src/world/serverlab.js');
+  ok(new Set(BENCHES.map((q) => q[3])).size > 3, `${BENCHES.map((q) => q[3])}`);
+  for (const [x, z, , what] of BENCHES) {
+    eq(PEWS.filter(([a, b]) => Math.hypot(a - x, b - z) < 1).length, 2, `${what}: laid over two pews`);
+    ok(SCREENS.filter(([a, b]) => Math.hypot(a - x, b - z) < 1.6).length > 1, `${what}: screens on it`);
+  }
+  const { CHURCH } = await import('../../src/world/cathedral.js');
+  const solids = labSolids(CHURCH.pit.z);
+  // corners and sides of each block, a hand's width apart
+  const edge = ({ x, z, w, d, yaw }) => Array.from({ length: 40 }, (_, i) => {
+    const [u, s] = [((i % 10) / 9 - 0.5), i / 10 | 0];
+    const [a, b] = [[u * w, d / 2], [u * w, -d / 2], [w / 2, u * d], [-w / 2, u * d]][s];
+    return [x + a * Math.cos(yaw) + b * Math.sin(yaw), z - a * Math.sin(yaw) + b * Math.cos(yaw)];
+  });
+  const shut = solids.filter((q) => q.z < 44 && edge(q).some(([x]) => Math.abs(x) < 2.1));
+  ok(!shut.length, `the way up the middle is clear: ${shut.map((q) => `${q.x},${q.z}`)}`);
+  const front = solids.filter((q) => q.z < 25 && Math.abs(q.x) < 7);
+  const bad = front.flatMap((a, i) => front.slice(0, i).filter((b) => edge(a).some(([x, z]) => {
+    const [dx, dz] = [x - b.x, z - b.z];
+    return Math.abs(dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw)) < b.w / 2 - 0.02 && Math.abs(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) < b.d / 2 - 0.02;
+  })).map((b) => `${a.x},${a.z} in ${b.x},${b.z}`));
+  ok(!bad.length, bad.join(' | '));
+  const church = (await theDeep()).find((m) => m.id === 'cathedral');
+  const near = (kind) => church.parts.filter((p) => p.kind === kind).reduce((n, p) => {
+    for (let i = 0; i < p.position.length; i += 3) if (p.position[i + 2] < CHURCH.z + 24 && p.position[i + 2] > CHURCH.z + 10) n++;
+    return n;
+  }, 0);
+  ok(near('obsidian') > 60 && near('ice') > 300, `black stone ${near('obsidian')}, glass ${near('ice')}`);
+});
+
 test('below: the lab’s light keeps changing, each lamp by its own clock', async () => {
   const { labLight } = await import('../../src/world/serverlab.js');
   const hue = (c) => c.map((v) => Math.round((3 * v) / Math.max(...c))).join();
@@ -464,7 +558,26 @@ test('below: from inside the church the cave is drawn only where a door or the b
   b.dispose();
   ok(nave.rock < 0.45 * cave.rock && back.rock === nave.rock, `cave squares: ${nave.rock} from the nave, ${cave.rock} from the cave`);
   ok(back.rock > 0 && step.rock === cave.rock, 'some through the door, all from the step');
-  for (const [name, q] of Object.entries({ nave, back, cave, step })) ok(q.n < 2.7e6, `${name}: ${(q.n / 1e6).toFixed(2)} M triangles`);
+  for (const [name, q] of Object.entries({ nave, back, cave, step })) ok(q.n < 2.7e6, `${name}: ${(q.n / 1e6).toFixed(3)} M triangles`);
+});
+
+test('below: every step in at the church’s door shows the nave ahead', async () => {
+  const { createBelow } = await import('../../src/world/below.js');
+  const { CHURCH } = await import('../../src/world/cathedral.js');
+  const THREE = await import('three');
+  const deep = Object.fromEntries((await theDeep()).map((m) => [m.id, m]));
+  const b = createBelow(THREE, { deep, paint: { head: '', grade: '' }, brush: { value: null }, board: () => new THREE.Texture() });
+  const seen = [];
+  for (let z = CHURCH.z - 6; z <= CHURCH.z + 9; z += 0.25) {
+    b.update({ s: 0, still: true, pos: [0, CHURCH.y + 1.2, z] });
+    let n = 0;
+    b.scene.traverse((o) => o.isMesh && o.userData.indoors && o.visible && n++);
+    seen.push([+(z - CHURCH.z).toFixed(2), n]);
+  }
+  const most = Math.max(...seen.map(([, n]) => n));
+  const gone = seen.filter(([z, n]) => z > -1 && n < 0.8 * most);
+  ok(most > 3 && !gone.length, `of ${most} parts: ${gone.map((q) => q.join(' m: ')).join(', ')}`);
+  b.dispose?.();
 });
 
 test('below: the cave is black away from its lamps; by day light falls through the roof onto the ground under the hole, by night none', async () => {
@@ -504,4 +617,42 @@ test('below: the cave is black away from its lamps; by day light falls through t
   ok(night.ground < 6 && day.ground < 8 && night.far < 8, `dark: ${say}`);
   ok(day.under > 40 && day.under > 5 * day.aside && night.under < 8, `under the hole: ${say}`);
   ok(day.up > 150 && night.up < 0.35 * day.up, `the hole itself: ${say}`);
+});
+
+test('below: the computer by the church types out the map of the caves', async () => {
+  const { pageLines, COLS, ROWS } = await import('../../src/world/consolepage.js');
+  const lines = pageLines([TERMINAL.x, TERMINAL.z]);
+  ok(lines.length === ROWS && lines.every((l) => l.length === COLS), `${lines.length} lines`);
+  const text = lines.join('\n');
+  for (const c of ['1', '2', '3', '4', '@', '#', '=', '.']) ok(text.includes(c), `no ${c} on it`);
+  const stuff = createStuff(THREE, { fogged: (m) => m, keep: (x) => x, flick: { value: 1 }, insideGlow: (m) => m, dry: true });
+  const canvas = Object.assign(document.createElement('canvas'), { width: 392, height: 288 });
+  const renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true });
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), stuff.glows.console));
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
+  const gl = renderer.getContext();
+  const lit = (at) => {
+    stuff.pulse.value = at;
+    renderer.render(scene, cam);
+    const px = new Uint8Array(392 * 288 * 4);
+    gl.readPixels(0, 0, 392, 288, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) n += px[i + 1] > 120;
+    return n;
+  };
+  const [typing, printing, whole] = [lit(14.4), lit(20), lit(0.9)];
+  renderer.dispose();
+  renderer.forceContextLoss();
+  ok(typing > 20 && printing > 3 * typing && whole > 1.3 * printing, `${typing}, ${printing}, ${whole} dots lit`);
+});
+
+test('below: the cage is one piece, with its lamp hung on it and its lever bolted down', async () => {
+  const [{ cage, oilLamp }, { lever, LEVER, lean }, { createForge }, { pack }, { touching }, tiny] = await Promise.all(['../../src/world/pitcage.js', '../../src/world/levers.js', '../../src/world/forge.js', '../../src/world/make.js', './touch.js', '../../src/world/tiny.js'].map((n) => import(n)));
+  const f = createForge(tiny, 4, { dry: true });
+  cage(f, 0.3);
+  f.within([0, 2.28, 0], [0, 0, 0], () => oilLamp(f));
+  f.within(LEVER.mine, [lean(0), 0, 0], () => lever(f));
+  const { loose } = touching(pack(f).parts, () => -0.16, [], undefined, 0.012);
+  ok(!loose.length, `${loose.length}: ${loose.slice(0, 12).map((b) => `${b.kind} ${b.lo.map((v) => v.toFixed(2))} to ${b.hi.map((v) => v.toFixed(2))}`).join(' | ')}`);
 });

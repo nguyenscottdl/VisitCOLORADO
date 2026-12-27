@@ -121,6 +121,6 @@ export function heap(f, { n, r0, r1, high, skip = () => false }) {
     if (t < 0.4) f.block(['iron', 'steel', 'rust', 'char'][Math.floor(r() * 4)], [x, y + 0.1, z], [0.3 + 0.9 * r(), 0.2 + 0.5 * r(), 0.3 + 0.7 * r()], [jit(0.9), r() * 6, jit(0.9)], { bevel: 0.03, tone: 1 + jit(0.4) });
     else if (t < 0.6) f.within([x, y + 0.05, z], [jit(1.1), r() * 6, jit(0.9)], () => f.block(r() < 0.5 ? 'scrap' : 'iron', [0, 0, 0], [0.6 + 1.3 * r(), 0.07, 0.5 + 0.9 * r()], [0, 0, 0], { bevel: 0.02, wear: 0.1, tone: 1.2 + jit(0.5) }));
     else if (t < 0.75) f.tube(r() < 0.5 ? 'rust' : 'steel', [[x, y, z], [x + jit(1), y + 0.5 + r(), z + jit(1)], [x + jit(1.8), y + 0.3 + 1.6 * r(), z + jit(1.8)]], 0.03 + 0.07 * r(), 6);
-    else f.sheet(r() < 0.5 ? 'rust' : 'steel', (u, v) => [x + (u - 0.5) * 1.2, y + 0.15 + 0.35 * Math.sin(v * 2.4 + i) + 0.12 * Math.sin(u * 6 + i), z + (v - 0.5) * 1.1], 5, 5, { w: 1.2, d: 1.1, flip: i % 2 > 0 });
+    else f.sheet(r() < 0.5 ? 'rust' : 'steel', (u, v) => [x + (u - 0.5) * 1.2, y - 0.04 + 0.35 * Math.sin(v * 2.4 + i) + 0.12 * Math.sin(u * 6 + i), z + (v - 0.5) * 1.1], 5, 5, { w: 1.2, d: 1.1, flip: i % 2 > 0 });
   }
 }

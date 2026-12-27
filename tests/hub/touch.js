@@ -1,6 +1,6 @@
 // What a built thing's pieces touch, by 6 cm cells of their real surfaces: which hang in the air, and which wires end in it
 
-const CELL = 0.06;
+let CELL = 0.06;
 const SIZE = 1 << 24;
 const KEY = new Float64Array(SIZE);
 const OWN = new Int32Array(SIZE);
@@ -12,7 +12,9 @@ export function built(make, build, under, kinds = ['rubber']) {
   const tube = f.tube;
   f.tube = (kind, pts, rad, n, o = {}) => {
     const long = Math.hypot(...pts[0].map((v, i) => pts.at(-1)[i] - v));
-    if (kinds.includes(kind) || (n === 4 && o.cap === false && Array.isArray(pts) && pts.length > 5)) if (long > 0.5) wires.push({ kind, ends: [f.out(pts[0]), f.out(pts.at(-1))], rad: Array.isArray(rad) ? rad[0] : rad });
+    // a sleeve round a post is no wire
+    if (typeof rad === 'number' && rad > 0.12) return tube(kind, pts, rad, n, o);
+    if (kinds.includes(kind) || (n === 4 && o.cap === false && Array.isArray(pts) && pts.length > 5)) if (long > 0.5) wires.push({ kind, n: pts.length, ends: [f.out(pts[0]), f.out(pts.at(-1))], rad: Array.isArray(rad) ? rad[0] : rad });
     return tube(kind, pts, rad, n, o);
   };
   build(f, under);
@@ -20,7 +22,8 @@ export function built(make, build, under, kinds = ['rubber']) {
 }
 
 // parts: [{ kind, position, index }], machine(x, z) where a loaded model stands; returns { loose: pieces that hang on nothing, free: wire ends that reach nothing }
-export function touching(parts, under, wires = [], machine = () => false) {
+export function touching(parts, under, wires = [], machine = () => false, cell = 0.06) {
+  CELL = cell;
   KEY.fill(0);
   const up = [];
   const root = (i) => {
@@ -108,7 +111,7 @@ export function touching(parts, under, wires = [], machine = () => false) {
     const hangs = (a, b) => b[1] < a[1] - 0.3 && Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.45 * (a[1] - b[1]);
     if (caught[0] && caught[1]) continue;
     if ((caught[0] && hangs(p, q)) || (caught[1] && hangs(q, p))) continue;
-    free.push({ kind: w.kind, end: caught[0] ? q : p, other: caught[0] ? p : q, both: !caught[0] && !caught[1] });
+    free.push({ kind: w.kind, n: w.n, end: caught[0] ? q : p, other: caught[0] ? p : q, both: !caught[0] && !caught[1] });
   }
   return { loose, free };
 }

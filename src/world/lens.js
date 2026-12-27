@@ -16,6 +16,16 @@ export function lensAt(u, v, aspect, bend = LENS.bend) {
   return [0.5 + 0.5 * x * k, 0.5 + 0.5 * y * k];
 }
 
+// the screen point that shows (u, v) of the drawn frame
+export function unlens(u, v, aspect, bend = LENS.bend) {
+  let [x, y] = [u, v];
+  for (let i = 0; i < 14; i++) {
+    const [a, b] = lensAt(x, y, aspect, bend);
+    (x += u - a), (y += v - b);
+  }
+  return [x, y];
+}
+
 // the same in GLSL: uLens is (aspect, bend, rim)
 export const LENS_GLSL = /* glsl */ `
 uniform vec3 uLens;

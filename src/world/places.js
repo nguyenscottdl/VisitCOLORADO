@@ -2,18 +2,21 @@
 
 import { PROPS, FOOT, propFoot, roomNear } from './sites.js';
 import { behind, through } from './behind.js';
-import { createStuff, inShade } from './stuff.js';
+import { createStuff, dusk, inShade } from './stuff.js';
 import { things, standing, makeHere, finish } from './make.js';
 import { createFires } from './fires.js';
+import { createPiles } from './pile.js';
 import { createGlow } from './glow.js';
 import { power, awake } from './power.js';
 import { drape } from './drape.js';
-import { stencil } from './lettering.js';
 import { hatch as hatchPlate } from './pod.js';
 import { valleyNet } from './holo.js';
 import { fittings, joined } from './fittings.js';
+import { DOORS } from './rooms.js';
+import { createLeaves, createStacks, logsOf } from './joinery.js';
+import { createHands } from './hands.js';
 
-export const SIGN = 'HIGHFROST CAMP';
+
 // props that show from as far as the place itself
 const BIG = new Set(['covered_car']);
 // props no snow is laid on: what hangs, and twigs
@@ -31,8 +34,6 @@ const FINE = 45;
 const SIGHT = 900;
 // the share of light below which a thing in the fog is not drawn
 const FAINT = 0.02;
-// words on the hanging signs, by their mark
-const WORDS = { camp: SIGN, row: 'LANTERN ROW', lab: 'REDLINE 09', 'to-lake': 'STILLWATER', 'to-lab': 'REDLINE 09', 'to-gate': 'SHELTER 12', 'to-stacks': 'THE STACKS', 'to-mine': 'MINE LIFT' };
 // how many real lights burn at once
 const BURNING = 4;
 const UP = { x: 0, y: 1, z: 0 };
@@ -46,18 +47,6 @@ function rng(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-// paints a canvas and returns it as a texture
-function painted(THREE, w, h, paint) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  paint(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
 }
 
 // the places on the surface, all at once
@@ -82,10 +71,18 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
   const smokes = [];
   // where the ground lies bare for good
   const bare = [];
-  const signs = [];
   const wood = [];
   // one electric circuit for each thing that has any lights
   const circuits = [];
+  // how brightly the room behind each door shines through its windows, and how much its fire smokes
+  const rooms = DOORS.map(() => ({ level: 0, smoke: 0 }));
+  const roomOf = (id, n) => rooms[DOORS.findIndex((q) => q.id === (n ? `${id}-${n}` : id))] ?? null;
+  // the doors that swing, the stacks that run out, and the chimneys
+  const leaves = [];
+  // the dials of the clocks
+  const faces = [];
+  const stacks = [];
+  const flues = [];
   // stands a thing on the ground, lying along its slope if it lies
   const stand = (group, it) => {
     standing(THREE, it, ground).decompose(group.position, group.quaternion, group.scale);
@@ -96,39 +93,50 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
   // what throws the pod's engine light
   const thrust = { level: 0 };
   const aboard = [];
+  const hush = {};
   // the monolith's beat
   const beat = { level: 0.8 };
   // puts one thing up where it stands
   const raise = (it, i) => {
     const group = new THREE.Group();
+    group.name = it.id ?? it.kind ?? '';
     stand(group, it);
-    const circuit = { seed: i + 1, glass: new Map(), level: 1, lab: it.id === 'lab' };
+    // somebody behind a window: the light goes out when you come near, and on again when you have gone
+    if (it.shy) for (const [k, at] of Object.entries(it.shy)) hush[`window${k}`] = { at, level: 1, lit: true };
+    const circuit = { seed: i + 1, glass: new Map(), level: 1, lab: it.id === 'lab', on: it.shy ? (name) => hush[name]?.level : (name) => (/^(window|porch)/.test(name) ? roomOf(it.id, Number(name.match(/\d*$/)[0]))?.level : null) };
     const { main, fine } = stuff.make(made.things[i], circuit);
     circuits.push(circuit);
     const marks = made.things[i].marks.map((m) => ({ ...m, matrix: new THREE.Matrix4().fromArray(m.at) }));
     group.add(main, fine);
     const spot = (m) => new THREE.Vector3().setFromMatrixPosition(m.matrix).applyMatrix4(group.matrixWorld);
     // hearths wait to be lit; a wreck's fires burn on their own
-    const hot = marks.filter((m) => m.name === 'fire').map((m) => ({ it, group, at: spot(m), size: m.size, wild: Boolean(m.wild), decor: Boolean(m.decor), level: m.wild ? 1 : 0, embers: m.wild ? [] : [...main.children, ...fine.children].filter((c) => c.material === glows.ember) }));
+    const hot = marks.filter((m) => m.name === 'fire').map((m) => ({ it, group, at: spot(m), size: m.size, wild: Boolean(m.wild), decor: Boolean(m.decor), level: m.wild ? 1 : 0, bed: m.bed, ring: m.ring, wall: m.wall, wide: m.wide, high: m.high, old: !it.pit }));
     for (const f of hot) (f.decor ? flares : fires).push(f);
     const by = (at) => hot.reduce((a, b) => (a && a.at.distanceTo(at) <= b.at.distanceTo(at) ? a : b), null);
     for (const m of marks) {
       const at = spot(m);
-      if (m.name === 'light') lamps.push({ at, colour: m.colour, power: m.power, reach: m.reach, fire: m.fire, spread: 0, from: m.cellar ? cellarLit : m.fire ? by(at) : m.beat ? beat : null, circuit: m.cellar || m.fire || m.beat ? null : circuit });
+      if (m.name === 'light') lamps.push({ at, colour: m.colour, power: m.power, reach: m.reach, fire: m.fire, spread: 0, from: m.cellar ? cellarLit : m.fire ? by(at) : m.beat ? beat : m.door === undefined ? null : roomOf(it.id, m.door), circuit: m.cellar || m.fire || m.beat ? null : circuit, night: m.night });
       else if (m.name === 'lamp') lamps.push({ at, colour: m.colour, power: m.power ?? 15, reach: m.reach ?? 16, halo: m.halo ?? 0, glass: at.clone().add(new THREE.Vector3(0, m.up ?? 0, 0)), cone: m.down ? { dir: new THREE.Vector3(0, -1, 0), long: m.down, wide: m.down * 0.62 } : null, sleeps: m.sleeps, from: m.beat ? beat : null, circuit: m.beat ? null : circuit });
-      else if (m.name === 'window') lamps.push({ at, colour: m.colour, power: 6, reach: 7, circuit });
+      else if (m.name === 'window') lamps.push({ at, colour: m.colour, power: 3.4, reach: 6, from: roomOf(it.id, m.door), circuit });
+      else if (m.name === 'door') leaves.push({ ...m, kind: m.leaf, matrix: new THREE.Matrix4().multiplyMatrices(group.matrixWorld, m.matrix), at });
+      else if (m.name === 'clock') faces.push({ r: m.r, matrix: new THREE.Matrix4().multiplyMatrices(group.matrixWorld, m.matrix) });
+      else if (m.name === 'flue') flues.push({ at, room: roomOf(it.id, m.door), fire: roomOf(it.id, m.door) ? null : by(at) });
       else if (m.name === 'beam') {
         const dir = new THREE.Vector3(...(m.aim ?? [0, -0.1, -1])).applyQuaternion(group.quaternion.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(m.matrix))).normalize();
         lamps.push({ at, colour: m.colour, power: 0, reach: 0, beam: m.strength ?? (m.pair ? 0.6 : 1), dir, halo: m.long ? 3.4 : 1.5, cone: { dir, long: m.long ?? 13, wide: m.wide ?? 3 }, sweep: m.sweep ? { by: m.sweep, from: dir.clone() } : null, sleeps: m.sleeps, circuit });
       }
-      else if (m.name === 'wood') wood.push({ x: at.x, z: at.z });
+      else if (m.name === 'wood') {
+        const matrix = new THREE.Matrix4().multiplyMatrices(group.matrixWorld, m.matrix);
+        wood.push({ x: at.x, z: at.z, yaw: Math.atan2(-matrix.elements[2], matrix.elements[0]), logs: m.n ? logsOf(m.n, m.rows).length : 24, stack: m.n ? stacks.push({ matrix, n: m.n, rows: m.rows }) - 1 : -1 });
+      }
       else if (m.name === 'smoke') smokes.push({ at });
       else if (m.name === 'fume') smokes.push({ at, k: m.k, dark: 1 });
       else if (m.name === 'thaw') bare.push({ x: at.x, z: at.z, r: m.reach });
-      else if (WORDS[m.name]) signs.push({ ...m, group });
     }
     if (it.craft) for (const l of lamps) if (l.circuit === circuit) (l.craft = true), aboard.push({ l, home: l.at.clone().applyMatrix4(group.matrixWorld.clone().invert()) });
     scene.add(group);
+    // what never moves is placed once, not every frame
+    for (const o of [...(it.craft || it.pit ? [] : [group]), main, fine, ...main.children, ...fine.children]) (o.matrixAutoUpdate = false), (o.matrixWorldNeedsUpdate = true);
     return { group, main, fine, heaps: made.things[i].heaps };
   };
   const sites = [];
@@ -179,6 +187,9 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
   // the oil lamp in the mine cage, wherever the cage hangs
   const oil = { at: new THREE.Vector3(), colour: 'candle', power: 11, reach: 11, spread: 0, from: { level: 0 }, circuit: null, craft: true };
   lamps.push(oil);
+  // the lamp in the cab of the apartment house's lift, wherever it is
+  const cabin = { at: new THREE.Vector3(), colour: 'tube', power: 10, reach: 7, spread: 0, from: { level: 0 }, circuit: null, craft: true };
+  lamps.push(cabin);
   // what you hold in your hand, always one of the lights that burn
   const held = Object.fromEntries([['oil', 8, 17], ['candle', 3.1, 9]].map(([colour, power, reach]) => [colour, { at: new THREE.Vector3(), colour, power, reach, spread: 0, from: { level: 0 }, circuit: null, craft: true, first: true }]));
   lamps.push(...Object.values(held));
@@ -192,9 +203,23 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
     wire.rotation.set(0.12, -0.85, 0, 'YXZ');
     craft[0].group.add(wire);
   }
-  const blaze = createFires(THREE, { fires: [...fires, ...flares], smokes, keep, fogU });
-  scene.add(blaze.group);
-  for (const f of fires) for (const e of f.embers) e.visible = f.level > 0;
+  for (const q of flues) if (q.fire) q.fire.flued = true;
+  const blaze = createFires(THREE, { fires: [...fires, ...flares], smokes: [...smokes, ...flues.filter((q) => q.room || q.fire).map(({ at, room, fire }) => ({ at, k: () => 0.8 * (room ? room.smoke : (fire.smoke ?? fire.level)) }))], keep, fogU });
+  scene.add(Object.assign(blaze.group, { name: 'flames' }));
+  const swung = createLeaves(THREE, { stuff, doors: leaves });
+  const stacked = createStacks(THREE, { stuff, stacks });
+  const hands = createHands(THREE, { faces, material: stuff.mats.void, keep });
+  scene.add(hands.mesh);
+  scene.add(Object.assign(swung.group, { name: 'doors' }), Object.assign(stacked.group, { name: 'firewood' }));
+  // which of them each door is
+  const leafOf = DOORS.map((q) => (q.storey !== undefined ? leaves.findIndex((l) => l.flat === q.id) : leaves.reduce((a, l, i) => (Math.hypot(l.at.x - q.at[0], l.at.z - q.at[1]) < (a < 0 ? 1.4 : Math.hypot(leaves[a].at.x - q.at[0], leaves[a].at.z - q.at[1])) ? i : a), -1)));
+  const logs = extras.filter((x) => x.s.id === 'log');
+
+  // the wood on every fire you can feed
+  const fed = fires.filter((f) => !f.wild);
+  let blown = 0;
+  const piles = createPiles(THREE, { fires: fed, keep, fogged, fogU, ember: GLOW.ember });
+  scene.add(Object.assign(piles.group, { name: 'fire piles' }));
   // the real lights, moved to whatever burns nearest
   const burning = Array.from({ length: BURNING }, () => {
     const light = new THREE.PointLight(0xffffff, 0, 10, 2);
@@ -206,45 +231,11 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
   scene.add(beam, beam.target);
   for (const l of lamps) Object.assign(l, { tint: new THREE.Color(GLOW[l.colour]), level: 1, share: 0 });
   const main = land?.roads?.find((r) => r.to === 'gate')?.points ?? [];
-  const glow = createGlow(THREE, { lamps: lamps.filter((l) => !l.craft), ground, keep, fogU, tar: (x, z) => (main.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.8) ? 1 : 0) });
-  scene.add(glow.group);
+  const glow = createGlow(THREE, { lamps: lamps.filter((l) => !l.craft), ground, keep, fogU, shade, tar: (x, z) => (main.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.8) ? 1 : 0) });
+  scene.add(Object.assign(glow.group, { name: 'glow' }));
 
-  // the gate's stencilled name and hazard paint, the crater's scorch
-  const gateSign = keep(painted(THREE, 1024, 160, (g, w, h) => stencil(g, w, h, 'SHELTER 12', { seed: 12, size: 0.56 })));
-  const hazard = keep(
-    painted(THREE, 512, 48, (g, w, h) => {
-      for (let x = -h; x < w + h; x += 48) {
-        g.fillStyle = '#b8901f';
-        g.beginPath();
-        g.moveTo(x, h);
-        g.lineTo(x + 24, h);
-        g.lineTo(x + 24 + h, 0);
-        g.lineTo(x + h, 0);
-        g.fill();
-      }
-    }),
-  );
+
   const plane = keep(new THREE.PlaneGeometry(1, 1));
-  // worn painted words on a hanging board, both sides
-  const lettered = (name) =>
-    keep(
-      painted(THREE, 1024, 160, (g, w, h) => stencil(g, w, h, WORDS[name], { seed, ...(name === 'camp' && { wear: 5, size: 0.62 }) })),
-    );
-  for (const m of signs) {
-    const words = lettered(m.name);
-    const mat = keep(fogged(new THREE.MeshStandardMaterial({ map: words, transparent: true, depthWrite: false, roughness: 0.95 }), 'place-lit'));
-    for (const back of [0, 1]) {
-      // a sign torn in two shows on each piece the part of its words that was there
-      const [a, b] = back ? (m.part ?? [0, 1]).map((v) => 1 - v).reverse() : m.part ?? [0, 1];
-      const piece = m.part ? keep(plane.clone()) : plane;
-      if (m.part) for (let i = 0; i < 4; i++) piece.attributes.uv.setX(i, a + (b - a) * plane.attributes.uv.getX(i));
-      const wide = m.part ? (m.long * 0.84 * 160) / 1024 : (m.w * 0.84 * 160) / 1024;
-      const board = new THREE.Mesh(piece, mat);
-      board.matrixAutoUpdate = false;
-      board.matrix.copy(m.matrix).multiply(new THREE.Matrix4().compose(new THREE.Vector3(0, 0, back ? -0.075 : 0.006), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), back * Math.PI), new THREE.Vector3(m.w * 0.84, wide, 1)));
-      m.group.add(board);
-    }
-  }
   const decal = (site, mat, p, s, ry = 0, rx = 0) => {
     const m = new THREE.Mesh(plane, mat);
     m.position.set(...p);
@@ -253,8 +244,6 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
     at[site].group.add(m);
     return m;
   };
-  decal('gate', keep(fogged(new THREE.MeshStandardMaterial({ map: gateSign, transparent: true, depthWrite: false, roughness: 0.95 }), 'place-lit')), [0, 7.2, 2.03], [5.4, 0.84]);
-  decal('gate', keep(fogged(new THREE.MeshStandardMaterial({ map: hazard, transparent: true, roughness: 0.9 }), 'place-lit')), [0, 5.9, 2.02], [14.4, 0.3]);
   // over the wreck: sparks off every fire, and ash and dust that never quite settle
   const [SPARKS, ASH] = [170, 260];
   const wild = [...fires, ...flares].filter((f) => f.wild);
@@ -486,21 +475,23 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
       const x = list[hiding.turn++ % list.length];
       x.hid = hidden(x, pos);
     }
-    for (const x of list) x.group.visible = !x.hid && !(air && lost(x, pos, air));
+    for (const x of list) x.group.visible = !x.taken && !x.hid && !(air && lost(x, pos, air));
   }
   const detail = (x, d) => {
-    const n = d < 45 ? 0 : d < 130 ? 1 : d < 330 ? 2 : 3;
+    const n = d < 42 ? 0 : d < 116 ? 1 : d < 320 ? 2 : 3;
     if (x.lod === n) return;
     x.lod = n;
+    const { whole } = x.main.userData;
     for (const m of x.main.children) {
       if (m.userData.lod) m.geometry = m.userData.lod[n];
-      // dark glass is lost on dark walls from across a valley
-      if (m.userData.unlit) m.visible = n < 3;
+      // across a valley its pieces are one, and dark glass is lost on dark walls
+      if (m.userData.unlit) m.visible = n < (whole ? 2 : 3);
+      else if (whole && !m.userData.apart) m.visible = m === whole ? n > 1 : n < 2;
     }
   };
   return {
     stuff,
-    lettered,
+
     // hangs the mine cage's burning lamp at p, or puts it out
     // stands the light in your hand at [x, y, z]: { colour, power, reach, level }, or none
     hold(light, at) {
@@ -510,9 +501,15 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
         if (on) (Object.assign(l, { power: light.power, reach: light.reach }), l.at.set(...at));
       }
     },
-    oil(p = null, level = 1) {
+    oil(p = null, level = 1, colour = 'candle') {
       oil.from.level = p ? level : 0;
+      if (oil.colour !== colour) (oil.colour = colour), oil.tint.set(GLOW[colour]);
       if (p) oil.at.copy(p);
+    },
+    // the light in the lift's cab, at p
+    cab(p = null, level = 1) {
+      cabin.from.level = p ? level : 0;
+      if (p) cabin.at.copy(p);
     },
     // how much of the cellar's lamplight gets out to where you are, 0..1
     cellar(level) {
@@ -550,9 +547,38 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
     bare,
     // the stacks of firewood
     wood,
-    // sets how high fire i burns, 0 out to 1; to stands it at a new [x, z]; gone 0..1: how far the snow has taken its ashes
-    fire(i, level, to = null, gone = 0) {
+    // how many logs are left of stack i
+    stack: (i, n) => wood[i]?.stack >= 0 && stacked.set(wood[i].stack, n),
+    // takes the ith fallen log of the valley away, or has it lie there again
+    log(i, gone) {
+      if (!logs[i]) return;
+      logs[i].taken = gone;
+      logs[i].group.visible = !gone;
+    },
+
+    // how brightly the room behind door q shines, and how much its fire smokes
+    lit(q, level, smoke) {
+      const room = rooms[q.k];
+      if (Math.abs(room.smoke - smoke) > 0.01) (room.smoke = smoke), blaze.refresh();
+      room.level = level;
+    },
+    // for each door, whether it has a leaf that swings, windows a light shows in, and a chimney
+    get fronts() {
+      return DOORS.map((q, i) => ({ id: q.id, leaf: leaves[leafOf[i]]?.kind ?? null, flue: flues.some((u) => u.room === rooms[i]), panes: lamps.some((l) => l.from === rooms[i]), light: rooms[i].level, smoke: rooms[i].smoke }));
+    },
+    // throws n sticks from a point onto fire i, or lays them there
+    toss: (i, n, from, still) => piles.toss(fed.indexOf(fires[i]), n, from, still),
+    // sets how high fire i burns, 0 out to 1; to stands it at a new [x, z]; gone 0..1: how far the snow has taken its ashes; more: { wood in seconds, heat of its embers, wind, catching }
+    fire(i, level, to = null, gone = 0, more = null) {
       const f = fires[i];
+      const pile = fed.indexOf(f);
+      if (to && pile >= 0) piles.clear(pile);
+      else if (pile >= 0) piles.set(pile, { wood: more?.wood ?? (level > 0 ? 240 : 0), heat: more?.heat ?? level, level, gone });
+      const smoke = Math.max(level, 0.5 * (more?.heat ?? 0) * (level > 0 ? 0 : 1), more?.catching ? 0.6 : 0);
+      const lean = more?.wind === undefined ? 1 : Math.min(1.6, more.wind / Math.max(1, blown));
+      const stale = Math.abs(smoke - (f.smoke ?? 0)) > 0.02 || Math.abs(lean - (f.lean ?? 1)) > 0.05;
+      if (stale) Object.assign(f, { smoke, lean });
+      f.shine = Math.max(level, 0.16 * (more?.heat ?? 0));
       if (f.it.pit && gone !== (f.gone ?? 0) && !to) {
         f.group.position.y -= 0.4 * (gone - (f.gone ?? 0));
         f.group.visible = gone < 1;
@@ -567,18 +593,22 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
         for (const l of lamps) if (l.from === f) l.at.applyMatrix4(move);
         f.at.applyMatrix4(move);
         f.group.visible = true;
-      } else if (Math.abs(level - f.level) < 0.004 && level > 0 === f.level > 0) return;
+      } else if (!stale && Math.abs(level - f.level) < 0.004 && level > 0 === f.level > 0) return;
       f.level = level;
-      for (const e of f.embers) e.visible = level > 0;
       blaze.refresh();
     },
     get stats() {
-      return { props, fitted: sites.reduce((n, x) => n + (x.fitted.visible ? x.fitted.children.length : 0), 0), sign: SIGN, lights: burning.length, pod: craft[0].group.visible, lamps: lamps.length, fires: fires.length + flares.length, smokes: smokes.filter((q) => !q.dark).length, extras: extras.length, parts: { ...stuff.count }, drawn: [...drawn], hid: hiding.list.filter((x) => !x.group.visible).map((x) => x.s.id), floor: sites.map((x) => x.group.position.y) };
+      return { pieces: Object.fromEntries(sites.map((x) => [x.s.id, x.main.children.filter((m) => m.visible).length])), props, fitted: sites.reduce((n, x) => n + (x.fitted.visible ? x.fitted.children.length : 0), 0), lights: burning.length, pod: craft[0].group.visible, lamps: lamps.length, fires: fires.length + flares.length, smokes: smokes.filter((q) => !q.dark).length, extras: extras.length, parts: { ...stuff.count }, drawn: [...drawn], hid: hiding.list.filter((x) => !x.group.visible).map((x) => x.s.id), floor: sites.map((x) => x.group.position.y) };
     },
+    // maps the lamps' light round pos for the settled snow
+    lay: glow.draw,
     // per frame: near places show their props; the lab's power stutters and the pod smoulders unless still
-    update(pos, s, still, em, go = null, { night = 1, thick = 0.3, fresh = 1, closer = 1, air = null } = {}) {
+    update(pos, s, still, em, go = null, { night = 1, thick = 0.3, fresh = 1, closer = 1, air = null, time = 0.5 } = {}) {
       drawn.length = 0;
       hide(pos, air);
+      swung.update(pos);
+      stacked.update(pos);
+      hands.set(time);
       stuff.shelter(roomNear(pos[0], pos[2], ground));
       for (const site of sites) {
         const d = Math.hypot(pos[0] - site.s.x, pos[2] - site.s.z);
@@ -593,28 +623,38 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
       for (const x of craft) (x.fine.visible = true), detail(x, Math.hypot(pos[0] - x.group.position.x, pos[2] - x.group.position.z) / closer);
       for (const x of [...extras, ...pits]) {
         const d = Math.hypot(pos[0] - x.s.x, pos[2] - x.s.z);
-        x.fine.visible = d < x.s.r + FINE;
+        x.fine.visible = d < x.s.r + FINE && (!x.s.within || (pos[1] - x.group.position.y > x.s.within[0] && pos[1] - x.group.position.y < x.s.within[1]));
         x.main.visible = d < (x.s.tall ? 1100 : x.s.r < 9 ? 300 : 420) + x.s.r;
-        detail(x, (d - x.s.r + (x.s.coarse ?? 0)) / closer);
+        // what is a hundred metres tall is coarse sooner
+        detail(x, ((d - x.s.r + (x.s.coarse ?? x.s.sooner ?? 0)) * (x.s.tall ? 1.3 : 1)) / closer);
       }
       const f = still ? 1 : stutter(s);
       const woken = still ? 0 : awake(em);
+      for (const h of Object.values(hush)) {
+        const d = Math.hypot(pos[0] - h.at[0], pos[2] - h.at[1]);
+        if (h.lit ? d < 26 : d > 44) h.lit = !h.lit;
+        h.level += ((h.lit ? 1 : 0) - h.level) * 0.3;
+      }
       for (const c of circuits) {
         c.level = still ? 1 : power(c.seed, s, em) * (c.lab ? f : 1);
-        stuff.glaze(c, c.level, woken);
+        stuff.glaze(c, c.level, woken, c.on, 1 - night);
         if (c.lab) flick.value = Math.min(1.3, c.level);
       }
       // the searchlights turn slowly from side to side
       if (!still) for (const l of lamps) if (l.sweep) l.dir.copy(l.sweep.from).applyAxisAngle(UP, l.sweep.by * Math.sin(s * 0.23 + l.at.x));
       stuff.pulse.value = still ? 0.9 : s % 6283;
       beat.level = still ? 0.85 : 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(s * 1.5 - 0.5)) ** 2;
-      for (const l of lamps) l.level = (l.from?.level ?? 1) * (l.circuit?.level ?? 1) * (l.sleeps ? woken : 1);
+      for (const l of lamps) l.level = (l.from?.shine ?? l.from?.level ?? 1) * (l.circuit?.level ?? 1) * (l.sleeps ? woken : 1) * (l.night ? dusk(1 - night) : 1);
       for (const m of tubes) m.emissiveIntensity = flick.value < 0.8 ? 0.1 : 1.2;
       const pulse = still ? 1 : 0.8 + 0.2 * Math.sin(s * 2.1) * Math.sin(s * 3.3 + 1);
       shine(pos, s, still, pulse);
       glow.update(night, thick, fresh);
+      blown = go ? Math.max(0, Math.hypot(...go) - 0.4) / 0.45 : 0;
       blaze.update(s, still, go);
+      piles.update(pos, s, still, go);
       glows.ember.color.setHex(GLOW.ember).multiplyScalar(0.85 + 0.15 * pulse);
+      // candles behind the chapel's glass
+      glows.saints.color.setRGB(1, 0.86, 0.66).multiplyScalar(0.16 + 0.4 * night * (0.94 + 0.06 * Math.sin(s * 2.3)));
       const by = Math.hypot(pos[0] - crater.x, pos[2] - crater.z) < 160;
       sparks.points.visible = dust.points.visible = by;
       if (by) {
@@ -638,8 +678,10 @@ export function* placesInSteps(THREE, scene, { fogged, keep, seed = 3050, ground
       });
       [...extras, ...pits, ...craft].forEach((x) => scene.remove(x.group));
       burning.forEach((b) => scene.remove(b.light));
-      scene.remove(beam, beam.target, glow.group);
+      scene.remove(beam, beam.target, glow.group, swung.group, stacked.group);
       glow.dispose();
+      swung.dispose();
+      stacked.dispose();
       scene.remove(blaze.group, sparks.points, dust.points);
     },
   };

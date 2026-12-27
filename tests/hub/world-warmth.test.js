@@ -47,10 +47,12 @@ test('hearths: a fire burns down without wood, faster in wind, and its heat ends
   ok(a.glow(6.5, 0) > 0.1 && a.glow(6.5, 0) < 0.9, 'fades');
   eq(a.glow(WARM.edge, 0), 0);
   burnFor(a, 60, 0);
-  burnFor(b, 60, 1);
+  burnFor(b, 60, 20);
   ok(b.fires[0].fuel < a.fires[0].fuel, 'wind');
-  burnFor(a, WARM.start + 60, 0);
+  burnFor(a, WARM.start - 20, 0);
   eq(a.fires[0].level, 0, 'out');
+  ok(a.glow(1, 0) > 0.05 && a.glow(1, 0) < 0.35, `embers ${a.glow(1, 0)}`);
+  burnFor(a, WARM.glow, 0);
   eq(a.glow(1, 0), 0, 'cold');
 });
 
@@ -61,13 +63,47 @@ test('hearths: a stick feeds a fire, a dead one takes two to light, a full one t
   eq(h.feed(f, 5), 1);
   near(f.fuel, was + WARM.stick, 1e-9);
   f.fuel = WARM.most;
-  eq(h.feed(f, 5), 0, 'full');
-  eq(h.feed(dead, 1), 0, 'one stick will not light');
+  eq(h.feed(f, 5), null, 'full');
+  eq(h.feed(dead, 1), null, 'one stick will not light');
   eq(h.feed(dead, 4), WARM.kindle);
   burnFor(h, 4, 0);
   ok(dead.level > 0.5, `caught: ${dead.level}`);
   eq(h.near(50.5, 0), dead);
   eq(h.near(25, 0), null);
+});
+
+test('hearths: in the calm a fire catches, in a breeze slowly, in open wind it is blown out and its wood stays', () => {
+  const lights = (wind) => {
+    const h = createHearths(spots);
+    const f = h.build(20, 20);
+    let s = 0;
+    while (s < 60 && f.catching < 1 && f.fuel) (h.burn(0.25, () => wind), (s += 0.25));
+    return { f, h, s };
+  };
+  const [calm, breeze, gale] = [lights(1), lights(5), lights(14)];
+  ok(calm.f.fuel && calm.s < 4, `calm ${calm.s} s`);
+  ok(breeze.f.fuel && breeze.s > 1.6 * calm.s, `breeze ${breeze.s} s`);
+  ok(!gale.f.fuel && gale.f.blown && gale.f.laid > WARM.stick, 'blown out');
+  eq(gale.h.needs(gale.f), 0, 'its sticks still lie there');
+  eq(gale.h.feed(gale.f, 0), 0);
+  burnFor(gale.h, 6, 0);
+  ok(gale.f.catching === 1 && gale.f.level > 0.4, 'in the lull it catches');
+  gale.f.fuel = 20;
+  burnFor(gale.h, 3, 20);
+  eq(gale.f.fuel, 0, 'a low fire goes out in a storm');
+});
+
+test('hearths: on hot embers one stick is enough, on cold ones it is not', () => {
+  const h = createHearths(spots);
+  const f = h.build(20, 20);
+  burnFor(h, WARM.build * WARM.stick + 20, 0);
+  ok(!f.fuel && f.heat > 0.5, `embers ${f.heat}`);
+  eq(h.feed(f, 1), 1);
+  burnFor(h, 3, 0);
+  ok(f.level > 0.3, 'it catches');
+  burnFor(h, WARM.stick + 5 + WARM.glow, 0);
+  eq(f.heat, 0);
+  eq(h.feed(f, 1), null);
 });
 
 test('hearths: a fire you built turns to ash and goes; a camp’s own hearth stays to be lit again', () => {
@@ -76,7 +112,7 @@ test('hearths: a fire you built turns to ash and goes; a camp’s own hearth sta
   burnFor(h, WARM.build * WARM.stick + 20, 0);
   eq(f.level, 0, 'out');
   eq(h.near(20, 20), f, 'its ashes can still be lit');
-  burnFor(h, WARM.ash + WARM.bury, 0);
+  burnFor(h, WARM.glow + WARM.ash + WARM.bury, 0);
   eq(f.gone, 1, 'gone');
   eq(h.near(20, 20), null, 'nothing there');
   burnFor(h, WARM.start, 0);
@@ -96,16 +132,21 @@ test('hearths: building takes the spare pits, then the one burnt lowest', () => 
 });
 
 test('woods: dead trees give wood once, a stack fills your arms, and there is plenty in the valley', async () => {
-  const w = createWoods([{ x: 0, z: 0, yaw: 0, half: 3, n: 3 }], [{ x: 30, z: 0 }]);
+  const w = createWoods([{ x: 0, z: 0, yaw: 0, half: 3, n: 3 }], [{ x: 30, z: 0, logs: 12 }]);
   const log = w.near(2.8, 1, 0);
   eq(log.n, 3, 'reached at its end');
   eq(w.near(2.8, 3, 0), null, 'not from afar');
   eq(w.take(log, 0, 0), 3);
   eq(w.near(2.8, 1, 10), null, 'used');
-  ok(w.near(2.8, 1, WARM.regrow + 1), 'more has blown down later');
-  const pile = w.near(30, 1, 0);
+  w.due(WARM.regrow + 1, 200, 0);
+  ok(w.near(2.8, 1), 'more has blown down later');
+  const pile = w.near(30, 1);
   eq(w.take(pile, 5, 0), WARM.carry - 5);
-  ok(w.near(30, 1, 1), 'a stack lasts');
+  ok(w.near(30, 1), 'a stack lasts');
+  while (w.near(30, 1)) w.take(w.near(30, 1), 0, 1);
+  eq(pile.n, 0, 'until its last log');
+  eq(w.due(WARM.regrow + 2, 30, 4).length, 0, 'not filled up while you look');
+  ok(w.due(WARM.regrow + 2, 300, 0).includes(pile) && pile.n === 12 && w.near(30, 1) === pile, 'but once you are away');
   const land = await loadLand('/Assets/World/land/');
   const all = woodsOf(land);
   const by = (r) => all.filter((t) => Math.hypot(t.x, t.z) < r).reduce((s, t) => s + t.n, 0);

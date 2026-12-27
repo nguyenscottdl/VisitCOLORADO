@@ -41,3 +41,41 @@ test('last place: days are counted from your first landing, and the hours you re
   eq(p.day('n', 90), 1, 'a clock put back starts the count again');
   eq(p.day(null, 5), 1);
 });
+
+test('last place: the map of the caves is kept once you have it', () => {
+  const b = box();
+  eq(createLastPlace(b).chart('n'), false);
+  createLastPlace(b).keepChart('n');
+  eq(createLastPlace(b).chart('n'), true);
+  eq(createLastPlace(b).chart('v'), false);
+  eq(createLastPlace(b).chart(null), false);
+});
+
+test('last place: each place tells you its Japanese name once', () => {
+  const s = box();
+  const a = createLastPlace(s);
+  eq(a.told('ann').length, 0);
+  a.keepTold('ann', 'Ridge chapel');
+  a.keepTold('ann', 'Ridge chapel');
+  a.keepTold('ann', 'Stacks');
+  eq(createLastPlace(s).told('ann').join(), 'Ridge chapel,Stacks');
+  eq(a.told('bob').length, 0, 'bob has yet to hear it');
+  eq(a.told(null).length, 0);
+});
+
+test('last place: up at the manor, on which floor', () => {
+  const kept = {};
+  const p = createLastPlace({ getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) });
+  p.save('ann', { x: 5, z: -20, yaw: 1, pitch: 0, feet: 15.2, manor: true });
+  ok(p.load('ann').manor && p.load('ann').feet === 15.2, JSON.stringify(p.load('ann')));
+  p.save('ann', { x: 5, z: -20, yaw: 1, pitch: 0 });
+  ok(!p.load('ann').manor, 'and not when you are not');
+});
+
+test('last place: which floor of the tower you stood on', () => {
+  const kept = createLastPlace(box());
+  kept.save('a', { x: 1, z: 2, yaw: 0, pitch: 0, feet: 27.456 });
+  eq(kept.load('a').feet, 27.46);
+  kept.save('a', { x: 1, z: 2, yaw: 0, pitch: 0 });
+  eq(kept.load('a').feet, undefined);
+});

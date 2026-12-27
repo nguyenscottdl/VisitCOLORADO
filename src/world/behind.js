@@ -34,23 +34,35 @@ export function behind(height, [ex, y, ez], { x, z, r, top }, { lift = 0, gap = 
 const SQUARE = 10;
 export function heaps(parts, at, it) {
   const by = new Map();
+  let [key, b] = [null, null];
   const put = (x, y, z) => {
     const k = Math.floor(x / SQUARE) * 65536 + Math.floor(z / SQUARE);
-    const b = by.get(k);
-    if (!b) by.set(k, [x, x, z, z, y]);
-    else (b[0] = Math.min(b[0], x)), (b[1] = Math.max(b[1], x)), (b[2] = Math.min(b[2], z)), (b[3] = Math.max(b[3], z)), (b[4] = Math.max(b[4], y));
+    if (k !== key) {
+      key = k;
+      b = by.get(k);
+      if (!b) by.set(k, (b = [x, x, z, z, y]));
+    }
+    if (x < b[0]) b[0] = x;
+    else if (x > b[1]) b[1] = x;
+    if (z < b[2]) b[2] = z;
+    else if (z > b[3]) b[3] = z;
+    if (y > b[4]) b[4] = y;
   };
   for (const { layer, position: p, index } of parts) {
     if (layer !== 'main') continue;
     const w = new Float32Array(p.length);
-    for (let i = 0; i < p.length; i += 3) for (let c = 0; c < 3; c++) w[i + c] = at[c] * p[i] + at[4 + c] * p[i + 1] + at[8 + c] * p[i + 2] + at[12 + c];
-    for (let t = 0; t < index.length; t += 3)
-      for (let e = 0; e < 3; e++) {
-        const [a, b] = [index[t + e] * 3, index[t + ((e + 1) % 3)] * 3];
-        // long edges leave their mark in every square they cross
-        const n = Math.max(1, Math.ceil(Math.max(Math.abs(w[b] - w[a]), Math.abs(w[b + 2] - w[a + 2])) / (SQUARE / 2)));
-        for (let q = 0; q < n; q++) put(w[a] + ((w[b] - w[a]) * q) / n, w[a + 1] + ((w[b + 1] - w[a + 1]) * q) / n, w[a + 2] + ((w[b + 2] - w[a + 2]) * q) / n);
-      }
+    for (let i = 0; i < p.length; i += 3) {
+      for (let c = 0; c < 3; c++) w[i + c] = at[c] * p[i] + at[4 + c] * p[i + 1] + at[8 + c] * p[i + 2] + at[12 + c];
+      put(w[i], w[i + 1], w[i + 2]);
+    }
+    // long edges leave their mark in every square they cross
+    for (let t = 0; t < index.length; t++) {
+      const [u, v] = [index[t] * 3, index[t % 3 === 2 ? t - 2 : t + 1] * 3];
+      const far = Math.max(Math.abs(w[v] - w[u]), Math.abs(w[v + 2] - w[u + 2]));
+      if (far <= SQUARE / 2) continue;
+      const n = Math.ceil((2 * far) / SQUARE);
+      for (let q = 1; q < n; q++) put(w[u] + ((w[v] - w[u]) * q) / n, w[u + 1] + ((w[v + 1] - w[u + 1]) * q) / n, w[u + 2] + ((w[v + 2] - w[u + 2]) * q) / n);
+    }
   }
   const out = [...by.values()].map(([x0, x1, z0, z1, top]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2 + 0.5, top }));
   out.push({ x: it.x, z: it.z, r: 0.8 * it.r, top: at[13] + 3 });

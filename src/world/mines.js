@@ -2,8 +2,12 @@
 
 import { TUNNELS, STANDS, STOPS, at, size, room } from './drifts.js';
 import { noise, wayFloor, FEET, shaft, cart } from './cave.js';
-import { tubes, wire, chain } from './works.js';
+import { tubes, wire, chain, cribbing, plating } from './works.js';
+import { SHAFTS } from './sites.js';
 import { circuits, sign } from './monolith.js';
+import { STUFF, cleanway } from './cleanway.js';
+import { NAMES } from './kanji.js';
+import { plaque } from './street.js';
 import { stripes } from './blast.js';
 
 const TAU = Math.PI * 2;
@@ -18,9 +22,9 @@ export function spot(t, s, side = 0, up = 0) {
   return [p.x + side * Math.cos(p.yaw), wayFloor({ t, s }) + up, p.z - side * Math.sin(p.yaw)];
 }
 // builds s metres along: +z runs on toward the lift, +x is the left wall
-const here = (f, t, s, fn) => f.within(spot(t, s), [0, at(t, s).yaw, 0], fn);
+export const here = (f, t, s, fn) => f.within(spot(t, s), [0, at(t, s).yaw, 0], fn);
 // a line along the tunnel at side(s), up(s)
-const line = (t, a, b, side, up, step = 1.2) => {
+export const line = (t, a, b, side, up, step = 1.2) => {
   const n = Math.max(1, Math.round((b - a) / step));
   return Array.from({ length: n + 1 }, (_, i) => {
     const s = mix(a, b, i / n);
@@ -166,7 +170,7 @@ function ring(f, t, s, gap, i) {
   });
 }
 
-// the stretch cast in concrete: chamfered walls between ribs, plates, pipes and conduit, a red line down it by the lab and hazard paint by the shelter
+// the stretch cast in concrete: chamfered walls between ribs, plates, pipes and conduit and hazard paint
 function lining(f, t, [a, b]) {
   const { r, jit } = f;
   const { hw, h } = size(t, (a + b) / 2);
@@ -175,7 +179,6 @@ function lining(f, t, [a, b]) {
   const nv = Math.round((b - a) / 0.65);
   for (const [p, q] of faces) f.sheet('concrete', (u, v) => spot(t, mix(a, b, v), mix(p[0], q[0], u), mix(p[1], q[1], u)), 2, nv, { w: Math.hypot(q[0] - p[0], q[1] - p[1]), d: b - a, tone: 0.8, spread: 0.02 });
   f.sheet('flag', (u, v) => spot(t, mix(a, b, v), mix(-hw, hw, u), 0.012), 3, nv, { w: 2 * hw, d: b - a, tone: 1.1, spread: 0 });
-  const lab = t.id === 'lab';
   const gap = 2.6;
   const n = Math.round((b - a) / gap);
   for (let i = 0; i <= n; i++) {
@@ -198,12 +201,10 @@ function lining(f, t, [a, b]) {
         // plates low on the walls, the line, and seams between the castings
         f.block('armour', [k * (hw - 0.03), 0.42, len / 2], [0.05, 0.62, len - 0.62], FLAT, { bevel: 0.02, tone: 0.8 + jit(0.15) });
         f.fine(() => { for (const y of [0.18, 0.66]) for (const z of [0.42, len - 0.42]) f.tube('iron', [[k * (hw - 0.055), y, z], [k * (hw - 0.075), y, z]], 0.024, 6, { tone: 1.6 }); });
-        if (lab) f.block('glow:red', [k * (hw - 0.012), 1, len / 2], [0.02, 0.07, len - 0.42], FLAT, { bevel: 0.004 });
-        else f.block('paint', [k * (hw - 0.006), 1, len / 2], [0.012, 0.14, len - 0.42], FLAT, { bevel: 0.002, tone: [0.6, 0.4, 0.09] });
+        f.block('paint', [k * (hw - 0.006), 1, len / 2], [0.012, 0.14, len - 0.42], FLAT, { bevel: 0.002, tone: [0.6, 0.4, 0.09] });
         f.block('void', [k * (hw - 0.002), 1.7, len / 2 + jit(0.1)], [0.006, 1.2, 0.014], FLAT, { bevel: 0.001 });
       }
       if (i % 4 === 1) tubes(f, [0, h - 0.1, len / 2], [H, H, 0], 1.5, { power: 11, reach: 12 });
-      else if (lab && i % 4 === 3) (f.block('steel', [0, h - 0.06, len / 2], [0.3, 0.1, 0.5], FLAT, { bevel: 0.02 }), f.block('glow:red', [0, h - 0.12, len / 2], [0.16, 0.05, 0.36], FLAT, { bevel: 0.01 }), f.mark('lamp', [0, h - 0.5, len / 2], { colour: 'red', power: 6, reach: 8, halo: 0.6 }));
     });
   }
   // conduit and pipe along the shoulders
@@ -217,7 +218,7 @@ function lining(f, t, [a, b]) {
 // sleepers, two rails and the plates that join them, ending in a stop
 function track(f, t) {
   const { r, jit } = f;
-  const end = t.long - 4.6;
+  const end = STOPS[t.id][0][0];
   const gap = hollow(t);
   const lay = (a, b, side = 0) => {
     for (let s = a; s < b; s += 0.82) {
@@ -226,7 +227,7 @@ function track(f, t) {
     }
     for (const k of [-0.42, 0.42]) {
       f.sweep('steel', line(t, a, b, side + k, 0.15, 1.5), 0.06, 0.035, [0, 1, 0], { tone: 1.1 });
-      f.sweep('rust', line(t, a, b, side + k, 0.105, 1.5), 0.022, 0.08, [0, 1, 0], { tone: 0.8 });
+      f.sweep('rust', line(t, a, b, side + k, 0.105, 1.5), 0.022, 0.07, [0, 1, 0], { tone: 0.8 });
       for (let s = a + 3; s < b; s += 6) here(f, t, s, () => f.fine(() => f.block('iron', [side + k, 0.11, 0], [0.06, 0.06, 0.5], FLAT, { bevel: 0.01, tone: 1.4 })));
     }
   };
@@ -408,17 +409,14 @@ function station(f, t) {
   const { r, jit } = f;
   const q = FEET.find((p) => p.id === t.id);
   f.within([q.x, q.y, q.z], [0, q.yaw, 0], () => {
-    shaft(f, { y0: 5.5, mouth: 2.05, top: q.deep + 1, rise: 4 });
+    shaft(f, { y0: 5.5, mouth: 2.05, top: q.deep + 1, rise: 4, lined: ['tarn', 'gate'].includes(t.id) ? { make: cribbing, y: q.deep } : { make: plating, y: q.deep - SHAFTS.find((p) => p.site === t.id).floor } });
     for (const k of [-1, 1]) {
       f.plank('rust', [k * 2.35, -0.2, 2.1], [k * 2.35, 4.9, 2.1], 0.18, 0.18, { n: [0, 0, 1] });
       f.plank('rust', [k * 2.35, 3.6, 2.1], [k * 1.4, 4.75, 2.1], 0.1, 0.1, { n: [0, 0, 1] });
       tubes(f, [k * 2.35, 1.9, 2.22], [0, 0, H], 1.5, { power: t.id === 'tarn' ? 2.6 : 3.4, reach: 11 });
     }
     f.plank('rust', [-3.4, 4.9, 2.1], [3.4, 4.9, 2.1], 0.22, 0.2, { n: [0, 0, 1] });
-    f.within([0, 5.3, 2.24], [0.08, 0, jit(0.02)], () => {
-      for (const y of [-0.2, 0.2]) f.plank('dark', [-1.6, y, 0], [1.6, y, 0], 0.38, 0.05, { n: [0, 0, 1], tone: 1.3 });
-      f.mark(t.name, [0, 0, 0.03], { w: 3, h: 0.7 });
-    });
+    f.within([0, 5.42, 2.24], [0.08, 0, jit(0.02)], () => plaque(f, NAMES[t.name], 3.6, 1.05, { snow: 0 }));
     // one more over the platform
     if (t.id === 'stacks') {
       for (const k of [-0.5, 0.5]) chain(f, [k, 5.9, 5.2], [k, 4.4, 5.2], 0.02);
@@ -456,7 +454,7 @@ export const mine = (id) => (f) => {
       else if (i % 4 === 1 || (i % 4 === 3 && r() < 0.4)) here(f, t, s + gap / 2, () => tubes(f, [0.3, size(t, s).h - 0.24, 0], [H, H, 0.12], 1.4, { dead: true }));
     }
   }
-  for (const [a, b] of [...spans(t, 'arches'), ...spans(t, 'pumps'), ...spans(t, 'siding')]) {
+  for (const [a, b] of [...spans(t, 'arches'), ...spans(t, 'siding')]) {
     const n = Math.round((b - a) / 1.9);
     for (let i = 0; i <= n; i++) {
       const s = mix(a, b, i / n);
@@ -464,7 +462,8 @@ export const mine = (id) => (f) => {
       if (i % 5 === 2) here(f, t, s + 0.9, () => tubes(f, [0, size(t, s).h - 0.24, 0], [H, H, 0], 1.5, i % 15 === 7 ? { power: 11, reach: 13 } : { dead: true }));
     }
   }
-  for (const q of spans(t, 'lined')) lining(f, t, q);
+  if (id === 'lab') cleanway(f, t);
+  else for (const q of spans(t, 'lined')) lining(f, t, q);
   track(f, t);
   lines(f, t);
   held(f, t);
@@ -478,6 +477,9 @@ export const mine = (id) => (f) => {
       tubes(f, [0, h - 0.55, 0], [H, H, 0], 1.4, n % 3 !== 1 ? { dead: true } : { power: 9, reach: 12 });
     });
   }
-  station(f, t);
-  for (const [s, side, turn] of STANDS[id].filter((q) => q[3] === 'cart')) here(f, t, s, () => cart(f, [side, 0.02, 0], turn));
+  if (id !== 'lab') station(f, t);
+  STANDS[id].forEach(([s, side, turn, what], i) => here(f, t, s, () => {
+    if (what === 'cart') cart(f, [side, 0.02, 0], turn);
+    else if (STUFF[what]) f.within([side, 0.012, 0], [0, turn, 0], () => STUFF[what](f, i));
+  }));
 };

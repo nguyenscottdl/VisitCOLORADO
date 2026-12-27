@@ -17,6 +17,12 @@ const wave = (x, seed) => {
 // how charged the air is, 0..1
 export const charge = (em) => Math.min(1, 0.5 * (em?.aurora ?? 0) + 0.6 * (em?.surge ?? 0) + (em?.flash ?? 0));
 
+// the magnetic weather as far as a house feels it: nothing until there is a real event
+export function stirred(em) {
+  const k = sm(0.42, 0.62, charge(em));
+  return k > 0 ? { aurora: em.aurora * k, surge: em.surge * k, flash: em.flash * k } : null;
+}
+
 // how brightly a circuit burns at clock second s, 1 as usual: it swells and sinks with the aurora, and drops out in a surge
 export function power(seed, s, em) {
   const c = charge(em);

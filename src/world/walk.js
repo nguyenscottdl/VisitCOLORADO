@@ -4,9 +4,12 @@ import { siteFlat, indoors } from './sites.js';
 import { planScenery } from './scenery.js';
 import { SOLE } from './sole.js';
 import { POD } from './descent.js';
+import { FAR, floorAt, roomAt, roomSolids } from './rooms.js';
 
-export const WALK = { eye: 1.1, walk: 1.5, run: 4.0, turn: 1.8, look: 0.005, pitchMax: 1.2, radius: 0.3, stride: 0.8, runStride: 1.5, foot: [SOLE.wide, SOLE.long], edge: { x: 620, zMin: -740, zMax: 380 } };
+export const WALK = { eye: 1.1, walk: 1.5, run: 4.0, turn: 1.8, look: 0.005, pitchMax: 1.2, radius: 0.3, slim: 0.22, stride: 0.8, runStride: 1.5, foot: [SOLE.wide, SOLE.long], edge: { x: 620, zMin: -740, zMax: 380 } };
 const EASE = 0.08;
+// how stiffly the eye follows the ground
+const SPRING = 12;
 const BOB = 0.03;
 const FOOT = 0.09;
 // how far you go before the first foot is down, and how much of a stride each lands ahead of you
@@ -54,10 +57,16 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
   const over = deck ? (px, pz) => Math.max(earth(px, pz), deck(px, pz)) : earth;
   // how high you stand, which says which of two floors you are on
   let level = Infinity;
-  const ground = under ? (px, pz) => under.height(px, pz, level) ?? over(px, pz) : over;
+  const outside = under ? (px, pz) => under.height(px, pz, level) ?? over(px, pz) : over;
+  // the rooms behind the doors have floors of their own
+  const inn = Boolean(land && !land.below);
+  const ground = (px, pz) => (inn && px > FAR ? floorAt(px, pz, level) ?? 0 : outside(px, pz));
   const half = land ? land.size / 2 - LAND_EDGE : 0;
   const edge = land ? (land.edge ?? { x: half, zMin: -half, zMax: half }) : WALK.edge;
-  const blocks = [...(plan.blocks ?? []), ...(plan.solids ?? []), ...(land?.below ? [] : planScenery(land).solids)];
+  const blocks = [...(plan.blocks ?? []), ...(plan.solids ?? []), ...(land?.below ? [] : [...planScenery(land).solids])];
+  // past the edge of the map, only what stands in the room you are in
+  const indoor = land && !land.below ? roomSolids() : [];
+  const around = (px) => (px > FAR && indoor.length ? indoor.filter((b) => Math.abs(b.x - px) < 24) : blocks);
   const rocks = (plan.rubble ?? []).map((q) => ({ x: q.x, z: q.z, r: 0.5 * q.s }));
   let vx = 0;
   let vz = 0;
@@ -76,12 +85,14 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
   // pushes the body out of every block, rock and trunk it overlaps, then keeps it inside the edge
   function settle(px, pz, feet = ground(x, z)) {
     const below = under?.walls(px, pz, feet);
+    // you make yourself small between furniture
+    const wide = inn && px > FAR ? WALK.slim : WALK.radius;
     const round = below ? [] : trunks ? [...rocks, ...trunks.near(px, pz, WALK.radius + 1)] : rocks;
     for (let k = 0; k < PUSHES; k++) {
       let moved = false;
-      for (const list of below ? [below] : under ? [blocks, under.rim] : [blocks]) for (const b of list) {
+      for (const list of below ? [below] : under ? [around(px), under.rim] : [around(px)]) for (const b of list) {
         if (Math.abs(px - b.x) > b.w + b.d + 2 || Math.abs(pz - b.z) > b.w + b.d + 2 || !bars(b, feet)) continue;
-        const p = outOfBlock(b, px, pz, WALK.radius);
+        const p = outOfBlock(b, px, pz, wide);
         if (p) {
           [px, pz] = p;
           moved = true;
@@ -91,7 +102,7 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
         const dx = px - q.x;
         const dz = pz - q.z;
         const d = Math.hypot(dx, dz);
-        const min = q.r + WALK.radius;
+        const min = q.r + wide;
         if (d >= min) continue;
         const ux = d > 1e-9 ? dx / d : 0;
         const uz = d > 1e-9 ? dz / d : 1;
@@ -101,6 +112,7 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
       }
       if (!moved) break;
     }
+    if (px > FAR && !land?.below) return [px, pz];
     if (land?.hold) [px, pz] = land.hold(px, pz);
     return [clamp(px, -edge.x, edge.x), clamp(pz, edge.zMin, edge.zMax)];
   }
@@ -111,7 +123,7 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
   // keeps a move from (x, z) to (nx, nz) off ground steeper than 38° on the way up: slides along the contour, else along one axis, else stays
   function climb(nx, nz) {
     const h0 = ground(x, z);
-    const fine = (ax, az) => under?.height(ax, az, level) != null || ground(ax, az) - h0 <= 1e-9 || Math.hypot(...grad(ax, az)) <= CLIMB;
+    const fine = (ax, az) => (inn && ax > FAR) || under?.height(ax, az, level) != null || ground(ax, az) - h0 <= 1e-9 || Math.hypot(...grad(ax, az)) <= CLIMB;
     if (!land || fine(nx, nz)) return [nx, nz];
     const [gx, gz] = grad(x, z);
     const g = Math.hypot(gx, gz);
@@ -131,8 +143,40 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
     return [x, z];
   }
 
-  // what is left of a step up or down, eased away
-  let lag = 0;
+  // how high you fly, or null on your feet
+  let high = null;
+  // goes where you look, through everything, but never out of the map or a room
+  function drift(dt, { fwd = 0, side: sd = 0, up = 0, run = false, swift = 1 }) {
+    high ??= pose.pos[1];
+    const v = 7 * swift * (run ? 3 : 1) * dt;
+    const c = Math.cos(pitch);
+    const [nx, nz] = [x + v * (sd * Math.cos(yaw) - fwd * c * Math.sin(yaw)), z + v * (-sd * Math.sin(yaw) - fwd * c * Math.cos(yaw))];
+    if (x > FAR && !land?.below ? roomAt(nx, nz) : true) [x, z] = x > FAR && !land?.below ? [nx, nz] : [clamp(nx, -edge.x, edge.x), clamp(nz, edge.zMin, edge.zMax)];
+    high = clamp(high + v * (fwd * Math.sin(pitch) + up), earth(x, z) - 40, earth(x, z) + 900);
+    vx = vz = walked = mired = 0;
+    rest();
+    swing = stood[1] = stood[-1] = null;
+    return (pose = { ...make(0, 0, []), pos: [x, high, z] });
+  }
+  // how far the eye is off its height over the ground, how fast it closes on it, and how fast the ground has been rising
+  let [lag, closing, rising] = [0, 0, 0];
+  const rest = () => (lag = closing = rising = 0);
+  // carries the eye on smoothly over a rise of so many metres in dt
+  function ride(rise, dt) {
+    lag -= rise - rising * dt;
+    const more = (rise / dt - rising) * (1 - Math.exp(-dt / 0.1));
+    rising += more;
+    closing -= more;
+    const n = Math.ceil(dt / 0.01);
+    for (let i = 0; i < n; i++) {
+      closing -= (SPRING * SPRING * lag + 2 * SPRING * closing) * (dt / n);
+      lag += closing * (dt / n);
+    }
+    lag = clamp(lag, -0.8, 4);
+    if (rise === 0 && Math.abs(lag) + Math.abs(closing) + Math.abs(rising) < 1e-4) rest();
+  }
+  // how much the snow ahead holds you back, eased
+  let mired = 0;
   const make = (bob, speed, steps) => ({ pos: [x, ground(x, z) + WALK.eye + bob + lag, z], yaw, pitch, speed, bob, steps, swing });
   [x, z] = settle(x, z);
   level = ground(x, z);
@@ -141,21 +185,23 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
   return {
     // stands you at (px, pz), still, facing nyaw, on the floor at height feet if there are two
     place(px, pz, nyaw = yaw, feet = Infinity) {
+      high = null;
       level = feet;
       [x, z] = settle(px, pz, ground(px, pz));
       level = ground(x, z);
       yaw = nyaw;
       vx = vz = walked = 0;
       swing = stood[1] = stood[-1] = null;
-      lag = 0;
+      mired = 0;
+      rest();
       pose = make(0, 0, []);
     },
     // whether something r metres round fits at (px, pz)
     fits(px, pz, r) {
-      if (Math.abs(px) > edge.x || pz < edge.zMin || pz > edge.zMax) return false;
+      if (px > FAR && !land?.below ? !roomAt(px, pz) : Math.abs(px) > edge.x || pz < edge.zMin || pz > edge.zMax) return false;
       const feet = ground(px, pz);
       const hit = (b) => bars(b, feet) && Math.abs(px - b.x) < b.w + b.d + 2 + r && Math.abs(pz - b.z) < b.w + b.d + 2 + r && outOfBlock(b, px, pz, r);
-      return !blocks.some(hit) && ![...rocks, ...(trunks?.near(px, pz, r + 1) ?? [])].some((q) => Math.hypot(q.x - px, q.z - pz) < q.r + r);
+      return !around(px).some(hit) && ![...rocks, ...(trunks?.near(px, pz, r + 1) ?? [])].some((q) => Math.hypot(q.x - px, q.z - pz) < q.r + r);
     },
     get pose() {
       return pose;
@@ -170,11 +216,22 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
       const fwd = Number(input.fwd) || 0;
       const sd = Number(input.side) || 0;
       yaw -= (Number(input.turn) || 0) * WALK.turn * dt;
+      if (input.fly) return drift(dt, { ...input, fwd, side: sd });
+      // down on your feet again, on the floor under you
+      if (high !== null) {
+        level = high - WALK.eye + 0.5;
+        high = null;
+        [x, z] = settle(x, z, ground(x, z));
+        level = ground(x, z);
+      }
       const len = Math.hypot(fwd, sd);
       const k = len > 1 ? 1 / len : 1;
       // steep stairs slow you
       const stairs = under && under.height(x, z, level) !== null && Math.hypot(...grad(x, z)) > 0.8 ? 0.55 : 1;
-      const speed = (input.run ? WALK.run : WALK.walk) * (input.pace ?? 1) * stairs;
+      // it is felt out ahead, where your own feet have not dug yet
+      const v0 = Math.hypot(vx, vz);
+      if (input.mire && dt > 0) mired += ((v0 > 0.2 ? input.mire(x + (0.9 * vx) / v0, z + (0.9 * vz) / v0) : mired) - mired) * (1 - Math.exp(-dt / 0.45));
+      const speed = (input.run ? WALK.run : WALK.walk) * (input.pace ?? 1) * (1 - 0.3 * mired) * stairs;
       const fx = -Math.sin(yaw);
       const fz = -Math.cos(yaw);
       const rx = Math.cos(yaw);
@@ -188,8 +245,7 @@ export function createWalker({ plan = { blocks: [], rubble: [] }, land = null, t
       const moved = Math.hypot(nx - x, nz - z);
       const rise = ground(nx, nz) - ground(x, z);
       level = ground(nx, nz);
-      lag = (lag - (Math.abs(rise) > 0.1 ? rise : 0)) * Math.exp(-dt / 0.09);
-      if (Math.abs(lag) < 1e-4) lag = 0;
+      if (dt > 0) ride(rise, dt);
       const heading = Math.atan2(-(nx - x), -(nz - z));
       x = nx;
       z = nz;

@@ -3,11 +3,10 @@
 import { frostMap } from './frost.js';
 import { LENS, LENS_GLSL } from './lens.js';
 
-// what the cold does to the view: ice ferns from the borders, colour draining away, your breath, and the dark closing in
+// what the cold does to the view: ice ferns from the borders, colour draining away, and the dark closing in
 const COLD_GLSL = /* glsl */ `
 uniform sampler2D tFrost;
 uniform float uFrost;
-uniform vec2 uBreath;
 uniform float uDark;
 uniform vec3 uAirCol;
 vec2 iceBend(vec2 seen) {
@@ -18,12 +17,6 @@ vec2 iceBend(vec2 seen) {
   return 0.02 * g * smoothstep(lim - 0.1, lim, a);
 }
 vec3 iced(vec3 c, vec2 seen) {
-  if (uBreath.y > 0.0) {
-    vec2 p = (seen - vec2(0.5, 0.2 * uBreath.x - 0.04)) * vec2(uLens.x, 1.0) / (0.12 + 0.34 * uBreath.x);
-    float n = texture2D(tFrost, seen * vec2(0.8, 0.6) - vec2(0.0, 0.22 * uBreath.x)).b;
-    float puff = smoothstep(1.0, 0.0, length(p) + 0.9 * (n - 0.5)) * smoothstep(0.0, 0.12, uBreath.x) * (1.0 - uBreath.x) * uBreath.y;
-    c = mix(c, uAirCol, 0.5 * puff);
-  }
   if (uFrost > 0.0) {
     vec3 m = texture2D(tFrost, seen).rgb;
     float lim = 1.04 - 0.8 * uFrost;
@@ -104,7 +97,7 @@ export function createDither(THREE, renderer, { px = 2, levels = 5 } = {}) {
   const buf = new THREE.Vector2();
   const frame = new THREE.FramebufferTexture(1, 1);
   frame.minFilter = frame.magFilter = THREE.LinearFilter;
-  const uniforms = { tFrame: { value: frame }, uViewPx: { value: new THREE.Vector2() }, uPx: { value: 1 }, uFlat: { value: 0 }, uTime: { value: 0 }, uRoll: { value: 0 }, uLens: { value: new THREE.Vector3(1, 0, 0) }, tFrost: { value: null }, uFrost: { value: 0 }, uBreath: { value: new THREE.Vector2() }, uDark: { value: 0 }, uAirCol: { value: new THREE.Vector3(0.8, 0.86, 0.9) } };
+  const uniforms = { tFrame: { value: frame }, uViewPx: { value: new THREE.Vector2() }, uPx: { value: 1 }, uFlat: { value: 0 }, uTime: { value: 0 }, uRoll: { value: 0 }, uLens: { value: new THREE.Vector3(1, 0, 0) }, tFrost: { value: null }, uFrost: { value: 0 }, uDark: { value: 0 }, uAirCol: { value: new THREE.Vector3(0.8, 0.86, 0.9) } };
   // the ferns, drawn once
   const ferns = () => {
     if (uniforms.tFrost.value) return;
@@ -132,14 +125,12 @@ export function createDither(THREE, renderer, { px = 2, levels = 5 } = {}) {
         await renderer.compileAsync(scene, cam);
       }
     },
-    // redraws what is on the canvas now: as dither dots unless dots is off, bent by as much of the lens as lens says, 0..1; t in ms, still holds the refresh bar off; cold: { frost, breath, dark } 0..1 each, air the colour ice and breath take; grain: bigger dots, in CSS px
+    // redraws what is on the canvas now: as dither dots unless dots is off, bent by as much of the lens as lens says, 0..1; t in ms, still holds the refresh bar off; cold: { frost, dark } 0..1 each, air the colour ice takes; grain: bigger dots, in CSS px
     over({ t = 0, still = false, dots = true, lens = 0, cold = null, air = null, grain = 0 } = {}) {
-      const { frost = 0, breath = 0, dark = 0 } = cold ?? {};
-      if (frost > 0 || breath > 0) ferns();
+      const { frost = 0, dark = 0 } = cold ?? {};
+      if (frost > 0) ferns();
       uniforms.uFrost.value = frost;
       uniforms.uDark.value = dark;
-      const age = ((t / 3600) % 1) / 0.6;
-      uniforms.uBreath.value.set(age, still || age >= 1 ? 0 : breath);
       if (air) uniforms.uAirCol.value.set(...air);
       quad.material = dots ? dotted : bent;
       renderer.getDrawingBufferSize(buf);

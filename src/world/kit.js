@@ -31,6 +31,22 @@ export function kitFiles({ small = false } = {}) {
   return [...Object.keys(TEXTURES).flatMap((id) => MAPS.map(([, k]) => texPath(id, k))), ...modelsFor(small).map(modelPath), SKY_PATH];
 }
 
+// how many pixels across a stack's sheets are
+const SHEET = { map: 1024, normalMap: 1024, arm: 512 };
+// textures copied on the graphics card into the sheets of one
+function stackOf(THREE, renderer, list, size) {
+  const t = Object.assign(new THREE.DataArrayTexture(null, size, size, list.length), { colorSpace: list[0].colorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: list[0].anisotropy, generateMipmaps: true });
+  t.source.dataReady = false;
+  t.needsUpdate = true;
+  renderer.initTexture(t);
+  list.forEach((from, i) => {
+    renderer.initTexture(from);
+    t.generateMipmaps = i === list.length - 1;
+    renderer.copyTextureToTexture(from, t, null, new THREE.Vector3(0, 0, i), Math.max(0, Math.round(Math.log2(from.image.width / size))), 0);
+  });
+  return t;
+}
+
 const cache = new Map();
 
 // fetches url once per page; a failure is forgotten so a later load tries again
@@ -64,6 +80,7 @@ export async function loadKit(THREE, renderer, { base = KIT.base, small = false 
   };
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const texs = new Map();
+  const stacks = new Map();
   const scenes = new Map();
   let sky = null;
   await Promise.all([
@@ -98,6 +115,12 @@ export async function loadKit(THREE, renderer, { base = KIT.base, small = false 
     failed,
     env,
     tex: (id) => texs.get(id) ?? null,
+    // those sets as three stacks, a sheet for each, or null if any is missing
+    stack(ids) {
+      const key = ids.join();
+      if (!stacks.has(key)) stacks.set(key, ids.every((id) => texs.has(id)) ? Object.fromEntries(Object.entries(SHEET).map(([name, size]) => [name, stackOf(THREE, renderer, ids.map((id) => texs.get(id)[name]), size)])) : null);
+      return stacks.get(key);
+    },
     // every texture it brought
     textures: () => {
       const all = new Set([...texs.values()].flatMap((s) => Object.values(s)));
@@ -108,6 +131,8 @@ export async function loadKit(THREE, renderer, { base = KIT.base, small = false 
     // frees this kit's GPU copies; the fetched files stay cached for the next load
     dispose() {
       env?.dispose();
+      for (const s of stacks.values()) for (const t of Object.values(s ?? {})) t.dispose();
+      stacks.clear();
       for (const set of texs.values()) for (const t of Object.values(set)) t.dispose();
       for (const s of scenes.values())
         s.traverse((o) => {

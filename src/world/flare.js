@@ -7,7 +7,7 @@ const FAR = 2600;
 const LAYER = 7;
 
 // whether the land hides the way dir from eye
-function hidden(land, eye, dir) {
+export function hidden(land, eye, dir) {
   for (let t = 3; t < FAR; t *= 1.055) {
     const y = eye[1] + t * dir[1];
     if (y > land.max && dir[1] >= 0) return false;

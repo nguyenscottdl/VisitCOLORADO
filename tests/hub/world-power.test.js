@@ -108,7 +108,8 @@ test('power: a dead car’s lamps glow while the aurora storms', async () => {
       town.render({ pos: [p[0], land.height(...p) + 1.1, p[1]], yaw: Math.atan2(p[0] - c[0], p[1] - c[1]), pitch: -0.1, t: k * 370, weather: night, time: 0, em });
       const d = read(canvas);
       let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i] > 1.15 * d[i + 2]) n++;
+      // the car, not the lamps lit far off on the skyline
+      for (let i = 4 * canvas.width * 45; i < d.length; i += 4) if (d[i] > 200 && d[i] > 1.15 * d[i + 2]) n++;
       most = Math.max(most, n);
     }
     return most;

@@ -1,6 +1,7 @@
 // Copper 9's baked land: reads the heightmap and masks, and answers heights exactly as the terrain draws them
 
 import { SITES, SPIRE, TRAILS } from './sites.js';
+import { HOMES, FAR } from './homes.js';
 import { raisePeaks } from './peaks.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -184,8 +185,32 @@ function groundworks(land, roads) {
     lay(path);
     all.push({ to: t.to, from: t.from, trail: true, points: [...shared, ...path.slice(1).map(([x, z], i) => [x, z, h[i + 1]])] });
   }
+  // a small level yard for each house that stands alone, the bank round it easing back into the land
+  for (const s of HOMES) {
+    const h = height(s.x, s.z) + (s.lift ?? 0);
+    // two yards close together share the bank between them
+    const next = HOMES.filter((q) => q !== s && Math.hypot(q.x - s.x, q.z - s.z) < 1.15 * (q.r + s.r) + 32);
+    const apart = (k, d) => {
+      const own = Math.max(0, d - 1.15 * s.r - cell);
+      return next.reduce((least, q) => {
+        const off = Math.max(0, Math.hypot(-size / 2 + (k % res) * cell - q.x, -size / 2 + Math.floor(k / res) * cell - q.z) - 1.15 * q.r - cell);
+        return Math.min(least, own ? off / (off + own) : 1);
+      }, 1);
+    };
+    // ground in two yards belongs to the one it lies deeper in
+    const others = (k, d) => next.some((q) => d - 1.15 * s.r > Math.hypot(-size / 2 + (k % res) * cell - q.x, -size / 2 + Math.floor(k / res) * cell - q.z) - 1.15 * q.r && d <= 1.15 * s.r + cell);
+    each(s.x, s.z, 1.15 * s.r + 16, (k, d) => {
+      if (others(k, d)) return;
+      heights[k] = h + (heights[k] - h) * (1 - apart(k, d) * free(k) * (1 - ease(1.15 * s.r + cell, 1.15 * s.r + 16, d)));
+      if (d < 1.3 * s.r + 2) mask[k * 4 + 2] = 0;
+    });
+    // no trees where that bank came out steep
+    each(s.x, s.z, 1.15 * s.r + 18, (k) => {
+      if (Math.hypot(heights[k + 1] - heights[k - 1], heights[k + res] - heights[k - res]) > 1.4 * cell) mask[k * 4 + 2] = 0;
+    });
+  }
   // the peaks between the areas come last, clear of all of it
-  raisePeaks(land, all, [...SITES, SPIRE, { x: 0, z: 0, r: 26 }]);
+  raisePeaks(land, all, [...SITES, SPIRE, ...HOMES, { x: 0, z: 0, r: 26 }]);
   return all;
 }
 
@@ -206,6 +231,8 @@ export function openLand({ size, res, cell, min, max, sun, lake, roads, heights,
   const grid = (x) => clamp((x + size / 2) / cell, 0, res - 1);
   // flat across each triangle: (i, j), (i, j+1), (i+1, j) and (i+1, j+1), (i, j+1), (i+1, j)
   function height(x, z) {
+    // the rooms behind the doors stand far off the map, on floors of their own
+    if (x > FAR) return 0;
     const u = grid(x);
     const v = grid(z);
     const i = Math.min(res - 2, Math.floor(u));

@@ -67,7 +67,7 @@ function pier(f, k, z, fire) {
     if (!fire) return [0, 1, 2].forEach(() => candle(f, [jit(0.45), 2.34, jit(0.45)], 0.14 + 0.24 * r()));
     f.tube('iron', [[0, 2.33, 0], [0, 2.42, 0], [0, 2.46, 0], [0, 2.7, 0], [0, 2.86, 0]], [0.3, 0.26, 0.4, 0.6, 0.66], 16, { tone: 1.5 });
     for (let i = 0; i < 9; i++) f.stone('glow:ember', [jit(0.34), 2.88 + 0.12 * r(), jit(0.34)], [0.3, 0.22, 0.26], [r(), r() * 3, 0], { n: 2, rough: 0.3 });
-    f.mark('fire', [0, 2.94, 0], { size: 1.05, wild: true });
+    f.mark('fire', [0, 2.94, 0], { size: 0.95, wide: 0.56, wild: true });
   });
 }
 

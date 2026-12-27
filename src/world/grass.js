@@ -1,5 +1,6 @@
 // Tufts of dry grass poking through the snow: where they grow on the land, and drawn round the camera on the GPU
 import { SITES, SPIRE } from './sites.js';
+import { waysOf } from './ways.js';
 
 // how far from the camera tufts are drawn, and the spacing of the lattice they stand on
 export const GRASS = { reach: 45, spacing: 1.0 };
@@ -59,7 +60,7 @@ export function grassField(land, ready = null) {
   const SOFT = Math.tan((20 * Math.PI) / 180);
   // packed road beds stay bare: samples within 6.5 m of a road point
   const bare = new Uint8Array(res * res);
-  for (const road of land.roads ?? [])
+  for (const road of waysOf(land))
     for (const [x, z] of road.points)
       for (let j = Math.floor((z + half - 6.5) / cell); j <= Math.ceil((z + half + 6.5) / cell); j++)
         for (let i = Math.floor((x + half - 6.5) / cell); i <= Math.ceil((x + half + 6.5) / cell); i++)

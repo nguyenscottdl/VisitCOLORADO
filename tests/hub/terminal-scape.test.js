@@ -48,6 +48,7 @@ test('scape: the real tapes decode', async () => {
   ok(len('startUp') >= 14 && len('startUp') <= 18, `start-up ${len('startUp')} s`);
   ok(len('loop') >= 50 && len('loop') <= 56, `loop ${len('loop')} s`);
   ok(len('click') > 0 && len('click') < 1, `click ${len('click')} s`);
+  ok(len('door') > 3, `door ${len('door')} s`);
   ok(len('planet') >= 50 && len('planet') <= 58, `planet ${len('planet')} s`);
 });
 

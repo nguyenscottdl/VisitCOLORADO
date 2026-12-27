@@ -56,7 +56,7 @@ const lum = (d, i) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i *
 async function view(opts = {}) {
   await terminalCss();
   const spy = [];
-  const v = await openSingularity({ capture: true, fullscreen: (el) => spy.push(el), size: [320, 200], skySize: 32, intro: false, era: 3, bodiesBase: '/Assets/Space/', ...opts });
+  const v = await openSingularity({ capture: true, fullscreen: (el) => spy.push(el), size: [320, 200], skySize: 32, intro: false, tongue: ENGLISH, era: 3, bodiesBase: '/Assets/Space/', ...opts });
   return { v, spy };
 }
 async function shut(v) {
@@ -445,7 +445,9 @@ const meanLum = (s) => {
   for (let i = 0; i < s.w * s.h; i++) L += lum(s.data, i);
   return L / (s.w * s.h);
 };
-const visibleButtons = (v) => [...v.el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]') && getComputedStyle(b).visibility !== 'hidden');
+const visibleButtons = (v) => [...v.el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]') && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+// words that have all turned into English before
+const ENGLISH = { stays: 'english', text: (q) => q, knows: () => true, learn() {}, know() {} };
 const live = (v) => [...v.el.querySelectorAll('[aria-live]')].map((n) => n.textContent).join(' | ');
 
 test('descend: the button shows only resting on 3050 after the opening, and says offline without a server', async () => {
@@ -509,7 +511,7 @@ test('descend: pressing it dives in the ASCII look, hands over in the storm and 
     eq(a.el.querySelector('.term-compass').hidden, true, 'compass hidden');
     eq(getComputedStyle(a.el.querySelector('.term-compass')).display, 'none');
     eq(a.debug.button.hidden, true, 'button hidden');
-    ok(live(a).includes('Landed on Copper 9, Epitaph server. W A S D or the arrow keys walk, click to hold the mouse and look, hold the right button to look closer, M opens the map, 1 opens the wheel of lights and survival, H empties your hand, Escape pauses.'), live(a));
+    ok(live(a).includes('Landed on Copper 9, Epitaph server. W A S D or the arrow keys walk, click to hold the mouse and look, hold the right button to look closer, M opens the map, Tab opens the wheel of lights and survival, H empties your hand, Escape pauses.'), live(a));
     ok(live(a).includes('Weather: '), `the weather is told once: ${live(a)}`);
   } finally {
     await shut(a);
@@ -541,11 +543,10 @@ test('descend: Escape skips to the surface, then pauses; the menu goes back to o
 });
 
 test('descend: D presses it; arrows, zoom keys and the wheel do nothing below orbit', async () => {
-  const { v } = await below();
+  const { v } = await below({ world: growing({}) });
   try {
     ok(await until(() => !v.debug.button.hidden));
     ok(key(v.el, 'D').defaultPrevented, 'D is taken');
-    // the first press may wait for the ground's textures
     ok(await until(() => v.debug.mode === 'descent', 20000), v.debug.mode);
     const try3 = () => {
       const target = v.debug.state.target;
@@ -620,9 +621,11 @@ test('descend: Tab skips hidden buttons', async () => {
     await w.debug.descend();
     key(w.el, 'Escape');
     eq(w.debug.mode, 'surface');
+    w.debug.advance(16);
+    eq(visibleButtons(w).length, 0, 'none in the corners on the ground');
+    key(w.el, 'Escape');
     const can = visibleButtons(w);
-    eq(can.map((b) => b.className).join(), 'term-game__mix mono,term-game__close mono');
-    w.el.querySelector('.term-game__close').focus();
+    eq(can.map((b) => b.className.match(/__(\w+)/)[1]).join(), 'resume,mixer,words,orbit,leave');
     for (let i = 0; i < 6; i++) {
       const was = document.activeElement;
       key(was, 'Tab');
@@ -770,14 +773,64 @@ test('descend: pressed too soon, it dives at once and waits inside the storm unt
   }
 });
 
+// a store where ann's pod is down and she stands by the lantern row
+const annsStore = () => {
+  const kept = { 'vc-copper9': JSON.stringify({ ann: { x: 3, z: 9, yaw: 1, pitch: 0 } }), 'vc-copper9-pod': JSON.stringify({ ann: { x: 6, y: 0, z: 4, yaw: 0 } }) };
+  return { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+};
+test('descend: with your body down there already there is no dive: a boot screen loads the ground, then you wake', async () => {
+  const seen = {};
+  let go;
+  const world = growing(seen, 3, new Promise((r) => (go = r)));
+  let asked = null;
+  const { v } = await below({ world: { ...world, growTown: (T, r, o, rest) => ((asked = o), world.growTown(T, r, o, rest)) }, store: annsStore(), who: () => 'ann' });
+  try {
+    ok(await until(() => !v.debug.button.hidden), 'the button shows');
+    const pressed = v.debug.descend();
+    const text = () => v.debug.waking;
+    v.debug.descendAt(1);
+    ok(/銅九電機工業|Linux version/.test(text()) && !v.el.querySelector('.term-wake').hidden, text());
+    const s = v.debug.screen();
+    ok(s.data.every((c, i) => i % 4 === 3 || c < 12), 'black behind it');
+    ok(await until(() => asked && (v.debug.descendAt(7), v.debug.waiting) && /大地の準備を待っています/.test(text()), 9000), `loading: ${text()}`);
+    v.debug.descendAt(9);
+    ok(v.debug.waiting && /大地の準備を待っています/.test(text()) && !/制限なし\).*100%/.test(text()), text());
+    key(v.el, 'Escape');
+    eq(v.debug.mode, 'descent', 'nothing to skip to yet');
+    ok(asked.start.x === 3 && asked.start.z === 9, 'the ground is made ready from where you stand');
+    go();
+    await pressed;
+    eq(v.debug.mode, 'surface', 'the skip is kept');
+    ok(v.debug.again && Math.hypot(v.debug.walker.pos[0] - 3, v.debug.walker.pos[2] - 9) < 1.5, `${v.debug.walker.pos}`);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('descend: with reduced motion the boot screen stands still, then the ground is there', async () => {
+  const { v } = await below({ world: growing({}), store: annsStore(), who: () => 'ann', reduced: true });
+  try {
+    ok(await until(() => !v.debug.button.hidden), 'the button shows');
+    const pressed = v.debug.descend();
+    ok(/大地の準備を待っています/.test(v.debug.waking), 'all of it at once');
+    await pressed;
+    v.debug.descendAt(0.7);
+    eq(v.debug.mode, 'surface');
+    ok(v.el.querySelector('.term-wake').hidden, 'and gone');
+  } finally {
+    await shut(v);
+  }
+});
+
 test('descend: the sound goes dive, surface wind, then the drone again back in orbit', async () => {
   const ctx = new OfflineAudioContext(2, 44100, 44100);
   const { v } = await below({ audio: () => ({ AC: ctx, out: ctx.destination }) });
   try {
     ok(await until(() => v.debug.audio === 'on'), 'sound on');
     eq(v.debug.sound, 'orbit');
-    await v.debug.descend();
+    const down = v.debug.descend();
     ok(await until(() => v.debug.sound === 'dive'), `dive: ${v.debug.sound}`);
+    await down;
     key(v.el, 'Escape');
     ok(await until(() => v.debug.sound === 'surface'), `surface: ${v.debug.sound}`);
     upToOrbit(v);
@@ -1244,7 +1297,7 @@ test('surface: the readout shows the weather from the clock, only on the ground'
       const c = overWhite(getComputedStyle(o));
       ok(c >= 4.5, `${o.dataset.of} contrast ${c.toFixed(2)}`);
       const [r, g, b] = rgba(getComputedStyle(o).color);
-      ok(Math.max(r, g, b) - Math.min(r, g, b) < 30, `${o.dataset.of} is neutral: ${[r, g, b]}`);
+      ok(r > 200 && b >= r && b - r < 30 && getComputedStyle(o).getPropertyValue('--wire').trim(), `${o.dataset.of} is snowy like the wheel: ${[r, g, b]}`);
     }
     eq(v.debug.weather.name, weatherAt(1234, seedOf('Epitaph')).name);
     upToOrbit(v);
@@ -1552,6 +1605,63 @@ test("surface: the dev panel's sky row sets the electromagnetic weather", async 
   }
 });
 
+test('surface: by the last lorry before the Stacks their song plays once, and O in Tab tells whose it is', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const ctx = new OfflineAudioContext(2, 44100, 44100);
+  ctx.createMediaElementSource = () => ctx.createGain();
+  const songs = { load: (src) => src, makeAudio: () => Object.assign(new EventTarget(), { currentTime: 0, duration: 100, play: () => Promise.resolve(), pause() {}, removeAttribute() {}, load() {} }) };
+  const v = await onSurface({ world: await valleyWorld(), store, who: () => 'tester', audio: () => ({ AC: ctx, out: ctx.destination, music: ctx.destination, songs }) });
+  const note = v.el.querySelector('.term-song');
+  try {
+    ok(await until(() => v.debug.score?.voices.length === 1), 'the ambience plays');
+    v.debug.stand(105, -441, 0);
+    v.debug.advance(50);
+    ok(await until(() => v.debug.score.now, 15000), 'the song starts');
+    eq(v.debug.score.now.name, 'Dapper Cadaver');
+    eq(JSON.parse(kept['vc-copper9-days']).tester.heard.join(), 'stacks');
+    key(v.el, 'o', { code: 'KeyO' });
+    ok(note.hidden && !note.classList.contains('is-open'), 'nothing without Tab');
+    key(v.el, 'Tab', { code: 'Tab' });
+    v.debug.advance(50);
+    ok(!note.hidden && !note.classList.contains('is-open'), 'a note');
+    const [a, b] = [note.getBoundingClientRect(), v.el.getBoundingClientRect()];
+    ok(a.width < 50 && b.right - a.right < 40 && a.top - b.top < 40, `small, in the corner: ${a.width}, ${(b.right - a.right).toFixed(0)}, ${(a.top - b.top).toFixed(0)}`);
+    key(v.el, 'o', { code: 'KeyO' });
+    ok(note.classList.contains('is-open') && /Dapper Cadaver.*Valve Studio Orchestra/.test(note.textContent), note.textContent);
+    key(v.el, 'Tab', { code: 'Tab' });
+    v.debug.advance(50);
+    ok(note.hidden, 'shut with Tab');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the lift of the apartment house takes you up, and its doors and bell sound without a fault', async () => {
+  const { HIGH, LIFT } = await import('../../src/world/highplan.js');
+  const { SITES, siteToWorld } = await import('../../src/world/sites.js');
+  const v = await onSurface({ world: await valleyWorld() });
+  const faults = [];
+  const note = (e) => (e.preventDefault(), faults.push(e.message));
+  addEventListener('error', note);
+  try {
+    const s = SITES.find((q) => q.id === HIGH.site);
+    const [x, z] = siteToWorld(s, HIGH.x, HIGH.z);
+    const yaw = s.yaw + HIGH.turn;
+    const [a, b] = [LIFT.x, LIFT.z + 0.1];
+    v.debug.stand(x + a * Math.cos(yaw) + b * Math.sin(yaw), z - a * Math.sin(yaw) + b * Math.cos(yaw), yaw - Math.PI / 2);
+    v.debug.advance(300);
+    const foot = v.debug.walker.pos[1];
+    key(v.el, 'e', { code: 'KeyE' });
+    v.debug.advance(30000);
+    ok(v.debug.walker.pos[1] - foot > 2, `up ${(v.debug.walker.pos[1] - foot).toFixed(1)} m`);
+    eq(faults.join(), '');
+  } finally {
+    removeEventListener('error', note);
+    await shut(v);
+  }
+});
+
 test('surface: a while after landing the day and its weather cross the view', async () => {
   const v = await onSurface({ weatherClock: () => 1440 * 40 + 700 });
   try {
@@ -1565,41 +1675,41 @@ test('surface: a while after landing the day and its weather cross the view', as
   }
 });
 
-test('surface: M opens the map and shuts it; walking goes on; Escape shuts it without pausing', async () => {
+test('surface: M opens the gold map and shuts it; Escape shuts it without pausing', async () => {
   const [a, b, c] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js')]);
   const land = c.loadLand('/Assets/World/land/');
   const v = await onSurface({ reduced: true, world: { planTown: a.planTown, createClouds: b.createClouds, land, createTown: (T, r, o) => a.createTown(T, r, { ...o, kit: null }) } });
   try {
-    const map = () => v.el.querySelector('.term-map');
+    const map = () => v.el.querySelector('.term-gold');
+    const press = (k) => (key(v.el, k, { code: k === 'm' ? 'KeyM' : k }), v.debug.advance(32));
     ok(map()?.hidden, 'shut at first');
-    key(v.el, 'm');
+    press('m');
     ok(!map().hidden && !v.debug.paused, 'open, and not paused');
-    v.debug.advance(32);
-    ok(map().querySelector('.term-map__you').style.left, 'you are on it');
-    key(v.el, 'Escape');
+    ok(!map().querySelector('[data-id="you"]').hidden, 'you are on it');
+    press('Escape');
     ok(map().hidden && !v.debug.paused, 'Escape shuts it first');
-    key(v.el, 'm');
-    key(v.el, 'm');
+    press('m');
+    press('m');
     ok(map().hidden, 'M again shuts it');
-    key(v.el, 'm');
-    key(v.el, "'");
+    press('m');
+    press("'");
     ok(map().hidden && !v.el.querySelector('.term-dev').hidden, 'the dev panel takes its place');
-    key(v.el, 'Escape');
-    key(v.el, 'm');
+    press('Escape');
+    press('m');
     document.dispatchEvent(new Event('pointerlockchange'));
-    key(v.el, 'Escape');
+    press('Escape');
     ok(map().hidden && !v.debug.paused, 'one press that frees the mouse only shuts the map');
     await new Promise((go) => setTimeout(go, 350));
-    key(v.el, 'Escape');
+    press('Escape');
     ok(v.debug.paused, 'the next pauses');
-    key(v.el, 'm');
+    press('m');
     ok(!map().hidden && !v.debug.paused, 'M carries on with the map open');
   } finally {
     await shut(v);
   }
 });
 
-test('surface: the cold shows, freezing you wake by a real fire, and the map marks the fires', async () => {
+test('surface: the cold shows, and freezing you wake by a real fire', async () => {
   const [a, b, c] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js')]);
   const land = c.loadLand('/Assets/World/land/');
   const v = await onSurface({ world: { planTown: a.planTown, createClouds: b.createClouds, land, createTown: (T, r, o) => a.createTown(T, r, { ...o, kit: null }) } });
@@ -1609,13 +1719,15 @@ test('surface: the cold shows, freezing you wake by a real fire, and the map mar
     v.debug.advance(500);
     const [warm, use] = ['.term-hud', '.term-use'].map((q) => v.el.querySelector(q));
     eq(warm.querySelector('[data-of="warmth"]').dataset.state, 'warm');
-    ok(overWhite(getComputedStyle(use)) >= 4.5, 'readable');
+    // see-through, so a solid dark edge round its letters is what reads over snow
+    const edge = getComputedStyle(use).textShadow.match(/rgb\((\d+), (\d+), (\d+)\)/g) ?? [];
+    ok(edge.length >= 2 && edge.every((q) => q.match(/\d+/g).every((n) => +n < 50)), `readable: ${edge}`);
     keep.heat = 0.0001;
     const p0 = v.debug.walker.pos;
     hold(v, 'KeyW');
     v.debug.advance(4200);
     const boot = v.el.querySelector('.term-wake');
-    ok(!boot.hidden && /DAY 1/.test(boot.textContent) && /°C/.test(boot.textContent), `starting up: ${boot.textContent}`);
+    ok(!boot.hidden && /第1日|day 1/.test(v.debug.waking) && /°C|℃/.test(v.debug.waking), `starting up: ${v.debug.waking}`);
     v.debug.advance(3300);
     hold(v, 'KeyW', false);
     ok(boot.hidden, 'and done');
@@ -1623,13 +1735,8 @@ test('surface: the cold shows, freezing you wake by a real fire, and the map mar
     ok(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) > 20, `woke at ${p1.map((q) => q.toFixed(0))}`);
     ok(keep.lit().some((f) => Math.hypot(f.x - p1[0], f.z - p1[2]) < 9), 'by a fire');
     ok(keep.heat > 0.3, `${keep.heat}`);
-    const lit = keep.lit().length;
     ok(hold(v, 'KeyF').defaultPrevented, 'F is taken');
     ok(/3 sticks/.test(live(v)), live(v));
-    key(v.el, 'm', { code: 'KeyM' });
-    v.debug.advance(50);
-    eq(v.el.querySelectorAll('.term-map__fire').length, lit);
-    key(v.el, 'm', { code: 'KeyM' });
     const h = keep.heat;
     key(v.el, 'Escape');
     v.debug.advance(3000);
@@ -1716,6 +1823,59 @@ test('surface: the debug panel takes you to any place', async () => {
   }
 });
 
+test('surface: a place says its name only when the landing title has gone', async () => {
+  const v = await onSurface({ world: await valleyWorld() });
+  try {
+    const [line, title] = ['.term-arrive', '.term-game__place'].map((q) => v.el.querySelector(q));
+    key(v.el, "'");
+    [...v.el.querySelectorAll('[data-go]')].find((q) => q.dataset.go === 'chapel').click();
+    let [over, seen] = [0, 0];
+    for (let i = 0; i < 80; i++) {
+      v.debug.advance(100);
+      if (!/chapel/i.test(line.textContent) || !line.classList.contains('is-on')) continue;
+      seen++;
+      if (+title.style.opacity > 0.3) over++;
+    }
+    ok(seen > 25, `its name stood for ${seen} tenths`);
+    eq(over, 0, 'tenths under the title');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: a place is named in Japanese the first time only, then in English', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const v = await onSurface({ world: await valleyWorld(), store, who: () => 'ann', tongue: null });
+  try {
+    const line = v.el.querySelector('.term-arrive');
+    ok([...v.el.querySelectorAll('.term-bearing text')].some((t) => t.textContent === '北'), 'the compass too');
+    key(v.el, 'Escape');
+    ok(/再開/.test(v.el.querySelector('.term-pause').textContent), v.el.querySelector('.term-pause').textContent);
+    v.el.querySelector('.term-pause__words').click();
+    ok(/japanese/.test(kept['vc-copper9-words']), 'the choice is kept');
+    v.el.querySelector('.term-pause__words').click();
+    v.el.querySelector('.term-pause__resume').click();
+    key(v.el, "'");
+    // goes there, and tells the line's words and its Japanese
+    const go = (id, name) => {
+      [...v.el.querySelectorAll('[data-go]')].find((q) => q.dataset.go === id).click();
+      for (let i = 0; i < 150; i++) {
+        v.debug.advance(100);
+        if (name.test(line.textContent) && line.classList.contains('is-on')) return v.debug.named;
+      }
+      return 'never named';
+    };
+    v.debug.advance(8000);
+    eq(go('chapel', /chapel/i), '嶺雪寺');
+    eq(go('stacks', /stacks/i), '塔ヶ原');
+    eq(go('chapel', /chapel/i), '', 'the second time');
+    ok(/chapel/i.test(kept['vc-copper9-days']), 'kept for the next visit');
+  } finally {
+    await shut(v);
+  }
+});
+
 // the valley without its asset pack
 async function valleyWorld() {
   const [a, b, c] = await Promise.all([import('../../src/world/town.js'), import('../../src/world/clouds.js'), import('../../src/world/land.js')]);
@@ -1762,7 +1922,7 @@ test('surface: in the pod E lights the gold map, and E or Escape puts it out', a
     const s = v.debug.screen();
     let [n, r, b] = [0, 0, 0];
     for (let i = 0; i < s.data.length; i += 4) if (s.data[i] > 60) (n++, (r += s.data[i]), (b += s.data[i + 2]));
-    ok(n > 0.02 * s.w * s.h && r > 2.5 * b, `gold lines: ${n} px, red ${(r / n).toFixed(0)} blue ${(b / n).toFixed(0)}`);
+    ok(n > 0.02 * s.w * s.h && b >= 0.9 * r && b < 1.6 * r, `snowy lines: ${n} px, red ${(r / n).toFixed(0)} blue ${(b / n).toFixed(0)}`);
     ok(gold().querySelectorAll('.term-gold__name').length >= 8, 'the places are named');
     hold(v, 'KeyW');
     const at = [...v.debug.walker.pos];
@@ -1776,7 +1936,51 @@ test('surface: in the pod E lights the gold map, and E or Escape puts it out', a
   }
 });
 
-test('surface: 1 opens the wheel, the view stays put, and the lamp lights the ground', async () => {
+test('surface: the meteor shower comes on its night, clears the sky, and is kept as seen', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  let clock = 1440 * 7000 + 0.87 * 1440;
+  kept['vc-copper9-days'] = JSON.stringify({ ann: { first: 7000, shower: clock + 6 } });
+  const v = await onSurface({ reduced: true, world: await valleyWorld(), store, who: () => 'ann', weatherClock: () => clock });
+  let told = '';
+  const go = (s, by = 1) => { for (let i = 0; i < s; i += by) ((clock += by), v.debug.advance(1000 * by), (told += v.el.querySelector('.term-arrive').textContent + live(v))); };
+  const own = () => JSON.parse(kept['vc-copper9-days']).ann.shower;
+  try {
+    v.debug.stand(20, 40, 0);
+    eq(v.debug.shower, null, 'not yet');
+    go(20);
+    ok(v.debug.shower > 8, `${v.debug.shower} s in`);
+    ok(/meteor/i.test(told), 'told');
+    ok(v.debug.weather.fog < 0.25 && v.debug.weather.cloud < 0.3, JSON.stringify(v.debug.weather));
+    go(124, 4);
+    eq(v.debug.shower, null, 'over');
+    eq(own(), 0, 'never again');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the mixer opens from the pause menu, and you are still paused when it shuts', async () => {
+  const calls = [];
+  let open = false;
+  const v = await onSurface({ openMixer: (b) => (calls.push(b.className), (open = true)), mixerOpen: () => open });
+  try {
+    key(v.el, 'Escape');
+    const mix = v.el.querySelector('.term-pause__mixer');
+    eq(mix.getAttribute('aria-haspopup'), 'dialog');
+    mix.click();
+    eq(calls.join(), 'term-pause__mixer mono');
+    key(v.el, 'Escape');
+    key(v.el, 'Tab');
+    ok(v.debug.paused && v.el.querySelector('.term-wheel').hidden, 'keys are the mixer’s');
+    open = false;
+    ok(v.debug.paused, 'still paused');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: Tab opens the wheel, the view stays put, and the lamp lights the ground', async () => {
   const v = await onSurface({ world: await valleyWorld() });
   const glide = (y) => {
     const r = v.el.getBoundingClientRect();
@@ -1800,7 +2004,21 @@ test('surface: 1 opens the wheel, the view stays put, and the lamp lights the gr
     const { yaw, pitch } = v.debug.walker;
     const wheel = v.el.querySelector('.term-wheel');
     key(v.el, '1', { code: 'Digit1' });
+    ok(wheel.hidden, '1 does nothing now');
+    key(v.el, 'Tab', { code: 'Tab' });
     ok(!wheel.hidden, 'open');
+    key(v.el, 'Tab', { code: 'Tab', shiftKey: true });
+    ok(wheel.hidden, 'shut, running or not');
+    key(v.el, 'Tab', { code: 'Tab' });
+    const snowy = () => {
+      const { data, w, h } = v.debug.screen();
+      let [n, k] = [0, 0];
+      for (let y = Math.floor(0.24 * h); y < 0.76 * h; y += 2) for (let x = Math.floor(0.5 * w - 0.26 * h); x < 0.5 * w + 0.26 * h; x += 2, k++) if (data[4 * (y * w + x)] > 110 && data[4 * (y * w + x) + 2] > 0.95 * data[4 * (y * w + x)] && data[4 * (y * w + x) + 2] < 1.4 * data[4 * (y * w + x)]) n++;
+      return n / k;
+    };
+    const plain = snowy();
+    v.debug.advance(1200);
+    ok(plain < 0.01 && snowy() > 0.02, `the wheel in white wire: ${plain.toFixed(3)}, ${snowy().toFixed(3)}`);
     const press = () => ['pointerdown', 'pointerup'].forEach((q) => v.el.dispatchEvent(new PointerEvent(q, { pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true })));
     glide(-120);
     ok(!/lamp/i.test(wheel.textContent), 'gliding opens nothing');
@@ -1818,6 +2036,19 @@ test('surface: 1 opens the wheel, the view stays put, and the lamp lights the gr
     key(v.el, 'h', { code: 'KeyH' });
     v.debug.advance(1200);
     eq(v.debug.held.now.item, null, 'H puts it away');
+    // nine o'clock is the map, and the wrist stays up as it grows
+    key(v.el, 'Tab', { code: 'Tab' });
+    v.debug.advance(1000);
+    key(v.el, 'ArrowLeft', { code: 'ArrowLeft' });
+    key(v.el, 'Enter', { code: 'Enter' });
+    ok(wheel.hidden, 'taken');
+    v.debug.advance(300);
+    ok(v.el.querySelector('.term-gold').hidden && v.debug.wrist.up === 1 && v.debug.wrist.grow > 0, 'growing from the same wrist');
+    v.debug.advance(1500);
+    ok(!v.el.querySelector('.term-gold').hidden, 'the map is over all of it');
+    key(v.el, 'Tab', { code: 'Tab' });
+    v.debug.advance(1500);
+    ok(v.el.querySelector('.term-gold').hidden && !v.debug.wrist.open, 'and away');
   } finally {
     await shut(v);
   }
@@ -1827,9 +2058,13 @@ test('surface: R by a burning fire lets the night go by, and the day clock keeps
   const v = await onSurface({ world: await valleyWorld() });
   try {
     const [f] = v.debug.keep.lit();
-    v.debug.stand(f.x + 2.2, f.z, 0);
-    v.debug.advance(300);
     const use = () => v.el.querySelector('.term-use').textContent;
+    // round the fire, facing it, to where the ground is no higher than it
+    for (let k = 0; k < 16 && !/rest/.test(use()); k++) {
+      const a = (k * Math.PI) / 8;
+      v.debug.stand(f.x + 2 * Math.sin(a), f.z + 2 * Math.cos(a), a);
+      v.debug.advance(300);
+    }
     ok(/rest until (dawn|dusk)/.test(use()), use());
     const [was, until] = [v.debug.daylight, use().match(/dawn|dusk/)[0]];
     key(v.el, 'r', { code: 'KeyR' });
@@ -1837,6 +2072,38 @@ test('surface: R by a burning fire lets the night go by, and the day clock keeps
     const now = v.debug.daylight;
     ok(Math.abs(now - (until === 'dawn' ? 0.26 : 0.76)) < 0.02 && now !== was, `${was} to ${now}`);
   } finally {
+    await shut(v);
+  }
+});
+
+test('surface: with the mouse held, a click on the lift\'s lever sets it off, and one past it does not', async () => {
+  const world = await valleyWorld();
+  const { SITES, SHAFT, siteToWorld } = await import('../../src/world/sites.js');
+  const s = SITES.find((q) => q.id === SHAFT.site);
+  const v = await onSurface({ world });
+  const lock = fakeLock(v);
+  const r = v.el.getBoundingClientRect();
+  const click = () => {
+    const o = { pointerId: 3, pointerType: 'mouse', bubbles: true, cancelable: true, clientX: r.left + r.width * 0.6, clientY: r.top + r.height * 0.5 };
+    v.el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+    v.el.dispatchEvent(new PointerEvent('pointerup', o));
+  };
+  try {
+    const [x, z] = siteToWorld(s, SHAFT.x, SHAFT.z);
+    const feet = world.land.height(s.x, s.z) + SHAFT.floor;
+    click();
+    v.debug.stand(x, z, s.yaw + Math.PI / 2, feet);
+    v.debug.advance(100);
+    click();
+    ok(!v.debug.mine.lift.moving, 'nothing on that side');
+    v.debug.stand(x, z, s.yaw - Math.PI / 2, feet);
+    v.debug.advance(100);
+    ok(/pull the lever/.test(v.el.querySelector('.term-use').textContent), v.el.querySelector('.term-use').textContent);
+    click();
+    v.debug.advance(100);
+    ok(v.debug.mine.lift.moving, 'off it goes');
+  } finally {
+    lock.undo();
     await shut(v);
   }
 });
@@ -1897,6 +2164,109 @@ test('surface: E rides the mine lift down from the lake house into the cave, and
   }
 });
 
+test('surface: E at a cabin door takes you in, and out again where you stood, even after a reload', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const { DOORS, INSIDES } = await import('../../src/world/rooms.js');
+  const world = await valleyWorld();
+  const q = DOORS.find((d) => d.id === 'camp-3');
+  const tap = (v) => (hold(v, 'KeyE'), hold(v, 'KeyE', false));
+  const use = (v) => (v.debug.advance(100), v.el.querySelector('.term-use'));
+  const spot = [q.out.x + 0.3 * Math.cos(q.out.yaw), q.out.z - 0.3 * Math.sin(q.out.yaw)];
+  let v = await onSurface({ world, store, who: () => 'tester' });
+  try {
+    v.debug.stand(...spot, q.out.yaw + Math.PI);
+    ok(/go into/.test(use(v).textContent), use(v).textContent);
+    const [sx, , sz] = v.debug.walker.pos;
+    tap(v);
+    v.debug.advance(450);
+    ok(v.debug.doors.dark > 0.99, `black: ${v.debug.doors.dark}`);
+    v.debug.advance(1600);
+    eq(v.debug.doors.room?.id, 'camp-3');
+    ok(v.debug.doors.dark === 0 && v.debug.walker.pos[0] > 3000, 'inside');
+    const o = v.debug.doors.outside();
+    ok(Math.hypot(o.x - sx, o.z - sz) < 0.05, 'the map still has you at the door');
+    window.dispatchEvent(new Event('pagehide'));
+    await shut(v);
+    v = await onSurface({ world, store, who: () => 'tester' });
+    eq(v.debug.doors.room?.id, 'camp-3', 'you wake in the room');
+    v.debug.stand(q.x + INSIDES[q.inside].door, q.z + INSIDES[q.inside].d / 2 - 0.7, Math.PI);
+    ok(/outside/.test(use(v).textContent), use(v).textContent);
+    tap(v);
+    v.debug.advance(2500);
+    const p = v.debug.walker;
+    ok(Math.hypot(p.pos[0] - sx, p.pos[2] - sz) < 0.1, `out at ${p.pos}, not ${[sx, sz]}`);
+    ok(Math.cos(p.yaw - q.out.yaw) > 0.99, 'facing away from the door');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the computer by the cathedral gives you the map of the caves', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const { TERMINAL } = await import('../../src/world/forecourt.js');
+  const v = await onSurface({ reduced: true, world: await valleyWorld(), store, who: () => 'tester' });
+  const tap = (code) => (hold(v, code), hold(v, code, false));
+  try {
+    v.debug.mine.enter({ x: 0, z: 40, yaw: Math.PI, pitch: 0 });
+    v.debug.advance(100);
+    key(v.el, 'm', { code: 'KeyM' });
+    ok(/no map/i.test(live(v)), live(v));
+    v.debug.stand(TERMINAL.x - 0.4, TERMINAL.z - 1.3, Math.PI + 0.3);
+    v.debug.advance(100);
+    const use = v.el.querySelector('.term-use');
+    ok(!use.hidden && /map/i.test(use.textContent), use.textContent);
+    tap('KeyE');
+    v.debug.advance(200);
+    ok(/cave/i.test(live(v)), live(v));
+    key(v.el, 'm', { code: 'KeyM' });
+    v.debug.advance(2500);
+    const gold = v.el.querySelector('.term-gold');
+    ok(!gold.hidden && [...gold.querySelectorAll('.term-gold__name')].some((n) => !n.hidden && /cathedral/i.test(n.textContent)), 'over the whole view');
+    key(v.el, 'm', { code: 'KeyM' });
+    v.debug.advance(1500);
+    ok(gold.hidden);
+    ok(JSON.parse(kept['vc-copper9-days']).tester.chart);
+  } finally {
+    await shut(v);
+  }
+});
+
+test('surface: the computer under the manor gives you the manor’s own map', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const { DESK } = await import('../../src/world/manorplan.js');
+  const v = await onSurface({ reduced: true, world: await valleyWorld(), store, who: () => 'tester' });
+  const tap = (code) => (hold(v, code), hold(v, code, false));
+  try {
+    v.debug.mine.enter({ manor: true, x: 0, z: 24, yaw: 0, pitch: 0, feet: 1.2 });
+    v.debug.advance(100);
+    key(v.el, 'm', { code: 'KeyM' });
+    ok(/no map/i.test(live(v)), live(v));
+    v.debug.mine.enter({ manor: true, x: DESK.x, z: DESK.z + 1.2, yaw: 0, pitch: 0, feet: 0 });
+    v.debug.advance(100);
+    const use = v.el.querySelector('.term-use');
+    ok(!use.hidden && /map of the manor/i.test(use.textContent), use.textContent);
+    tap('KeyE');
+    v.debug.advance(200);
+    ok(/manor/i.test(live(v)), live(v));
+    v.debug.mine.enter({ manor: true, x: 0, z: 24, yaw: 0, pitch: 0, feet: 1.2 });
+    v.debug.advance(100);
+    key(v.el, 'm', { code: 'KeyM' });
+    v.debug.advance(2500);
+    const gold = v.el.querySelector('.term-gold');
+    ok(!gold.hidden && [...gold.querySelectorAll('.term-gold__name')].some((n) => !n.hidden && /throne/i.test(n.textContent)), 'over the whole view');
+    ok(/manor/i.test(gold.querySelector('.term-gold__head').textContent));
+    key(v.el, 'm', { code: 'KeyM' });
+    v.debug.advance(1500);
+    const day = JSON.parse(kept['vc-copper9-days']).tester;
+    ok(day.plan && !day.chart, 'the manor’s, not the caves’');
+  } finally {
+    await shut(v);
+  }
+});
+
 test('surface: the lab lift goes down to its own tunnel, and riding up is kept as the lab', async () => {
   const kept = {};
   const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
@@ -1926,6 +2296,61 @@ test('surface: the lab lift goes down to its own tunnel, and riding up is kept a
     ok(!p.below && Math.hypot(p.x - x, p.z - z) < 1.5, JSON.stringify(p));
     ok(/lab/i.test(live(v)), live(v));
     ok(Math.hypot(v.debug.walker.pos[0] - x, v.debug.walker.pos[2] - z) < 1.5, 'out at the lab');
+  } finally {
+    await shut(v);
+  }
+});
+
+test('manor: in by the small door, a teleport to the throne, warm air, and you wake there', async () => {
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, s) => void (kept[k] = s) };
+  const world = await valleyWorld();
+  const mean = (v) => {
+    const { data } = v.debug.screen();
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) n += data[i] + data[i + 1] + data[i + 2];
+    return n / (data.length * 0.75);
+  };
+  // the manor is made in the meantime
+  const until = async (v, done) => {
+    for (let i = 0; i < 400 && !done(); i++) (v.debug.advance(100), await new Promise((go) => setTimeout(go, 100)));
+    v.debug.advance(1500);
+  };
+  let v = await onSurface({ world, store, who: () => 'tester' });
+  try {
+    const use = v.el.querySelector('.term-use');
+    v.debug.stand(2.62, -557.6, 0);
+    v.debug.advance(100);
+    ok(!use.hidden && /open the small door/.test(use.textContent), use.textContent);
+    hold(v, 'KeyE');
+    hold(v, 'KeyE', false);
+    await until(v, () => v.debug.mine.where === 'tunnel');
+    eq(v.debug.mine.where, 'tunnel');
+    ok(mean(v) > 1.2, `the tunnel is drawn: ${mean(v).toFixed(1)}`);
+    ok(!/tunnel/i.test(v.el.querySelector('.term-arrive').textContent), v.el.querySelector('.term-arrive').textContent);
+    key(v.el, 'm', { code: 'KeyM' });
+    ok(/no map/i.test(live(v)), live(v));
+    key(v.el, "'");
+    v.el.querySelector('[data-go="manor-throne"]').click();
+    key(v.el, "'");
+    await until(v, () => v.debug.mine.where === 'manor');
+    eq(v.debug.mine.where, 'manor');
+    ok(mean(v) > 1.2, `the throne room is drawn: ${mean(v).toFixed(1)}`);
+    ok(!/throne/i.test(v.el.querySelector('.term-arrive').textContent), v.el.querySelector('.term-arrive').textContent);
+    ok(/throne/i.test(live(v)), live(v));
+    const air = v.el.querySelector('.term-hud').textContent.match(/(-?\d+)\s*°/);
+    ok(air && +air[1] > 10, `warm: ${v.el.querySelector('.term-hud').textContent}`);
+    window.dispatchEvent(new Event('pagehide'));
+  } finally {
+    await shut(v);
+  }
+  const p = JSON.parse(kept['vc-copper9']).tester;
+  ok(p.manor && p.feet > 1, JSON.stringify(p));
+  v = await onSurface({ world, store, who: () => 'tester' });
+  try {
+    eq(v.debug.mine.where, 'manor');
+    ok(Math.hypot(v.debug.walker.pos[0] - p.x, v.debug.walker.pos[2] - p.z) < 0.5, `woke at ${v.debug.walker.pos}`);
+    ok(mean(v) > 5, `drawn as you wake: ${mean(v).toFixed(1)}`);
   } finally {
     await shut(v);
   }

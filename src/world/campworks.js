@@ -1,11 +1,13 @@
 // What weather has done to the camp: its sign torn in two, canvas canopies in rags on their poles, old canoes left where they were last carried
 
 import { drift, chain } from './works.js';
+import { NAMES } from './kanji.js';
+import { plaque } from './street.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 
-// the camp's sign: one post snapped, half its board swinging from the other, the rest lying in the snow
-export function ruinedSign(f, x, z, turn, { w = 5.4, h = 0.95, y = 3.3 } = {}) {
+// the camp's sign: one post snapped, half its slab swinging from the other, the rest lying in the snow
+export function ruinedSign(f, x, z, turn, { w = 5.6, h = 1.3, y = 3.3 } = {}) {
   const { r, jit } = f;
   f.within([x, 0, z], [0, turn, 0], () => {
     const P = w / 2 + 0.45;
@@ -19,21 +21,11 @@ export function ruinedSign(f, x, z, turn, { w = 5.4, h = 0.95, y = 3.3 } = {}) {
     f.tube('bark', [[P + 0.5, 0.16, 0.7], [P + 0.2, 0.2, 2], [P - 0.5, 0.14, 3.3]], [0.13, 0.125, 0.11], 10, { rough: 0.18, tone: 0.8 });
     // the beam, down at one end
     f.tube('bark', [at(y + 0.75), [-0.6, y * 0.62, 0.05], [P * 0.72, 0.2, 0.6]], [0.1, 0.1, 0.09], 9, { rough: 0.18, tone: 0.8 });
-    // part [a, b] of its boards, 0..1 along them, each row broken off at its own length
-    const board = (a, b, rows) => {
-      const mid = (a + b) / 2 - 0.5;
-      const long = [a, b].map((v) => (v - 0.5 - mid) * w);
-      rows.forEach((on, i) => {
-        const v = h / 2 - (i + 0.5) * (h / 4);
-        if (on) f.plank('wood', [long[0] + (a ? 0.5 * r() : 0), v, 0], [long[1] - (b < 1 ? 0.5 * r() : 0), v + jit(0.03), 0], h / 4 - 0.02, 0.055, { n: [0, 0, 1], bevel: 0.012, snapA: a ? 0.5 : 0, snapB: b < 1 ? 0.5 : 0.1, tone: 0.6 + 0.15 * r() });
-      });
-      f.plank('iron', [a ? long[1] - 0.3 : long[0] + 0.3, -h / 2 + 0.05, 0.036], [a ? long[1] - 0.3 : long[0] + 0.3, h / 2 + 0.06, 0.036], 0.06, 0.012, { n: [0, 0, 1], tone: 1.3 });
-      f.mark('camp', [0, 0, 0.034], { w: (b - a) * w, h, part: [a, b], long: w });
-    };
-    f.within([-P + 1.05, y - 0.75, -0.3], [0.1, 0.06, -1.02], () => board(0, 0.5, [1, 1, 1, 0]));
-    chain(f, at(y + 0.6), [-P + 0.55, y + 0.24, -0.3], 0.045);
-    f.within([1.35, 0.17, 1.3], [-1.3, 0.34, 0.05], () => board(0.5, 1, [0, 1, 1, 1]));
-    for (let i = 0; i < 6; i++) f.plank('wood', [jit(2.2), 0.05, 1 + jit(1.2)], [jit(2.2), 0.1 + 0.2 * r(), 1.2 + jit(1.4)], 0.14, 0.03, { n: [0, 1, 0], snapA: 0.4, snapB: 0.5, tone: 0.8 });
+    const board = (a, b) => plaque(f, NAMES.camp, (b - a) * w, h, { part: [a, b] });
+    f.within([-P + 1.42, y - 0.95, -0.3], [0.1, 0.06, -0.55], () => board(0, 0.5));
+    chain(f, at(y + 0.6), [-P + 0.62, y + 0.24, -0.3], 0.045);
+    f.within([1.35, 0.34, 1.3], [-1.12, 0.34, 0.05], () => board(0.5, 1));
+    for (let i = 0; i < 6; i++) f.plank('wood', [jit(2.2), -0.03, 1 + jit(1.2)], [jit(2.2), 0.02 + 0.16 * r(), 1.2 + jit(1.4)], 0.14, 0.03, { n: [0, 1, 0], snapA: 0.4, snapB: 0.5, tone: 0.8 });
     // its lamp hanging by its wire, dead
     f.tube('iron', [at(y + 0.85), [-P + 0.2, y + 0.9, 0.3], [-P + 0.35, y + 0.2, 0.42], [-P + 0.3, y - 0.5, 0.4]], 0.014, 5, { cap: false });
     f.within([-P + 0.3, y - 0.5, 0.4], [0.5, 0, 0.6], () => f.tube('iron', [[0, 0.04, 0], [0, 0, 0], [0, -0.09, 0], [0, -0.1, 0]], [0.03, 0.07, 0.17, 0.175], 14, { cap: false }));
@@ -91,7 +83,8 @@ export function canopy(f, x, z, turn, { w = 4.4, d = 3.4, hs = [2.4, 2.3, 2.2, 2
     // strips still hanging off the torn edge
     for (let i = 0; i < 9; i++) {
       const u = 0.14 + 0.72 * r();
-      const v = Math.max(0.3, 1 - tear * (0.35 + 0.65 * Math.abs(Math.sin(u * 7 + seed)) ** 2) - 0.03);
+      let v = Math.max(0.3, 1 - tear * (0.35 + 0.65 * Math.abs(Math.sin(u * 7 + seed)) ** 2) - 0.03);
+      while (v > 0.05 && torn(u, v)) v -= 0.02;
       const [a, b, c] = cloth(u, v);
       const [l, wide] = [0.3 + 0.8 * r(), 0.07 + 0.12 * r()];
       for (const flip of [false, true]) f.sheet('cloth', (p, q) => [a + (p - 0.5) * wide * (1 - 0.6 * q), Math.max(0.04, b - l * q), c + 0.1 * Math.sin(q * 3 + i) + 0.02 * p], 2, 6, { w: 0.2, d: l, tone, flip });

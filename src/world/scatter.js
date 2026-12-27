@@ -1,12 +1,11 @@
 // Small things over the land: boulders at the feet of the cliffs, stones, stumps, fallen logs, birch stubs, red twigs, dry shrubs and brush
 
 import { createForge } from './forge.js';
-import { geometryOf } from './geometry.js';
 import { fallen } from './relics.js';
 import { drift } from './works.js';
 import { cellRandom, noiseAt, roadsNear, planForest } from './forest.js';
 import { planScenery } from './scenery.js';
-import { inSite } from './sites.js';
+import { inSite, inTown } from './sites.js';
 
 export const KINDS = ['crag', 'ledge', 'stones', 'stump', 'fallen', 'stub', 'twigs', 'shrub', 'brush'];
 const CELL = 6;
@@ -14,6 +13,8 @@ const AREA = { x: 640, zMin: -760, zMax: 400 };
 const GRID = 16;
 // how far each kind is drawn, and up to where in full
 const REACH = { crag: [280, 62], ledge: [280, 62], stones: [80, 0], stump: [110, 0], fallen: [130, 0], stub: [130, 0], twigs: [75, 0], shrub: [75, 0], brush: [85, 0] };
+// how far a rock's foot reaches at size 1
+const FOOT = { crag: 0.62, ledge: 0.92 };
 const TAU = Math.PI * 2;
 const sm = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -33,12 +34,15 @@ export function planScatter(land, { seed = 3050 } = {}) {
   const trunks = planForest(land);
   const wood = (x, z) => maskBytes[(Math.round((z + half) * k) * res + Math.round((x + half) * k)) * 4 + 2] / 255;
   const add = (kind, x, z, yaw, s, sink = 0) => {
-    if (onRoad(x, z) || inSite(x, z, 1.5) || Math.hypot(x, z) < 28 || !scenery.clear(x, z, 0.5 + s * 0.5)) return;
+    if (onRoad(x, z) || inSite(x, z, 1.5) || inTown(x, z, 1.5 + 1.2 * s) || Math.hypot(x, z) < 28 || !scenery.clear(x, z, 0.5 + s * 0.5)) return;
     if (lake && Math.hypot(x - lake.x, z - lake.z) < lake.r + 0.3) return;
     if (trunks.near(x, z, 0.35 + 0.45 * s).length) return;
     const lean = land.slope(x, z);
     if (lean > (s > 2 ? 0.62 : 0.88)) return;
-    out.push(x, land.height(x, z) - (sink + (sink ? 0.34 * lean : 0)) * s, z, yaw, s, KINDS.indexOf(kind), Math.floor(yaw * 977) % 3);
+    // a rock goes in as deep as its foot needs on the side where the ground falls away
+    let y = land.height(x, z);
+    if (sink) for (let q = 0; q < 48; q++) { const e = FOOT[kind] * s * [0.7, 1.05, 1.35, 1.6][q % 4]; y = Math.min(y, land.height(x + e * Math.cos(q * 0.262), z + e * Math.sin(q * 0.262))); }
+    out.push(x, y - sink * s, z, yaw, s, KINDS.indexOf(kind), Math.floor(yaw * 977) % 3);
   };
   const [i0, i1] = [Math.max(-half + 40, -AREA.x), Math.min(half - 40, AREA.x)];
   for (let z0 = Math.max(-half + 40, AREA.zMin); z0 < Math.min(half - 40, AREA.zMax); z0 += CELL)
@@ -60,13 +64,13 @@ export function planScatter(land, { seed = 3050 } = {}) {
       const rocky = 0.6 * foot * sm(0.35, 0.65, heap) + 0.05 * sm(0.25, 0.6, s) + 0.012 + (shore < 12 ? 0.45 * sm(0.4, 0.6, noiseAt(x, z, 17, seed + 9)) : 0);
       if (what < rocky) {
         const m = shore < 12 ? 0.6 + 1.2 * big ** 2 : 0.7 + (1.1 + 3.4 * foot) * big ** 2.2;
-        if (a < 0.24 && m > 1) add('ledge', x, z, turn, m, 0.1);
-        else add('crag', x, z, turn, m, 0.08);
+        if (a < 0.24 && m > 1) add('ledge', x, z, turn, m, 0.13);
+        else add('crag', x, z, turn, m, 0.29);
         const n = Math.floor(3.4 * b);
         for (let q = 0; q < n; q++) {
           const t = turn + 2.1 * q + c;
           const d = m * (0.75 + 0.35 * a) + 0.4 * q;
-          add('crag', x + d * Math.cos(t), z + d * Math.sin(t), t * 1.7, m * (0.32 + 0.16 * ((q * 0.37 + c) % 1)), 0.06);
+          add('crag', x + d * Math.cos(t), z + d * Math.sin(t), t * 1.7, m * (0.32 + 0.16 * ((q * 0.37 + c) % 1)), 0.23);
         }
         if (c < 0.6) add('stones', x - m * Math.cos(turn), z - m * Math.sin(turn), turn, 0.9 + 0.7 * c, 0);
         continue;
@@ -107,10 +111,10 @@ function scatterFrom(data) {
   const n = data.length / 7;
   // what a body cannot walk through, by 8 m cell
   const cells = new Map();
-  const wall = (x, z, r) => {
+  const wall = (x, z, r, of = -1) => {
     const key = `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
     if (!cells.has(key)) cells.set(key, []);
-    cells.get(key).push({ x, z, r });
+    cells.get(key).push({ x, z, r, of });
   };
   const tally = new Array(KINDS.length).fill(0);
   for (let i = 0; i < n; i++) {
@@ -120,18 +124,21 @@ function scatterFrom(data) {
     if ((name === 'crag' || name === 'ledge') && s > 0.7) wall(x, z, s * (name === 'ledge' ? 0.52 : 0.42));
     else if (name === 'stump') wall(x, z, 0.3 * s);
     else if (name === 'stub') wall(x, z, 0.16 * s);
-    else if (name === 'fallen') for (let q = -2.6; q <= 2.7; q += 0.65) wall(x + q * s * Math.cos(yaw), z - q * s * Math.sin(yaw), 0.3 * s);
+    else if (name === 'fallen') for (let q = -2.6; q <= 2.7; q += 0.65) wall(x + q * s * Math.cos(yaw), z - q * s * Math.sin(yaw), 0.3 * s, i);
   }
+  // what has been taken for its wood
+  const gone = new Set();
   return {
     data,
+    gone,
     count: (kind) => tally[KINDS.indexOf(kind)],
     each(fn) {
-      for (let i = 0; i < n; i++) fn({ x: data[i * 7], y: data[i * 7 + 1], z: data[i * 7 + 2], yaw: data[i * 7 + 3], size: data[i * 7 + 4], kind: KINDS[data[i * 7 + 5]] });
+      for (let i = 0; i < n; i++) fn({ x: data[i * 7], y: data[i * 7 + 1], z: data[i * 7 + 2], yaw: data[i * 7 + 3], size: data[i * 7 + 4], kind: KINDS[data[i * 7 + 5]] }, i);
     },
     near(x, z, r) {
       const hit = [];
       for (let j = Math.floor((z - r - 3) / 8); j <= Math.floor((z + r + 3) / 8); j++)
-        for (let i = Math.floor((x - r - 3) / 8); i <= Math.floor((x + r + 3) / 8); i++) for (const q of cells.get(`${i},${j}`) ?? []) if (Math.hypot(q.x - x, q.z - z) < q.r + r) hit.push(q);
+        for (let i = Math.floor((x - r - 3) / 8); i <= Math.floor((x + r + 3) / 8); i++) for (const q of cells.get(`${i},${j}`) ?? []) if (Math.hypot(q.x - x, q.z - z) < q.r + r && !gone.has(q.of)) hit.push(q);
       return hit;
     },
   };
@@ -264,9 +271,8 @@ export function createScatter(THREE, plan, { stuff, seed = 3050, shapes = null }
   const sets = [];
   KINDS.forEach((name, kind) => {
     for (const { shape, lod, from, to, forge, parts: ready } of shapes?.[kind] ?? scatterShape(THREE, kind, seed)) {
-        const pieces = ready ? ready.map((p) => ({ kind: p.kind, geometry: geometryOf(THREE, p) })) : forge.build();
-        const parts = pieces.map(({ kind: made, geometry }) => {
-          const mesh = new THREE.InstancedMesh(geometry, stuff.mats[made], 64);
+        const parts = stuff.fewer(ready ?? forge.build()).map(({ material, geometry }) => {
+          const mesh = new THREE.InstancedMesh(geometry, material, 64);
           mesh.count = 0;
           mesh.frustumCulled = false;
           mesh.castShadow = lod === 1 && !['stones', 'twigs', 'shrub'].includes(name);
@@ -317,6 +323,7 @@ export function createScatter(THREE, plan, { stuff, seed = 3050, shapes = null }
     for (let i = Math.floor((px - most) / GRID); i <= Math.floor((px + most) / GRID); i++)
       for (let j = Math.floor((pz - most) / GRID); j <= Math.floor((pz + most) / GRID); j++)
         for (const t of cells.get(i * 4096 + j) ?? []) {
+          if (plan.gone?.has(t)) continue;
           const o = t * 7;
           const d = Math.hypot(data[o] - px, data[o + 2] - pz);
           for (const s of bySort[data[o + 5]][data[o + 6]]) if (d >= s.from && d < s.to * Math.min(1, 0.45 + 0.3 * data[o + 4])) s.list.push(o);
@@ -332,6 +339,12 @@ export function createScatter(THREE, plan, { stuff, seed = 3050, shapes = null }
     group,
     get stats() {
       return { drawn: sets.reduce((a, s) => a + s.list.length, 0), seen: sets.reduce((a, s) => a + s.seen, 0), tris: sets.reduce((a, s) => a + s.list.length * s.tris, 0), things: n };
+    },
+    // takes thing i away, or has it lie there again
+    hide(i, gone = true) {
+      if (gone) plan.gone.add(i);
+      else plan.gone.delete(i);
+      last = [Infinity, Infinity];
     },
     // refills once the camera has moved a few steps, and sorts by what is in view once it has turned; look { yaw, half } is the way it goes
     update(pos, look = null) {

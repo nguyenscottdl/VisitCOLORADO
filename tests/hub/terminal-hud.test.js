@@ -1,13 +1,23 @@
 import { test, ok, eq } from './run.js';
 import { createHud } from '../../src/terminal/hud.js';
+import { createSway } from '../../src/terminal/sway.js';
 import { createStamina, STAMINA } from '../../src/world/stamina.js';
 import { stops } from '../../src/terminal/stops.js';
 import { createWalker } from '../../src/world/walk.js';
 import { loadLand } from '../../src/world/land.js';
 import { SITES } from '../../src/world/sites.js';
 import { WEATHERS } from '../../src/world/weather.js';
-import { canDraw, dotsOf, scrambled, settledBy, inLines, createDotLine } from '../../src/terminal/dots.js';
+import { canDraw, dotsOf, scrambled, settledBy, inLines, createDotLine, spelled, SPELL } from '../../src/terminal/dots.js';
+import { inJapanese } from '../../src/terminal/placenames.js';
 
+let css = null;
+// the page's own styles, in the page's own order
+const terminalCss = () =>
+  (css ??= Promise.all(['base', 'terminal'].map((name) => new Promise((res) => {
+    const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `../../src/styles/${name}.css` });
+    l.onload = l.onerror = res;
+    document.head.append(l);
+  }))));
 const sky = { ...WEATHERS[0], temp: -42.4, wind: 13.6, snow: 0.5, dir: 0 };
 const now = (more = {}) => ({ heat: 1, word: 'warm', feels: -51, wood: 0, stamina: 1, winded: false, weather: sky, yaw: 0, offer: false, ...more });
 
@@ -32,6 +42,81 @@ test('hud: circles fill with warmth and breath, and tell the sky', () => {
   h.hide();
   ok(h.el.hidden);
   h.el.remove();
+});
+
+test('hud: the compass turns with you, its middle showing, all of it with Tab', async () => {
+  await terminalCss();
+  const h = createHud(document);
+  const game = Object.assign(document.createElement('div'), { className: 'term-game term-game--below' });
+  game.style.cssText = 'position:relative;width:1024px;height:768px;transition:none';
+  game.append(h.el);
+  document.body.append(game);
+  const band = h.el.querySelector('.term-bearing');
+  const box = () => band.getBoundingClientRect();
+  // what stands at the middle, and the letters inside what shows
+  const letters = (share) => [...band.querySelectorAll('text')].filter((t) => { const r = t.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - (box().left + box().right) / 2) < (box().width / 2) * share; }).map((t) => t.textContent);
+  for (const [yaw, name] of [[0, 'N'], [-Math.PI / 2, 'E'], [Math.PI, 'S'], [Math.PI / 2, 'W'], [-Math.PI / 4 - 4 * Math.PI, 'NE']]) {
+    h.update(now({ yaw }));
+    eq(letters(0.1).join(), name, `facing ${name}`);
+  }
+  band.style.transition = 'none';
+  const cut = () => getComputedStyle(band).clipPath;
+  const shut = cut();
+  ok(/3\d%/.test(shut), `only the middle: ${shut}`);
+  h.update(now({ tabbed: true }));
+  ok(cut() !== shut && !/3\d%/.test(cut()), `all of it: ${cut()}`);
+  ok(letters(1).length >= 3, letters(1).join());
+  // the pod is marked where it lies
+  h.update(now({ yaw: 0, home: Math.PI / 6 }));
+  const pod = band.querySelector('.term-bearing__home').getBoundingClientRect();
+  ok(pod.left > (box().left + box().right) / 2 + 40, 'the pod to the right');
+  game.remove();
+});
+
+test('hud: every colour on the ground is a snowy white or grey, but for warnings', async () => {
+  await terminalCss();
+  const h = createHud(document);
+  const game = Object.assign(document.createElement('div'), { className: 'term-game term-game--below' });
+  game.append(h.el);
+  document.body.append(game);
+  h.update(now({ offer: true }));
+  const plain = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return Math.max(r, g, b) - Math.min(r, g, b) < 26; };
+  for (const e of h.el.querySelectorAll('*')) {
+    const s = getComputedStyle(e);
+    for (const k of ['color', 'borderTopColor', 'stroke', 'fill', 'backgroundColor']) if (/^rgb/.test(s[k])) ok(plain(s[k]), `${e.className.baseVal ?? e.className} ${k} ${s[k]}`);
+  }
+  game.remove();
+});
+
+test('hud: it bobs with the camera as you walk, trails a turn, and comes to rest', () => {
+  const el = document.createElement('div');
+  const go = (still) => {
+    const sway = createSway({ still, els: [el] });
+    const walker = createWalker({});
+    const seen = [];
+    for (let i = 0; i < 240; i++) {
+      walker.step(1 / 60, { fwd: 1 });
+      const [x, y] = sway.step(1 / 60, walker.pose, 1000);
+      if (i > 60) seen.push([walker.pose.bob, x, y, walker.pose.swing?.side]);
+    }
+    return { sway, walker, seen };
+  };
+  const { sway, walker, seen } = go(false);
+  const low = seen.reduce((a, b) => (b[2] < a[2] ? b : a));
+  const deep = Math.min(...seen.map((s) => s[0]));
+  ok(low[2] < -0.001 && low[2] > -0.004 && low[0] < 0.8 * deep, `lowest as the foot lands: ${low}, ${deep}`);
+  const side = seen.map((s) => s[1]);
+  ok(Math.max(...side) > 0.0003 && Math.min(...side) < -0.0003 && Math.max(...side.map(Math.abs)) < 0.0015, 'a little from foot to foot');
+  ok(/px/.test(el.style.translate), `the circles move: ${el.style.translate}`);
+  for (let i = 0; i < 90; i++) (walker.step(1 / 60, {}), sway.step(1 / 60, walker.pose, 1000));
+  ok(Math.hypot(...sway.now) < 1e-3, `at rest: ${sway.now}`);
+  for (let i = 0; i < 12; i++) (walker.look(14, 0), sway.step(1 / 60, walker.pose, 1000));
+  ok(sway.now[0] < -0.0008 && sway.now[0] > -0.0045, `turning right it trails left: ${sway.now}`);
+  ok(go(true).seen.every((s) => s[1] === 0 && s[2] === 0), 'never with reduced motion');
+});
+
+test('hud: no small map in the corner', () => {
+  ok(!createHud(document).el.querySelector('canvas'));
 });
 
 test('hud: warmth is a thermometer that fills, stamina a droplet', () => {
@@ -72,6 +157,40 @@ test('names: odd characters run, then the name settles letter by letter', () => 
   a.at(9000);
   ok(!a.el.classList.contains('is-on'));
   for (const l of [a, b]) l.el.remove();
+});
+
+test('names: every place, room and tunnel has a Japanese name that can be drawn', async () => {
+  const [{ SITES }, { HOMES }, { DOORS }, { ENDS }] = await Promise.all(['world/sites', 'world/homes', 'world/rooms', 'terminal/mine'].map((f) => import(`../../src/${f}.js`)));
+  const all = [...SITES, ...HOMES, ...HOMES.flatMap((h) => h.houses ?? []), ...DOORS].map((q) => q.name).filter(Boolean);
+  all.push(...Object.values(ENDS).map((n) => `The tunnel to ${n}`), 'The black cathedral', 'The cave under the lake');
+  eq([...new Set(all)].filter((n) => !inJapanese(n) || !canDraw(inJapanese(n))).join(' | '), '');
+  eq(inJapanese('Day 3') + inJapanese('The lamp is dry'), '', 'other lines have none');
+});
+
+test('names: a place shows in Japanese, scrambles into English, and is gone in a blink', () => {
+  const [ja, en] = ['塔ヶ原', 'The Stacks'];
+  const at = (ms) => spelled(ja, en, ms);
+  eq(at(SPELL.turn - 50), ja);
+  const mid = at(SPELL.turn + 120);
+  ok(mid !== ja && mid !== 'THE STACKS' && mid.trim().length >= 3, `between the two: "${mid}"`);
+  eq(at(SPELL.turn + SPELL.swap + settledBy(en)), 'THE STACKS');
+  eq(at(SPELL.leave(en) - 20), 'THE STACKS', 'still there to be read');
+  ok(SPELL.leave(en) - SPELL.turn - SPELL.swap - settledBy(en) > 1400, 'for long enough');
+  eq(at(SPELL.leave(en) + SPELL.gone).trim(), '', 'then out');
+  ok(SPELL.gone <= 450, `${SPELL.gone} ms to go`);
+  const l = createDotLine(document);
+  document.body.append(l.el);
+  l.say(en, 1000, '', ja);
+  const wide = (ms) => (l.at(1000 + ms), l.el.querySelector('canvas').width);
+  eq(wide(130), wide(SPELL.turn - 50), 'it does not slide as its characters come');
+  l.at(1000 + SPELL.turn - 50);
+  const lit = () => { const c = l.el.querySelector('canvas'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 1 && v > 200).length; };
+  ok(lit() > 150, `${lit()} lit in Japanese`);
+  eq(l.el.textContent, en, 'read out in English');
+  ok(l.busy(1000 + SPELL.leave(en) - 20));
+  l.at(1000 + SPELL.leave(en) + SPELL.gone + 30);
+  ok(!l.el.classList.contains('is-on') && !l.busy(1000 + SPELL.leave(en) + SPELL.gone + 30));
+  l.el.remove();
 });
 
 test('hud: the wind arrow points where it blows, as you see it', () => {

@@ -2,7 +2,9 @@ import { test, ok, eq } from './run.js';
 import { createTown } from '../../src/world/town.js';
 import { WEATHERS } from '../../src/world/weather.js';
 import { loadLand } from '../../src/world/land.js';
-import { SITES, SPIRE } from '../../src/world/sites.js';
+import { SITES, SPIRE, siteToWorld } from '../../src/world/sites.js';
+import { HIGH } from '../../src/world/highplan.js';
+import { HOMES } from '../../src/world/homes.js';
 import { planForest } from '../../src/world/forest.js';
 import { townView, screenOf } from './view.js';
 
@@ -57,7 +59,8 @@ let spotsP = null;
 const spots = () =>
   (spotsP ??= theLand().then((land) => {
     const plan = planForest(land);
-    const pads = [...SITES, { x: 0, z: 0, r: 30 }];
+    const [hx, hz] = siteToWorld(SITES.find((s) => s.id === HIGH.site), HIGH.x, HIGH.z);
+    const pads = [...SITES, ...HOMES, { x: 0, z: 0, r: 30 }, { x: hx, z: hz, r: 22 }, { x: SPIRE.x, z: SPIRE.z, r: 170 }];
     const round = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]];
     const ux = land.sun[0] / Math.hypot(land.sun[0], land.sun[2]);
     const uz = land.sun[2] / Math.hypot(land.sun[0], land.sun[2]);
@@ -73,7 +76,7 @@ const spots = () =>
       const along = (SPIRE.x - x) * ux + (SPIRE.z - z) * uz;
       return along > -160 && along < 1600 && Math.abs((SPIRE.x - x) * uz - (SPIRE.z - z) * ux) < 160;
     };
-    const clear = (x, z) => !towered(x, z) && !round.some(([dx, dz]) => shaded(x + dx, z + dz)) && ![0, 8, 16, 24, 32, 40].some((t) => pads.some((s) => Math.hypot(x + ux * t - s.x, z + uz * t - s.z) < s.r + 6));
+    const clear = (x, z) => !towered(x, z) && !round.some(([dx, dz]) => shaded(x + dx, z + dz)) && ![0, 8, 16, 24, 32, 40].some((t) => pads.some((s) => Math.hypot(x + ux * t - s.x, z + uz * t - s.z) < s.r + 24));
     const lit = [];
     const shade = [];
     for (let z = -1200; z <= 1200 && (lit.length < 3 || shade.length < 3); z += 4)
@@ -260,7 +263,7 @@ test('light: snow at the foot of a tree is as dark as the ground in a mountainâ€
   for (let i = 0; i < count && off.length < 5; i += 7) {
     const [x, , z, , h, kind] = data.subarray(i * 6, i * 6 + 6);
     // the tall bare-trunked spruces, alone in level full shade
-    if (kind < 8 || h < 15 || land.mask(x, z)[3] > 0.02 || land.slope(x, z) > 0.2 || near(x, z + 3, 3.4).length > 1 || off.some((o) => Math.hypot(o.x - x, o.z - z) < 40)) continue;
+    if (kind < 8 || h < 15 || land.mask(x, z)[3] > 0.02 || land.slope(x, z) > 0.2 || Math.abs(land.height(x, z + 5) - land.height(x, z)) > 0.8 || near(x, z + 3, 3.4).length > 1 || off.some((o) => Math.hypot(o.x - x, o.z - z) < 40)) continue;
     const eye = [x, land.height(x, z + 5) + 1.8, z + 5];
     const f = await frame({ pos: eye, pitch: -0.32 });
     const cam = townView(THREE, eye, 0, -0.32, W / H);
@@ -285,6 +288,29 @@ test('light: a pool under a lamp is seen from above, never from below', async ()
   const hits = (y, d) => new THREE.Raycaster(new THREE.Vector3(0.7, y, 0.4), new THREE.Vector3(0, d, 0)).intersectObjects(glow.group.children).length;
   ok(hits(3, -1) > 0, 'from above');
   eq(hits(-3, 1), 0, 'from below');
+});
+
+test('light: what a far lamp lights is mapped from above, for the snow that lies over the ground', async () => {
+  const { createGlow } = await import('../../src/world/glow.js');
+  const r = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') });
+  const lamp = { at: new THREE.Vector3(12, 4, -7), tint: new THREE.Color(1, 0.6, 0.2), power: 20, reach: 14, halo: 0, level: 1, share: 0 };
+  const glow = createGlow(THREE, { lamps: [lamp], ground: () => 0, keep: (x) => x });
+  glow.update(1, 0.3, 1);
+  const { uPools, uPoolsO } = glow.map;
+  const at = (x, z) => {
+    glow.draw(r, [3, 1.6, 2]);
+    const { x: ox, y: oz, z: wide } = uPoolsO.value;
+    const n = uPools.value.image.width;
+    const px = new Uint16Array(4);
+    r.readRenderTargetPixels(glow.target, Math.floor((0.5 + (x - ox) / wide) * n), Math.floor((0.5 - (z - oz) / wide) * n), 1, 1, px);
+    return THREE.DataUtils.fromHalfFloat(px[0]);
+  };
+  ok(at(12, -7) > 0.05, `under it ${at(12, -7)}`);
+  eq(at(-20, 20), 0, 'far from it');
+  lamp.level = 0;
+  glow.update(1, 0.3, 1);
+  eq(at(12, -7), 0, 'when it is out');
+  r.dispose();
 });
 
 test('light: no flame is cut off by the edge of its card', async () => {

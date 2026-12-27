@@ -1,29 +1,39 @@
 // The frozen town below the clouds: a seeded plan and the three.js scene that draws it
 
+import { fitLift } from './levers.js';
 import { groundHeight, WALK } from './walk.js';
 import { WEATHERS } from './weather.js';
 import { loadKit } from './kit.js';
-import { siteSolids, siteAt, indoors, deckAt, blownIn, worldToSite, SITES, SHAFTS, CELLAR, siteToWorld } from './sites.js';
+import { siteSolids, siteAt, indoors, roofedAt, deckAt, blownIn, worldToSite, SITES, SHAFTS, CELLAR, siteToWorld } from './sites.js';
 import { createBelow } from './below.js';
+import { createIndoors } from './indoors.js';
+import { HIGH, LIFT } from './highplan.js';
+import { BUTTONS, LEAFZ, slideAt } from './towerlift.js';
+import { createLeaves } from './joinery.js';
+import { valleySwings } from './swings.js';
+import { DOORS, FAR, roomAt } from './rooms.js';
 import { createHandheld, lightAt, WARMTH } from './handheld.js';
+import { createHologram } from './hologram.js';
+import { createMeteors, glowAt } from './meteors.js';
 import { createShelf, SHELF, SHELF_GLSL } from './shelf.js';
 import { planScenery, BRIDGE } from './scenery.js';
 import { placesInSteps } from './places.js';
 import { POD } from './descent.js';
 import { makeHere, premake, finish } from './make.js';
-import { bulk } from './bulk.js';
+import { bulk, trodden as boardsOf } from './bulk.js';
 import { createBrush, BRUSH_GLSL } from './brush.js';
 import { createTerrain, SUNLIT_SNOW } from './terrain.js';
 import { planForest, createForest } from './forest.js';
 import { createPoles } from './poles.js';
 import { planScatter, createScatter } from './scatter.js';
 import { createGrass } from './grass.js';
-import { createSnowpack, settle, softness, PACK } from './snowpack.js';
+import { covered, createSnowpack, settle, softness, PACK } from './snowpack.js';
 import { createTracks } from './tracks.js';
 import { createDither } from './dither.js';
 import { LENS, fovAt } from './lens.js';
 import { createFlare } from './flare.js';
 import { skyAt, NOON, SUN_R, BODY_R, SEED } from './sky.js';
+import { roomSky } from './indoorsky.js';
 
 const FOG = 0xa9b3be;
 const FOG_WHITE = 0xdfe5ea;
@@ -546,6 +556,7 @@ uniform float uClear;
 uniform float uAurora;
 uniform float uFlash;
 uniform float uTime;
+uniform vec3 uShow;
 uniform vec3 uSunGlow;
 uniform vec3 uBodyGlow;
 uniform vec3 uLamp;
@@ -689,6 +700,8 @@ void main() {
   float as = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
   float ob = max(acos(clamp(cb, -1.0, 1.0)) - ${BODY_R.toFixed(4)}, 0.0);
   c += uClear * smoothstep(-0.05, 0.05, d.y) * (uSunGlow * (0.7 * exp(-as / 0.02) + 0.25 * exp(-as / 0.14)) + uBodyGlow * (0.5 * exp(-ob / 0.03) + 0.2 * exp(-ob / 0.2)));
+  // a fireball lights it in its own colour
+  c += uShow * (0.3 + 0.7 * smoothstep(-0.1, 0.8, d.y));
   // an electromagnetic flash lights the whole sky green
   c += uFlash * vec3(0.12, 0.45, 0.3) * (0.4 + 0.6 * smoothstep(0.0, 0.6, d.y));
   gl_FragColor = vec4(c, 1.0);
@@ -772,25 +785,31 @@ export function kitMaterial(THREE, set, more = {}) {
 // The town scene, all at once
 export const createTown = (...a) => finish(townInSteps(...a));
 
-// the same grown a little at a time, resting after each step, its heavy sums done by a worker
+// how many steps are left on the page, about
+const STEPS = 68;
+// the same grown a little at a time, resting after each step, its heavy sums done by workers; more.tell hears how far it is, 0..1
 export async function growTown(THREE, renderer, more = {}, rest = () => new Promise((go) => setTimeout(go, 0))) {
-  if (more.land) await premake(more.land);
+  const tell = more.tell ?? (() => {});
+  if (more.land) await premake(more.land, (k) => tell(0.9 * k));
   const steps = townInSteps(THREE, renderer, more);
-  for (;;) {
+  for (let n = 1; ; n++) {
     const s = steps.next();
     if (s.done) return s.value;
+    tell(0.9 + 0.1 * Math.min(1, n / STEPS));
     await rest();
   }
 }
 
-// draw it with render({ pos, yaw, pitch, t, still, weather }) after setSize; kit (a base path or true) loads the real textures, and ready says when; land sets it in the mountain valley
-function* townInSteps(THREE, renderer, { small = false, seed = 3050, kit = null, land = null, paint = true } = {}) {
+// draw it with render({ pos, yaw, pitch, t, still, weather }) after setSize; kit (a base path or true) loads the real textures, and ready says when; land sets it in the mountain valley, start is where you will stand
+function* townInSteps(THREE, renderer, { small = false, seed = 3050, kit = null, land = null, paint = true, start = { x: 0, z: 0, yaw: 0 } } = {}) {
   const stock = yield* makeHere(land);
   const plan = planTown(seed);
   const r = rng(seed + 1);
   const owned = [];
   const keep = (x) => (owned.push(x), x);
   const scene = new THREE.Scene();
+  // it stays put itself, so still things are placed only once
+  scene.matrixAutoUpdate = false;
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.FogExp2(FOG, FOG_DENSITY);
   const camera = new THREE.PerspectiveCamera(LENS.fov, 1, 0.1, land ? 9000 : 3000);
@@ -877,7 +896,7 @@ function* townInSteps(THREE, renderer, { small = false, seed = 3050, kit = null,
 
   // on the land a sky dome: deeper blue overhead, glowing toward the sun, one even colour in a whiteout
   let dome = null;
-  const domeU = { uFogCol: fogU.uFogCol, uZenith: { value: new THREE.Color(ZENITH) }, uSunDir: fogU.uSunDir, uSunCol: fogU.uSunCol, uBodyDir: fogU.uBodyDir, uSunGlow: fogU.uSunGlow, uBodyGlow: fogU.uBodyGlow, uLamp: { value: lightDir }, uLampCol: { value: new THREE.Color() }, uCloud: { value: new THREE.Vector4() }, uBrush: fogU.uBrush, uAurora: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uBodyCol: { value: new THREE.Color() }, uStars: { value: 0 }, uClear: { value: 1 } };
+  const domeU = { uShow: { value: new THREE.Color(0) }, uFogCol: fogU.uFogCol, uZenith: { value: new THREE.Color(ZENITH) }, uSunDir: fogU.uSunDir, uSunCol: fogU.uSunCol, uBodyDir: fogU.uBodyDir, uSunGlow: fogU.uSunGlow, uBodyGlow: fogU.uBodyGlow, uLamp: { value: lightDir }, uLampCol: { value: new THREE.Color() }, uCloud: { value: new THREE.Vector4() }, uBrush: fogU.uBrush, uAurora: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uBodyCol: { value: new THREE.Color() }, uStars: { value: 0 }, uClear: { value: 1 } };
   if (land) {
     dome = new THREE.Mesh(keep(new THREE.SphereGeometry(8000, 32, 16)), keep(new THREE.ShaderMaterial({ vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, uniforms: domeU, side: THREE.BackSide, depthWrite: false })));
     dome.renderOrder = 1;
@@ -886,6 +905,8 @@ function* townInSteps(THREE, renderer, { small = false, seed = 3050, kit = null,
     dome.frustumCulled = false;
     scene.add(dome);
   }
+  const meteors = land ? createMeteors(THREE) : null;
+  if (meteors) scene.add(meteors.mesh);
   const flare = land ? createFlare(THREE, renderer) : null;
   if (flare) scene.add(flare.specks), camera.layers.enable(flare.layer);
 
@@ -899,15 +920,15 @@ function* townInSteps(THREE, renderer, { small = false, seed = 3050, kit = null,
   let groundMesh = null;
   if (land) {
     terrain = createTerrain(THREE, land, { fogged: (m, tag) => fogged(addGlints(m, glintU, SUNLIT_SNOW), tag), ready: stock.terrain });
-    scene.add(terrain.group);
+    scene.add(Object.assign(terrain.group, { name: 'land' }));
     yield;
     trunks = planForest(land);
     yield;
     forest = createForest(THREE, land, trunks, { fogged, renderer, shade: terrain.shade, ground: terrain.drawn });
-    scene.add(forest.group);
+    scene.add(Object.assign(forest.group, { name: 'trees' }));
     yield;
     grass = createGrass(THREE, land, { fogged, height: terrain.heightTexture, ready: stock.grass });
-    scene.add(grass.group);
+    scene.add(Object.assign(grass.group, { name: 'grass' }));
     yield;
   } else {
     const ground = keep(new THREE.PlaneGeometry(GROUND, GROUND, GROUND_SEG, GROUND_SEG));
@@ -1048,8 +1069,13 @@ function* townInSteps(THREE, renderer, { small = false, seed = 3050, kit = null,
   let cover = null;
 
   // on the land the steps plough the deep snow instead: its field, the field as a texture, how soft the snow lies, and the last footfalls
-  const soft = land ? softness(land, planScenery(land).logs) : null;
-  const snowpack = land ? createSnowpack({ soft, bare: (x, z) => terrain?.bare(x, z, cover ?? 0.4) ?? 0 }) : null;
+  const lain = land ? softness(land, planScenery(land).logs) : null;
+  // paths of boards, doorsteps, plates and slabs, once they are built
+  let boards = () => null;
+  // none lies where a fire has melted it
+  const melted = (x, z) => terrain?.melted?.(x, z) ?? 0;
+  const soft = land ? (x, z) => lain(x, z) * (1 - melted(x, z)) : null;
+  const snowpack = land ? createSnowpack({ soft, bare: (x, z) => (boards(x, z) ? 1 : Math.max(terrain?.bare(x, z, cover ?? 0.4) ?? 0, melted(x, z))) }) : null;
   const packTex = land ? keep(new THREE.DataTexture(snowpack.bytes, PACK.n, PACK.n, THREE.RGBAFormat, THREE.UnsignedByteType)) : null;
   if (packTex) {
     packTex.magFilter = packTex.minFilter = THREE.LinearFilter;
@@ -1164,16 +1190,19 @@ void main() {
   yield;
   const places = yield* placesInSteps(THREE, scene, { fogged, keep, seed, ground: groundAt, land, fogU, shade: terrain?.shade });
   places.tops(SHELF.layer);
+  // it sees the lights too, so the shadows drawn next need no shaders of their own
+  scene.traverse((o) => o.isLight && o.layers.enable(SHELF.layer));
   if (land) {
     poles = createPoles(THREE, land, { stuff: places.stuff, seed });
-    scene.add(poles.group);
+    scene.add(Object.assign(poles.group, { name: 'poles' }));
     yield;
     const plan = planScatter(land);
     yield;
     scatter = createScatter(THREE, plan, { stuff: places.stuff, seed, shapes: stock.shapes });
-    scene.add(scatter.group);
+    scene.add(Object.assign(scatter.group, { name: 'litter' }));
     yield;
     const trees = trunks;
+    boards = boardsOf((stock.things ?? []).map((t) => t.treads).filter(Boolean));
     const built = bulk((stock.things ?? []).map((t) => t.bulk).filter(Boolean));
     const rings = places.hearths.map((hearth) => ({ hearth, r: 0.8 }));
     trunks = { ...trees, near: (x, z, d) => [...(landed ? hullRound.filter((q) => Math.hypot(q.x - x, q.z - z) < q.r + d) : []), ...trees.near(x, z, d), ...plan.near(x, z, d), ...built.near(x, z, d), ...rings.filter((q) => (!q.hearth.pit || q.hearth.built) && Math.hypot(q.hearth.x - x, q.hearth.z - z) < q.r + d).map((q) => ({ ...q, x: q.hearth.x, z: q.hearth.z }))] };
@@ -1193,24 +1222,30 @@ void main() {
   }
   // the old mine: a cage and its lamp at the top of every shaft, and the cave under them
   const cagesUp = new Map();
+  const CABIN = ['cabin-up', 'cabinpane', 'cabindoor', 'key-up', 'key-down'];
   let under = null;
   // the trapdoor over the lake house's cellar: two leaves on their hinges
   let hatch = null;
   let cellarOpen = 0;
+  let hoist = null;
+  let entrance = null;
   if (land && stock.deep) {
-    const made = Object.fromEntries(['hoist', 'lamp', 'leaf'].map((id) => [id, places.stuff.make(stock.deep[id])]));
+    const made = Object.fromEntries(['hoist', 'lamp', 'leaf', 'lever', ...CABIN].map((id) => [id, places.stuff.make(stock.deep[id])]));
+    const copy = (id) => { const g = new THREE.Group(); g.add(made[id].main.clone(), made[id].fine.clone()); return g; };
     for (const shaft of SHAFTS) {
       const at = SITES.find((s) => s.id === shaft.site);
       const [cx, cz] = siteToWorld(at, shaft.x, shaft.z);
       const group = new THREE.Group();
-      const hook = new THREE.Group();
+      const hook = shaft.site === 'lab' ? new THREE.Group() : copy('lamp');
       hook.position.y = 2.28;
-      for (const [id, to] of [['hoist', group], ['lamp', hook]]) to.add(made[id].main.clone(), made[id].fine.clone());
+      group.add(copy(shaft.site === 'lab' ? 'cabin-up' : 'hoist'));
+      const works = fitLift(group, copy, shaft.site === 'lab');
+      works();
       group.add(hook);
       group.position.set(cx, groundAt(at.x, at.z) + shaft.floor, cz);
       group.rotation.y = at.yaw;
       scene.add(group);
-      cagesUp.set(shaft.site, { group, hook, y: group.position.y });
+      cagesUp.set(shaft.site, { group, hook, works, y: group.position.y });
     }
     {
       const { stair } = CELLAR;
@@ -1229,9 +1264,89 @@ void main() {
       });
       scene.add(lid);
     }
+    // the lift of the apartment house: its cab, its two leaves and the hall's two on your floor, and what lights up
+    {
+      const at = SITES.find((s) => s.id === HIGH.site);
+      const [cx, cz] = siteToWorld(at, HIGH.x, HIGH.z);
+      const names = ['towercab', 'towerleaf', 'towerring', 'towerdot', 'towerslide'];
+      Object.assign(made, Object.fromEntries(names.map((id) => [id, places.stuff.make(stock.deep[id])])));
+      const group = new THREE.Group();
+      group.position.set(cx, groundAt(cx, cz) + HIGH.base, cz);
+      group.rotation.y = at.yaw + HIGH.turn;
+      const put = (id, into, x = 0, y = 0, z = 0, turn = 0) => { const g = copy(id); g.position.set(x, y, z); g.rotation.y = turn; into.add(g); return g; };
+      const [cab, hall] = [new THREE.Group(), new THREE.Group()];
+      group.add(cab, hall);
+      put('towercab', cab, LIFT.x, 0, LIFT.z);
+      const leaves = [[cab, LIFT.z + LEAFZ.cab], [hall, LIFT.z + LEAFZ.hall]].map(([into, z]) => [1, -1].map((k) => put('towerleaf', into, LIFT.x, 0, z, k > 0 ? 0 : Math.PI)));
+      const ring = put('towerring', hall, LIFT.x + LIFT.door / 2 + 0.24, 1.14, LIFT.sill + 0.0215);
+      const dots = [put('towerdot', hall, 0, 2.283, LIFT.sill + 0.024), put('towerdot', cab, 0, 2.138, LIFT.z + LIFT.d / 2 - 0.036)];
+      const pushed = put('towerring', cab, 0, 0, 0, -Math.PI / 2);
+      scene.add(group);
+      hoist = { group, cab, hall, leaves, ring, dots, pushed, lamp: new THREE.Vector3() };
+      // the glass doors of its entrance
+      const way = new THREE.Group();
+      way.position.copy(group.position);
+      way.rotation.y = group.rotation.y;
+      entrance = { way, halves: slideAt(0).map(([x, z, turn]) => put('towerslide', way, x, 0, z, turn)) };
+      scene.add(way);
+    }
     yield;
-    under = createBelow(THREE, { deep: stock.deep, paint: { head: PAINT_HEAD, grade: PAINT_GRADE }, brush: fogU.uBrush, board: places.lettered, painted: paint });
+    under = createBelow(THREE, { deep: stock.deep, paint: { head: PAINT_HEAD, grade: PAINT_GRADE }, brush: fogU.uBrush, painted: paint });
     yield;
+  }
+  // the doors in the open that swing
+  const swung = land ? createLeaves(THREE, { stuff: places.stuff, seen: 90, doors: valleySwings(land).map((q) => ({ ...q, matrix: new THREE.Matrix4().makeRotationY(q.yaw).setPosition(q.x, q.y, q.z) })) }) : null;
+  if (swung) scene.add(swung.group);
+  // the rooms behind the doors, in air of their own
+  const airIn = { ...Object.fromEntries(Object.entries(fogU).map(([k, v]) => [k, { value: v.value?.clone ? v.value.clone() : v.value }])), uBrush: fogU.uBrush, uFogD: { value: 0 }, uHazeD: { value: 0 }, uFall: { value: 0 } };
+  const coatIn = (m, tag) => {
+    painted.add(m);
+    if (paintOn) m.defines = { ...m.defines, PAINT: '' };
+    return heightFog(m, airIn, tag, chunks);
+  };
+  const rooms = land && stock.rooms ? createIndoors(THREE, { made: stock.rooms, air: { fogged: coatIn, brush: fogU.uBrush }, land }) : null;
+  // a room's light shows in its windows, and its fire's smoke over its chimney
+  rooms?.onChange((q, level, smoke) => places.lit(q, level, smoke));
+  const stillThere = land ? planScenery(land).solids.filter((b) => b.of === 'log') : [];
+  const near = new THREE.PerspectiveCamera(LENS.fov, 1, 0.05, 90);
+  near.rotation.order = 'YXZ';
+  const skyIn = { dir: new THREE.Vector3(), colour: new THREE.Color(), glow: new THREE.Color(), strength: 0, level: 0 };
+  const FIRES = places.hearths.length;
+  // draws the room you are in, under the sky of that time and weather
+  function drawRoom({ pos, yaw, pitch, roll, t, s, still, weather, time, em, cold, zoom, hand, wrist, ascii, dry }) {
+    const door = roomAt(pos[0], pos[2]);
+    if (!door) return;
+    near.fov = fovAt(zoom);
+    near.aspect = camera.aspect;
+    near.updateProjectionMatrix();
+    near.position.set(...pos);
+    near.rotation.set(pitch + 0.003 * Math.sin(s * 0.9), yaw + 0.004 * Math.sin(s * 0.37), roll);
+    if (cold?.shiver && !still) near.rotation.x += 0.0035 * cold.shiver * Math.max(0, Math.sin(s * 1.3) + 0.4) * Math.sin(s * 47);
+    const k = skyAt(time, { noon: sunDir });
+    const murk = weather.fog + 0.3 * (1 - weather.fog);
+    const byBody = k.bodyI > k.sunI;
+    const flash = em.flash * (1 - sm(0.45, 0.9, murk));
+    skyIn.dir.set(...(byBody ? k.body : k.sun)).normalize();
+    const inside = roomSky(k, { ...em, flash });
+    skyIn.colour.setRGB(...inside.colour);
+    skyIn.strength = 1.5 * look.sunI * Math.max(k.sunI, k.bodyI) * weather.light * (1 - 0.95 * sm(0.35, 0.95, murk));
+    skyIn.glow.setRGB(...inside.glow);
+    skyIn.level = Math.min(1.1, (0.02 + 1.15 * k.day) * (0.55 + 0.45 * weather.light) + inside.more);
+    const light = hand?.light;
+    const beam = light && { at: lightAt(pos, yaw, pitch, hand.item), reach: 0.8 * light.reach, power: 0.5 * light.power * light.level, colour: WARMTH[hand.item] };
+    if (rooms.update({ door, pos, s, still, sky: skyIn, em: inside.em, hand: beam, time })) renderer.shadowMap.needsUpdate = true;
+    if (dry) return;
+    project(wrist);
+    renderer.setRenderTarget(null);
+    renderer.render(rooms.scene, near);
+    if (hand || wrist?.up > 0) {
+      const { sky: over, ground: floor } = rooms.airOf();
+      handAir.sky.copy(over);
+      handAir.ground.copy(floor);
+      Object.assign(handAir, { level: 1.2, strength: 0 });
+      cast(wrist, handy?.draw(renderer, { hand, wrist: wrist?.up, mark: wrist?.mark, aspect: near.aspect, fov: near.fov, yaw, pitch, s, still, air: handAir }), t, still);
+    }
+    (dither ??= createDither(THREE, renderer)).over({ t, still, dots: ascii, lens: 1 - 0.8 * zoom, cold, air: cold && [0.16, 0.24, 0.26] });
   }
   const handy = stock.deep?.handlamp ? createHandheld(THREE, { deep: stock.deep, paint: { head: PAINT_HEAD, grade: PAINT_GRADE }, brush: fogU.uBrush, painted: paint }) : null;
   const handAir = { sky: new THREE.Color(), ground: new THREE.Color(), level: 1, sun: new THREE.Color(), from: new THREE.Vector3(), strength: 0 };
@@ -1244,6 +1359,15 @@ void main() {
   const kitStats = { loaded: 0, failed: 0 };
   let closed = false;
   let dither = null;
+  let hologram = null;
+  // the map your wrist shows is drawn first and kept; then, over the finished view, all of the hologram
+  function project(wrist) {
+    if (!(wrist?.up > 0) || !wrist.map) return;
+    (hologram ??= createHologram(THREE, renderer)).take(wrist.map, wrist.grow);
+  }
+  function cast(wrist, from, t, still) {
+    if (from) (hologram ??= createHologram(THREE, renderer)).draw({ ...wrist, map: Boolean(wrist.map), from, t, still });
+  }
   let pack = null;
   function upgrade(k) {
     drawnAt.at.x = Infinity;
@@ -1261,7 +1385,46 @@ void main() {
     scene.environment = k.env;
     places.upgrade(k);
     under?.upgrade(k);
+    rooms?.upgrade(k);
     handy?.upgrade(k);
+    manor?.upgrade(k);
+  }
+  // the manor up behind the mountains: nothing of it is made until somebody comes near its gate
+  let manor = null;
+  let raising = null;
+  const stood = new Set();
+  const high = new THREE.PerspectiveCamera(LENS.fov, 1, 0.05, 1200);
+  high.rotation.order = 'YXZ';
+  const nothing = new THREE.Scene();
+  nothing.background = new THREE.Color(0);
+  function raise() {
+    return (raising ??= (async () => {
+      const [{ createAbove }, { raiseManor }] = await Promise.all([import('./above.js'), import('./manormake.js')]);
+      if (closed) return;
+      manor = createAbove(THREE, { paint: { head: PAINT_HEAD, grade: PAINT_GRADE }, brush: fogU.uBrush, painted: paintOn, small });
+      if (pack) manor.upgrade(pack);
+      await renderer.compileAsync(manor.plant(renderer, forest?.made), high, manor.scene);
+      // each piece is put in, its shaders made and its corners sent before it counts as there
+      let line = Promise.resolve();
+      const put = async (made) => {
+        if (closed) return;
+        let it = null;
+        for (const steps = manor.adding(made.id, made); !closed; ) {
+          const s = steps.next();
+          it = s.value;
+          await new Promise((go) => setTimeout(go, 4));
+          if (s.done) break;
+        }
+        for (const g of [it?.group, made.id === 'cage' && manor.group('cage2')]) if (g && !closed) {
+          await renderer.compileAsync(g, high, manor.scene);
+          await warm(manor.scene, high, g);
+        }
+        stood.add(made.id);
+      };
+      await raiseManor((made) => (line = line.then(() => put(made)).catch(() => stood.add(made.id))));
+      await line;
+      if (!closed) await warm(manor.scene, high);
+    })());
   }
   // real snow: no ambient occlusion speckle, lifted to fresh-snow brightness
   function snowy(m) {
@@ -1269,19 +1432,23 @@ void main() {
     m.color.setRGB(...SNOW_LIFT);
     return m;
   }
+  // the layer they are made ready on
+  const WARM = 5;
   // sends every piece to the graphics card a few at a time, drawn into one pixel, so nothing stutters when first seen
-  async function warm(scene, camera) {
-    const WARM = 5;
+  async function warm(scene, camera, only = scene) {
     const eye = camera.clone();
     eye.layers.set(WARM);
     const pieces = [];
     const folds = [];
-    scene.traverse((o) => {
+    only.traverse((o) => {
       if (o.isLight) o.layers.enable(WARM);
       else if (o.geometry) pieces.push(o);
       else folds.push(o);
     });
     const old = new THREE.Vector4();
+
+    // while you play, only a little of it in each frame
+    const [most, heavy, rest] = dressed < 1 ? [48, 50000, 8] : [8, 9000, 20];
     // corners many pieces share are sent once, and count once
     const sent = new Set();
     const weigh = ({ geometry: g }) => {
@@ -1292,26 +1459,26 @@ void main() {
     };
     while (pieces.length && !closed) {
       const now = [];
-      for (let n = 0; pieces.length && now.length < 48 && n < 50000; ) {
+      for (let n = 0; pieces.length && now.length < most && n < heavy; ) {
         now.push(pieces.pop());
         n += weigh(now.at(-1));
       }
       const was = [...folds, ...now].map((o) => [o, o.visible, o.frustumCulled]);
       for (const [o] of was) (o.visible = true), (o.frustumCulled = false);
       for (const o of now) o.layers.enable(WARM);
+      // their shadows' shaders too
+      if (scene.children.includes(sun) && now.some((o) => o.castShadow)) renderer.shadowMap.needsUpdate = true;
       renderer.getViewport(old);
       renderer.setRenderTarget(null);
       renderer.setViewport(0, 0, 1, 1);
       renderer.setScissor(0, 0, 1, 1);
       renderer.setScissorTest(true);
-      // their shadows' shaders too
-      if (scene.children.includes(sun) && now.some((o) => o.castShadow)) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, eye);
       renderer.setScissorTest(false);
       renderer.setViewport(old);
       for (const o of now) o.layers.disable(WARM);
       for (const [o, v, c] of was) (o.visible = v), (o.frustumCulled = c);
-      await new Promise((go) => setTimeout(go, 8));
+      await new Promise((go) => setTimeout(go, rest));
     }
   }
   async function shadeFirst() {
@@ -1321,7 +1488,8 @@ void main() {
     const old = new THREE.Vector4();
     renderer.getViewport(old);
     renderer.shadowMap.needsUpdate = true;
-    eye.layers.disableAll();
+    // it sees the lights alone, or the next shadows' shaders are made for none
+    eye.layers.set(WARM);
     renderer.setViewport(0, 0, 1, 1);
     renderer.setScissorTest(true);
     renderer.render(scene, eye);
@@ -1329,7 +1497,25 @@ void main() {
     renderer.setViewport(old);
     shelf.stale();
     shelf.follow([camera.position.x, camera.position.y, camera.position.z]);
+    shelf.warm();
   }
+  // one whole frame from where you will stand, into a single pixel, so that the first you see of it costs no more than any other; dry only sets everything in its place for it
+  function rehearse({ x, z, y = null, yaw = 0 }, dry = false) {
+    if (closed) return;
+    const was = [cover, fallen, clock, sinkNow];
+    const old = renderer.getViewport(new THREE.Vector4());
+    renderer.setViewport(0, 0, 1, 1);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    self.render({ pos: [x, y ?? groundAt(x, z) + 1.7, z], yaw, pitch: 0, still: true, dry, inside: y !== null });
+    renderer.setScissorTest(false);
+    renderer.setViewport(old);
+    [cover, fallen, clock, sinkNow] = was;
+    lastT = null;
+    drawnAt.at.x = Infinity;
+  }
+  // how far the kit is on, 0..1
+  let dressed = kit ? 0 : 1;
   // puts the kit on a little at a time: its textures, its props, then every shader, hidden places included
   async function dress(k) {
     kitStats.loaded = k.loaded;
@@ -1337,9 +1523,11 @@ void main() {
     if (closed) return k.dispose();
     pack = k;
     const breath = () => new Promise((go) => setTimeout(go, 4));
-    for (const t of k.textures()) {
+    const skins = [...k.textures()];
+    for (const [i, t] of skins.entries()) {
       if (closed) return;
       renderer.initTexture(t);
+      dressed = 0.1 + (0.15 * i) / skins.length;
       await breath();
     }
     if (closed) return;
@@ -1353,23 +1541,48 @@ void main() {
     shelf.stale();
     dither ??= createDither(THREE, renderer);
     try {
-      for (const o of [...scene.children]) {
+      rehearse(start, true);
+      // the snow that boots dig, so its shaders are made with the rest
+      if (snowpack) terrain.setPack(packTex, snowpack.window(), [start.x, 0, start.z]);
+      await breath();
+      const all = [...scene.children];
+      for (const [i, o] of all.entries()) {
         if (closed) return;
+        dressed = 0.35 + (0.35 * i) / all.length;
         await renderer.compileAsync(o, camera, scene);
         await breath();
       }
       await dither.compile();
       await flare?.compile();
+      dressed = 0.75;
       await warm(scene, camera);
       await shadeFirst();
+      dressed = 0.9;
       if (under) {
         await renderer.compileAsync(under.scene, deep);
         await warm(under.scene, deep);
       }
+      if (manor) await renderer.compileAsync(manor.scene, high);
+      // every room is raised and its shaders made, then a few are drawn once for their shadows
+      if (rooms) {
+        for (const inside of new Set(DOORS.map((q) => q.inside))) {
+          rooms.raise(inside);
+          await breath();
+          if (closed) return;
+        }
+        await renderer.compileAsync(rooms.scene, near);
+        for (const q of rooms.samples()) {
+          rehearse({ x: q.x, z: q.z, y: 1.1 });
+          await breath();
+        }
+      }
       if (handy) await renderer.compileAsync(handy.scene, handy.camera);
+      if (land) await renderer.compileAsync((hologram ??= createHologram(THREE, renderer)).scene, hologram.camera);
+      rehearse(start);
     } catch {
       // what is not ready now is made ready when first drawn
     }
+    dressed = 1;
   }
   // sets the pod down, or moves it as it falls; null puts it away
   function setPod(o) {
@@ -1421,30 +1634,59 @@ void main() {
   // what is under your boots at (x, z)
   function underfoot(x, z) {
     if (!land) return 'packed';
+    if (x > FAR) return ['chapel', 'redline'].includes(roomAt(x, z)?.inside) ? 'stone' : 'wood';
     if (podDeck(x, z) > -Infinity) return 'metal';
     if (deckAt(x, z) > -Infinity) {
       const s = siteAt(x, z);
       if (indoors(x, z) && blownIn(s.id, ...worldToSite(s, x, z)) > 0.25) return 'packed';
       return s?.id === CELLAR.site ? 'wood' : 'metal';
     }
-    if (indoors(x, z)) return 'stone';
+    if (indoors(x, z) || roofedAt(x, -Infinity, z)) return 'stone';
     if (planks.some((q) => q(x, z))) return 'wood';
+    if (boards(x, z)) return boards(x, z);
     if (land.lake && Math.hypot(x - land.lake.x, z - land.lake.z) < land.lake.r) return 'ice';
     if ((terrain?.bare(x, z, cover ?? 0.4) ?? 0) > 0.4) return 'road';
+    if (melted(x, z) > 0.5) return 'earth';
     return soft(x, z) * (1 - thaw(x, z)) > 0.45 ? 'deep' : 'packed';
   }
 
 
-  return {
+  const self = {
     ready,
+    get progress() {
+      return dressed;
+    },
     // the valley's trees, for the walker to bump into; null on the flat
     trunks,
     // the fires and the stacks of firewood
-    hearths: places.hearths,
-    wood: places.wood,
+    hearths: [...places.hearths, ...(rooms?.hearths ?? [])],
+    wood: [...places.wood, ...(rooms?.wood ?? [])],
+    rooms,
+    places,
+    // wood taken from ref, with so much of it left: a fallen tree or a bush is gone, a stack is lower
+    wooded(ref, left) {
+      if (ref.scatter !== undefined) scatter?.hide(ref.scatter, !left);
+      else if (ref.stack >= places.wood.length) rooms?.stack(ref.stack - places.wood.length, left);
+      else if (ref.stack !== undefined) places.stack(ref.stack, left);
+      else {
+        places.log(ref.log, !left);
+        // you walk over where it lay
+        if (stillThere[ref.log]) stillThere[ref.log].hi = left ? undefined : -1e9;
+      }
+    },
+
+    // what can be lit, switched or shut behind door q; eye: only in the room you stand in
+    fittings: (q, eye) => rooms?.fittings(q, eye) ?? [],
+    // the warmth of an electric heater at (x, z), 0..1
+    heat: (x, z) => { const q = roomAt(x, z); return (q && rooms?.heat(q, x, z)) || 0; },
+    // whether fire i burns behind a stove's shut door
+    shut: (i) => i >= FIRES && rooms.shut(i - FIRES),
+    // throws n sticks from a point onto fire i, or lays them there
+    toss: (i, n, from, still) => (i < FIRES ? places.toss(i, n, from, still) : rooms.toss(i - FIRES, n, from, still)),
     // sets how high fire i burns, 0..1; to stands it at a new [x, z]; gone 0..1: how far a burnt-out one is snowed under
-    fire(i, level, to = null, gone = 0) {
-      places.fire(i, level, to, gone);
+    fire(i, level, to = null, gone = 0, more = null) {
+      if (i >= FIRES) return rooms.fire(i - FIRES, level, to, gone, more);
+      places.fire(i, level, to, gone, more);
       burns[i] = level;
       if (gone === 1 && places.hearths[i].built) (places.hearths[i].built = false), (drawnAt.at.x = Infinity);
       shelf.stale();
@@ -1453,6 +1695,10 @@ void main() {
       const mine = thaws.find((q) => q.i === i);
       if (mine) Object.assign(mine, { x: to[0], z: to[1], k: 0 });
       drawnAt.at.x = Infinity;
+    },
+    // how often the laboratory's doors have begun to move, and its sprays come on
+    get glides() {
+      return under ? [under.shown.slides, under.shown.sprays] : [0, 0];
     },
     get stats() {
       let visible = 0;
@@ -1474,7 +1720,7 @@ void main() {
     // presses a footprint into the snow at (x, z), toes towards yaw, lying on the slope; side -1 is the left foot; returns where it lies and which way it faces
     print(x, z, yaw, foot) {
       if (snowpack) {
-        if ((terrain?.firm(x, z) ?? 0) > 0.25) return { pos: [x, groundAt(x, z), z], up: land.normal(x, z) };
+        if ((terrain?.firm(x, z) ?? 0) > 0.25 || melted(x, z) > 0.5) return { pos: [x, groundAt(x, z), z], up: land.normal(x, z) };
         snowpack.press(x, z, yaw, foot);
         trodden.push([x, z]);
         if (trodden.length > PRINTS) trodden.shift();
@@ -1498,9 +1744,13 @@ void main() {
       prints.count = Math.min(made, PRINTS);
       return { pos: [dummy.position.x, y + 0.02 * up[1], dummy.position.z], up: [...up] };
     },
+    // presses a boot into the snow of the manor's grounds at footfall s, deep 0..1
+    press(s, deep) {
+      manor?.prints.add(s, deep);
+    },
     // leaves snow off a boot on the floor at footfall s, thick 0..1; below: down in the mine
     track(s, thick, below = false) {
-      (below ? under?.tracks : tracks)?.add(s, thick);
+      (below === 'manor' ? manor?.tracks : below ? under?.tracks : tracks)?.add(s, thick);
     },
     // moves the free foot to where it has swung, scooping the snow in its way and throwing some of it ahead; speed in m/s
     wade({ side, x, z, yaw, lift }, speed) {
@@ -1516,15 +1766,43 @@ void main() {
     pod: setPod,
     // how high you stand on what is built at (x, z); -Infinity where that is only the ground
     deck: (x, z) => Math.max(podDeck(x, z), land ? Math.max(deckAt(x, z, groundAt), planScenery(land).deck(x, z)) : -Infinity),
+    // how far the glass doors of the apartment house stand open, 0..1
+    entrance(open) {
+      if (!entrance || entrance.open === open) return;
+      entrance.open = open;
+      slideAt(open * open * (3 - 2 * open)).forEach(([x], i) => (entrance.halves[i].position.x = x));
+      entrance.way.updateMatrixWorld();
+    },
     // hangs the cage of lift id depth metres down its shaft, its lamp swung by [across, along]; the others are out of sight indoors
-    cage(depth, swing = [0, 0], id = 'tarn') {
+    // the apartment house's lift as it stands: { y, gate, at, to }, on the floor you are on, and whether that is where it is
+    hoist(lift, floor, near) {
+      if (!hoist) return;
+      hoist.group.visible = near;
+      if (!near) return places.cab();
+      hoist.cab.position.y = lift.y;
+      hoist.hall.position.y = floor * HIGH.floor;
+      const here = lift.at === floor && !lift.moving;
+      hoist.leaves.forEach((pair, i) => pair.forEach((g, j) => (g.position.x = LIFT.x + (j ? -1 : 1) * (LIFT.door / 2 - 0.02) * (1 - (i && !here ? 1 : lift.gate)))));
+      hoist.ring.visible = lift.to === floor && !here;
+      hoist.ring.position.y = floor === HIGH.n ? 1.06 : 1.14;
+      const by = Math.round(lift.y / HIGH.floor);
+      hoist.dots[0].position.x = LIFT.x - 0.54 + by * 0.09;
+      hoist.dots[1].position.x = LIFT.x + 0.42 - by * 0.07;
+      const key = BUTTONS[lift.to ?? -1];
+      hoist.pushed.visible = Boolean(key);
+      if (key) hoist.pushed.position.set(LIFT.x + key.x, key.y, LIFT.z + key.z);
+      hoist.group.updateMatrixWorld();
+      places.cab(hoist.cab.localToWorld(hoist.lamp.set(LIFT.x, 2.0, LIFT.z)), 1);
+    },
+    cage(depth, swing = [0, 0], id = 'tarn', now = undefined) {
       for (const [k, up] of cagesUp) up.group.visible = k === id && depth < 12;
       const up = cagesUp.get(id);
       if (!up) return;
       up.group.position.y = up.y - depth;
       up.hook.rotation.set(swing[1], 0, swing[0]);
+      up.works(now);
       up.group.updateMatrixWorld();
-      places.oil(depth < 12 ? up.hook.localToWorld(oilAt.set(0, -0.57, 0)) : null, id === CELLAR.site ? 0.4 * Math.max(cellarOpen, Math.min(1, depth)) : 0.45);
+      places.oil(depth < 12 ? up.hook.localToWorld(oilAt.set(0, id === 'lab' ? -0.3 : -0.57, 0)) : null, id === CELLAR.site ? 0.4 * Math.max(cellarOpen, Math.min(1, depth)) : 0.45, id === 'lab' ? 'tube' : 'candle');
     },
     // swings the lake house's trapdoor to open, 0..1; below: you are in the cellar
     hatch(open, below = false) {
@@ -1534,9 +1812,14 @@ void main() {
       cellarOpen = below ? 1 : 0.6 * u;
       places.cellar(cellarOpen);
     },
+    // stands each door in the open as far open as swings says
+    swings(swings) {
+      swings.doors.forEach((_, i) => swung?.swing(i, swings.open(i)));
+    },
     // draws the cave from pos in its own metres, the cage of a lift hanging depth down, under the sky of that time and weather
-    below({ pos, yaw = 0, pitch = 0, roll = 0, t = 0, still = false, lift = 'tarn', depth = null, swing = [0, 0], ascii = false, cold = null, zoom = 0, hand = null, time = NOON, weather = null }) {
+    below({ pos, yaw = 0, pitch = 0, roll = 0, t = 0, still = false, lift = 'tarn', depth = null, swing = [0, 0], works = undefined, ascii = false, cold = null, zoom = 0, hand = null, wrist = null, time = NOON, weather = null }) {
       if (!under) return;
+      project(wrist);
       const s = still ? 0 : t / 1000;
       deep.fov = fovAt(zoom);
       deep.aspect = camera.aspect;
@@ -1547,19 +1830,54 @@ void main() {
       const light = hand?.light;
       const beam = light && { at: lightAt(pos, yaw, pitch, hand.item), reach: 0.78 * light.reach, colour: WARMTH[hand.item].map((v) => 0.85 * v * light.level) };
       const day = skyAt(time, { noon: sunDir }).day * (1 - 0.45 * (weather?.fog ?? 0));
-      under.update({ s, still, pos, lift, depth, swing, day, snow: weather?.snow ?? 0, hand: beam, px: buf.y / (2 * Math.tan((deep.fov * Math.PI) / 360)) });
+      under.update({ s, still, pos, lift, depth, swing, works, day, snow: weather?.snow ?? 0, hand: beam, px: buf.y / (2 * Math.tan((deep.fov * Math.PI) / 360)) });
       renderer.setRenderTarget(null);
       renderer.render(under.scene, deep);
-      if (hand) {
+      if (hand || wrist?.up > 0) {
         handAir.sky.setRGB(0.1, 0.12, 0.13);
         handAir.ground.setRGB(0.04, 0.04, 0.04);
         Object.assign(handAir, { level: 0.12, strength: 0 });
-        handy?.draw(renderer, { hand, aspect: deep.aspect, fov: deep.fov, yaw, pitch, s, still, air: handAir });
+        cast(wrist, handy?.draw(renderer, { hand, wrist: wrist?.up, mark: wrist?.mark, aspect: deep.aspect, fov: deep.fov, yaw, pitch, s, still, air: handAir }), t, still);
       }
       (dither ??= createDither(THREE, renderer)).over({ t, still, dots: ascii, lens: 1 - 0.8 * zoom, cold, air: cold && [0.1, 0.36, 0.38] });
     },
+    // makes the manor, once; resolves when all of it is there
+    raise,
+    // whether that piece of the manor is ready to be seen, and what in it is bumped into
+    raised: (id) => stood.has(id),
+    manorMarks: () => manor?.solids ?? [],
+    // what the manor's birds and fires do, for its sounds: { caws, fires }, and things to be used there
+    get manorLife() {
+      return { caws: manor?.life.caws ?? 0, fires: manor?.fires ?? [], things: manor?.things ?? [] };
+    },
+    // draws the manor or the tunnel to it from pos in its own metres, the lift's cage at cage, flash the lightning, 0..1
+    above({ pos, yaw = 0, pitch = 0, roll = 0, t = 0, still = false, cage = null, doors = null, flash = 0, ascii = false, cold = null, zoom = 0, hand = null, wrist = null }) {
+      renderer.setRenderTarget(null);
+      if (!manor) return void renderer.render(nothing, high);
+      project(wrist);
+      const s = still ? 0 : t / 1000;
+      high.fov = fovAt(zoom);
+      high.aspect = camera.aspect;
+      high.updateProjectionMatrix();
+      high.position.set(...pos);
+      high.rotation.set(pitch + 0.003 * Math.sin(s * 0.9), yaw + 0.004 * Math.sin(s * 0.37), roll);
+      renderer.getDrawingBufferSize(buf);
+      const light = hand?.light;
+      const beam = light && { at: lightAt(pos, yaw, pitch, hand.item), reach: 0.78 * light.reach, colour: WARMTH[hand.item].map((v) => 0.85 * v * light.level) };
+      manor.update(renderer, high, { s, still, px: buf.y / (2 * Math.tan((high.fov * Math.PI) / 360)), hand: beam, cage, doors, flash: still ? 0 : flash });
+      renderer.setRenderTarget(null);
+      renderer.render(manor.scene, high);
+      if (hand || wrist?.up > 0) {
+        const open = manor.shown.from === 'out' ? 1 : 0.6;
+        handAir.sky.setRGB(0.3 * open, 0.11 * open, 0.09 * open);
+        handAir.ground.setRGB(0.16, 0.07, 0.035);
+        Object.assign(handAir, { level: 0.5, strength: 0 });
+        cast(wrist, handy?.draw(renderer, { hand, wrist: wrist?.up, mark: wrist?.mark, aspect: high.aspect, fov: high.fov, yaw, pitch, s, still, air: handAir }), t, still);
+      }
+      (dither ??= createDither(THREE, renderer)).over({ t, still, dots: ascii, lens: 1 - 0.8 * zoom, cold, air: cold && [0.3, 0.1, 0.07] });
+    },
     // whether (x, z) is in the landed pod
-    inside: (x, z) => Boolean(landed) && Math.hypot(x - landed.x, z - landed.z) < 1.16,
+    inside: (x, z, y = Infinity) => (Boolean(landed) && Math.hypot(x - landed.x, z - landed.z) < 1.16) || (Boolean(land) && roofedAt(x, y, z, groundAt)),
     // the pod's map terminal, or null
     get console() {
       return landed && { x: landed.x + 0.76 * Math.cos(landed.yaw) + 0.26 * -Math.sin(landed.yaw), z: landed.z - 0.76 * Math.sin(landed.yaw) + 0.26 * -Math.cos(landed.yaw) };
@@ -1592,18 +1910,22 @@ void main() {
       }
       under?.setPaint(on);
       handy?.setPaint(on);
+      manor?.setPaint(on);
     },
-    // draws what is on the canvas now through the ascii look's coloured dither; t in ms, still holds its refresh bar, grain makes its dots that many px
-    dither({ t = 0, still = false, grain = 0 } = {}) {
-      (dither ??= createDither(THREE, renderer)).over({ t, still, grain });
+    // draws what is on the canvas now through the ascii look's coloured dither, or only through the lens; t in ms, still holds its refresh bar, grain makes its dots that many px
+    dither({ t = 0, still = false, grain = 0, dots = true, lens = 0 } = {}) {
+      (dither ??= createDither(THREE, renderer)).over({ t, still, grain, dots, lens });
     },
     // ascii: the terminal look, drawn on the ground as a coloured dither
     // time: the time of day, 0 midnight to 1, noon by default
     // cold: { frost, shiver, dark }, 0..1 each, what freezing does to the view
     // zoom: 0..1, how closely you look
     // inside: no snow falls round the eye
+    // dry: sets everything in its place and draws nothing
     // hand: what you hold up { item, up, level, winding, since, speed, light }
-    render({ pos, yaw = 0, pitch, roll = 0, t = 0, still = false, weather = CALM, shelter = 1, ascii = false, time = NOON, em = QUIET, cold = null, zoom = 0, inside = false, hand = null }) {
+    // wrist: the hologram from your wrist { up, grow, menu, wheel, clock, versions, mark, map() draws the map it shows }
+    // shower: seconds into the meteor shower, or null
+    render({ pos, yaw = 0, pitch, roll = 0, t = 0, still = false, weather = CALM, shower = null, shelter = 1, ascii = false, time = NOON, em = QUIET, cold = null, zoom = 0, inside = false, hand = null, wrist = null, dry = false }) {
       const s = still ? 0 : t / 1000;
       const dt = still || lastT == null ? 0 : Math.min(0.1, Math.max(0, (t - lastT) / 1000));
       lastT = t;
@@ -1613,8 +1935,10 @@ void main() {
       clock += dt;
       powderU.uClock.value = clock;
       tracks.at(clock);
-      if (snowpack) {
-        snowpack.fill(weather.snow * dt);
+      const room = pos[0] > FAR;
+      if (snowpack && room) snowpack.fill(covered(weather, dt));
+      else if (snowpack) {
+        snowpack.fill(covered(weather, dt));
         snowpack.follow(pos[0], pos[2]);
         // only the cells the feet have changed are sent
         const rows = snowpack.changed();
@@ -1632,6 +1956,10 @@ void main() {
       air[0] += -Math.sin(weather.dir) * speed * dt;
       air[1] += Math.cos(weather.dir) * speed * dt;
       run = (run + speed * dt) % AIR_WRAP;
+      if (room) {
+        melt(dt);
+        return drawRoom({ pos, yaw, pitch, roll, t, s, still, weather, time, em, cold, zoom, hand, wrist, ascii, dry });
+      }
       if (weather.prevail !== undefined) fogU.uFrom.value.set(Math.sin(weather.prevail), -Math.cos(weather.prevail), 1);
       if (camera.fov !== fovAt(zoom)) {
         camera.fov = fovAt(zoom);
@@ -1676,6 +2004,12 @@ void main() {
       auroraTint.copy(auroraPink).lerp(auroraGreen, Math.max(sm(0.3, 0.8, au), Math.min(1, 3 * flash)));
       hemi.color.lerp(auroraTint, Math.min(0.5, 0.45 * au + 0.35 * flash));
       hemi.intensity *= 1 + 0.8 * au + 2.2 * flash;
+      if (meteors) {
+        meteors.update({ t: shower, pos: camera.position.toArray(), px: (2 * Math.tan((camera.fov * Math.PI) / 360)) / flakeU.uRes.value.y });
+        const { k: lit, colour } = glowAt(shower ?? -1);
+        domeU.uShow.value.setRGB(...colour).multiplyScalar(0.2 * lit);
+        if (lit) hemi.color.lerp(auroraTint.setRGB(...colour), Math.min(0.85, 0.3 + lit)), (hemi.intensity *= 1 + 7 * lit), (hemi.intensity += 0.12 * lit);
+      }
       scene.environmentIntensity = 0.45 * skyK * skyK * weather.light * (1 - 0.6 * sm(0.5, 1, murk));
       const through = land ? 1 - 0.95 * sm(0.25, 0.9, murk) : 1 - 0.7 * murk;
       sun.intensity = look.sunI * Math.max(k.sunI, k.bodyI) * weather.light * through;
@@ -1715,13 +2049,13 @@ void main() {
       forest?.blow({ s, speed: weather.wind * (0.6 + 0.8 * weather.gust), dir: weather.dir, still });
       grass?.update({ pos, t: s, wind: Math.min(1, speed / 10), dir: weather.dir, still, look: wide });
       active.stream = sm(3, 13, speed);
-      terrain?.setLook({ ...weather, fresh: cover, baked: k.baked, run, stream: active.stream, lamp: lightDir });
+      terrain?.setLook({ ...weather, fresh: cover, baked: k.baked, run, stream: active.stream, lamp: lightDir, disc: byBody ? BODY_R : SUN_R });
       bankMat.opacity = 0.2 + 0.5 * weather.fog;
       flakeU.uTime.value = s;
       flakeU.uCam.value.set(pos[0], pos[1], pos[2]);
       flakeU.uAir.value.set(air[0] % AIR_WRAP, air[1] % AIR_WRAP);
       if (weather.snow > 0.02) shelf.follow(pos, renderer.shadowMap.needsUpdate);
-      const open = inside || indoors(pos[0], pos[2]) || (landed && Math.hypot(pos[0] - landed.x, pos[2] - landed.z) < 1.4) ? 0 : 1;
+      const open = inside || roofedAt(...pos, groundAt) || (landed && Math.hypot(pos[0] - landed.x, pos[2] - landed.z) < 1.4) ? 0 : 1;
       // the colder it is, the bigger and fewer the flakes; the harder it blows, the longer they streak
       const big = 1.1 + 2.1 * sm(-35, -48, weather.temp ?? CALM.temp);
       flakeU.uBig.value = big;
@@ -1743,25 +2077,31 @@ void main() {
         b.sprite.position.y = groundAt(b.sprite.position.x, b.sprite.position.z) + b.y0;
       }
       places.hold(hand?.light, hand?.light && lightAt(camera.position.toArray(), yaw, pitch, hand.item));
-      places.update(pos, s, still, em, [-Math.sin(weather.dir) * (0.4 + 0.45 * weather.wind), Math.cos(weather.dir) * (0.4 + 0.45 * weather.wind)], { night: 1 - 0.8 * k.day, thick: Math.min(1, 0.12 + 0.6 * weather.fog + 0.35 * weather.snow), fresh: fogU.uFall.value, closer: LENS.fov / camera.fov, air: [fogU.uFogD.value, fogU.uFogFall.value, fogU.uHazeD.value, fogU.uHazeFall.value] });
+      swung?.update(pos);
+      places.update(pos, s, still, em, [-Math.sin(weather.dir) * (0.4 + 0.45 * weather.wind), Math.cos(weather.dir) * (0.4 + 0.45 * weather.wind)], { night: 1 - 0.8 * k.day, thick: Math.min(1, 0.12 + 0.6 * weather.fog + 0.35 * weather.snow), fresh: fogU.uFall.value, closer: LENS.fov / camera.fov, air: [fogU.uFogD.value, fogU.uFogFall.value, fogU.uHazeD.value, fogU.uHazeFall.value], time });
       scatter?.update(pos, wide);
       poles?.update(pos);
+      if (dry) return;
+      project(wrist);
+      if (!inside) places.lay(renderer, pos);
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
       if (glare && !inside) flare.draw({ camera, ...glare, s });
-      if (hand) {
+      if (hand || wrist?.up > 0) {
         handAir.sky.copy(hemi.color);
         handAir.ground.copy(hemi.groundColor);
         handAir.sun.copy(sun.color);
         handAir.from.copy(lightDir);
         Object.assign(handAir, { level: hemi.intensity * (open ? 1 : 0.5), strength: open ? 0.6 * sun.intensity : 0 });
-        handy?.draw(renderer, { hand, aspect: camera.aspect, fov: camera.fov, yaw, pitch, s, still, air: handAir });
+        cast(wrist, handy?.draw(renderer, { hand, wrist: wrist?.up, mark: wrist?.mark, aspect: camera.aspect, fov: camera.fov, yaw, pitch, s, still, air: handAir }), t, still);
       }
       (dither ??= createDither(THREE, renderer)).over({ t, still, dots: ascii, lens: 1 - 0.8 * zoom, cold, air: cold && fogU.uFogCol.value.toArray().map((v) => Math.min(1, 1.45 * v + 0.05)) });
     },
     dispose() {
       closed = true;
       dither?.dispose();
+      hologram?.dispose();
+      meteors?.dispose();
       pack?.dispose();
       places.dispose();
       prints.dispose();
@@ -1772,9 +2112,12 @@ void main() {
       scatter?.dispose();
       grass?.dispose();
       under?.dispose();
+      rooms?.dispose();
       handy?.dispose();
+      manor?.dispose();
       flare?.dispose();
       owned.forEach((x) => x.dispose());
     },
   };
+  return self;
 }

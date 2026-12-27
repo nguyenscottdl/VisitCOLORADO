@@ -3,6 +3,8 @@
 const TILE = 2.5;
 // how deep it lies on top of things and against walls, in metres
 const CAP = 0.2;
+// and how much deeper yet far in from every edge, as on a broad roof
+const HEAP = 0.3;
 const BANK = 0.34;
 // how far apart the points of the snow on the ground are, in metres
 const STEP = 0.24;
@@ -28,24 +30,29 @@ function lump(x, z) {
 
 // the distance in metres from every point to the nearest where seed is 0, no further than most, only crossing where pass allows
 function spread(d, w, h, c, pass) {
-  const reach = [[-1, 0, c], [0, -1, c], [-1, -1, 1.414 * c], [1, -1, 1.414 * c]];
-  for (const way of [1, -1])
-    for (let q = 0; q < w * h; q++) {
-      const k = way > 0 ? q : w * h - 1 - q;
-      const [i, j] = [k % w, Math.floor(k / w)];
+  const [near, far] = [c, 1.414 * c];
+  for (const way of [1, -1]) {
+    // one step along the row, one across it, and the two corners behind
+    const [side, back] = [way, way * w];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = way > 0 ? y * w + x : w * h - 1 - y * w - x;
       let best = d[k];
-      for (const [di, dj, l] of reach) {
-        const [a, b] = [i + way * di, j + way * dj];
-        if (a < 0 || b < 0 || a >= w || b >= h) continue;
-        const n = b * w + a;
-        if (d[n] + l < best && pass(k, n)) best = d[n] + l;
+      if (!(best > 0)) continue;
+      if (x > 0 && d[k - side] + near < best && pass(k, k - side)) best = d[k - side] + near;
+      if (y > 0) {
+        if (d[k - back] + near < best && pass(k, k - back)) best = d[k - back] + near;
+        if (x > 0 && d[k - back - side] + far < best && pass(k, k - back - side)) best = d[k - back - side] + far;
+        if (x < w - 1 && d[k - back + side] + far < best && pass(k, k - back + side)) best = d[k - back + side] + far;
       }
       d[k] = best;
     }
+  }
 }
 
-// parts: [{ layer, kind, position, index }] in metres; ground(x, z) is the ground there; bare: [[x, y, z, r]] are warm spots it never lies on; rooms: [[x, z, w, d]] are floors it never banks up on, blown: { floor, at(x, z) } is how much the wind has carried onto them; returns the snow as one mesh with each point's depth and how boots press it (low), or null if none lies
-export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [], rooms = [], blown = null, reach = Infinity } = {}) {
+// how far (x, z) is outside a room [x, z, w, d, turn]
+const beyond = ([a, b, w, d, t = 0], x, z) => Math.max(Math.abs((x - a) * Math.cos(t) - (z - b) * Math.sin(t)) - w / 2, Math.abs((x - a) * Math.sin(t) + (z - b) * Math.cos(t)) - d / 2);
+// parts: [{ layer, kind, position, index }] in metres; ground(x, z) is the ground there; bare: [[x, y, z, r]] are warm spots it never lies on; rooms: [[x, z, w, d, turn]] are floors it never banks up on, blown: { floor, at(x, z) } is how much the wind has carried onto them; returns the snow as one mesh with each point's depth and how boots press it (low), or null if none lies
+export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [], rooms = [], drifts = [], blown = null, reach = Infinity } = {}) {
   const solid = parts.filter((p) => p.layer === 'main' && !p.kind.startsWith('glow:'));
   let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const { position: p } of solid)
@@ -113,12 +120,19 @@ export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [
     for (let j = R; j < h - R; j++)
       for (let i = R; i < w - R; i++) {
         const k = j * w + i;
-        for (const o of [1, w, w + 1, w - 1])
-          for (let a = 1; a <= R; a++) for (let b = 1; a + b <= R + 1; b++) {
-            const [p, q] = [was[k - o * a], was[k + o * b]];
-            const y = Math.min(p, q);
-            if (y > NONE && Math.abs(p - q) < 0.04 && y > at[k] + 0.012 && y - Math.max(was[k], G[k]) < 0.35) at[k] = y;
+        const from = Math.max(was[k], G[k]);
+        for (let n = 0; n < 4; n++) {
+          const o = n === 0 ? 1 : n === 1 ? w : n === 2 ? w + 1 : w - 1;
+          for (let a = 1; a <= R; a++) {
+            const p = was[k - o * a];
+            if (!(p > NONE)) continue;
+            for (let b = 1; a + b <= R + 1; b++) {
+              const q = was[k + o * b];
+              const y = Math.min(p, q);
+              if (y > NONE && Math.abs(p - q) < 0.04 && y > at[k] + 0.012 && y - from < 0.35) at[k] = y;
+            }
           }
+        }
       }
   }
   const joined = (k, n) => top[n] > NONE && Math.abs(top[n] - top[k]) < 1.25 * c + 0.015;
@@ -141,7 +155,7 @@ export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [
     const steep = Math.hypot(joined(k, k + 1) && joined(k, k - 1) ? top[k + 1] - top[k - 1] : 0, joined(k, k + w) && joined(k, k - w) ? top[k + w] - top[k - w] : 0) / (2 * c);
     const q = Math.min(1, deepIn[k] / 0.3);
     const wave = 0.72 + 0.56 * lump((x0 + i * c) * 1.1 + seed, (z0 + j * c) * 1.1);
-    thick[k] = Math.min(CAP * wave * Math.sqrt(1 - (1 - q) ** 2), 0.7 * deepIn[k]) * (1 - sm(0.45, 0.95, steep));
+    thick[k] = Math.min(CAP * wave * Math.sqrt(1 - (1 - q) ** 2) + HEAP * wave * (1 - Math.exp(-(Math.min(9, deepIn[k]) ** 1.5) / 1.1)), 0.7 * deepIn[k]) * (1 - sm(0.45, 0.95, steep));
   }
   for (let n = 0; n < 2; n++) {
     const was = thick;
@@ -165,10 +179,26 @@ export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [
   for (let k = 0; k < N; k++) {
     if (away[k] > 1.7) continue;
     const [x, z] = [x0 + (k % w) * c, z0 + Math.floor(k / w) * c];
-    if (rooms.some(([a, b, rw, rd]) => Math.abs(x - a) < rw / 2 + STEP && Math.abs(z - b) < rd / 2 + STEP)) continue;
+    if (rooms.some((q) => beyond(q, x, z) < STEP)) continue;
     const wave = 0.35 + 1.15 * lump(x * 0.55 + seed, z * 0.55 + 9);
     const big = 0.2 + 0.8 * sm(0.008, 0.09, mass(k % w, Math.floor(k / w)));
     bank[k] = BANK * wave * big * Math.exp(-((away[k] / (0.3 + 0.28 * wave)) ** 1.5));
+  }
+  // what the wind has laid up beside it: [x, z, sin, cos of its turn, across, along, how high]
+  const laid = new Uint8Array(N);
+  for (const [dx, dz, s, q, wide, long, high] of drifts) {
+    const R = 0.62 * Math.hypot(wide, long);
+    for (let j = Math.max(0, Math.floor((dz - R - z0) / c)); j <= Math.min(h - 1, Math.ceil((dz + R - z0) / c)); j++)
+      for (let i = Math.max(0, Math.floor((dx - R - x0) / c)); i <= Math.min(w - 1, Math.ceil((dx + R - x0) / c)); i++) {
+        const [x, z] = [x0 + i * c - dx, z0 + j * c - dz];
+        const wob = 0.82 + 0.36 * lump((x + dx) * 0.9 + seed + 3, (z + dz) * 0.9);
+        const [a, b] = [(x * q - z * s) / (0.5 * wide * wob), (x * s + z * q) / (0.5 * long * wob)];
+        const l = a * a + b * b;
+        if (l >= 1) continue;
+        const k = j * w + i;
+        laid[k] = 1;
+        bank[k] = Math.max(bank[k], high * (1 - l) ** 1.5 * (0.65 + 0.7 * lump((x + dx) * 1.3 + 7, (z + dz) * 1.3 + seed)));
+      }
   }
 
   for (const [bx, by, bz, br] of bare) {
@@ -232,6 +262,7 @@ export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [
     for (let j = B; j < h - 2 * B; j += B)
       for (let i = B; i < w - 2 * B; i += B) {
         const k = j * w + i;
+        if (!use(k)) continue;
         const q = [k, k + B, k + w * B, k + w * B + B];
         if (!q.every(use) || !q.some((n) => deep[n] > 0.012)) continue;
         if (Math.max(...q.map(base)) - Math.min(...q.map(base)) > 2.2 * c * B + 0.03) continue;
@@ -240,7 +271,7 @@ export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [
       }
   };
   sheet((k) => held[k] === 1, (k) => top[k], thick, (k) => (thick[k] < 0.004 ? 0.006 : 0), (k) => (top[k] < G[k] + 0.45 ? 0.5 : 0));
-  sheet((k) => away[k] < 1.7 && (away[k] > 0 || around.some((o) => away[k + o * B] > 0)), under, bank, (k) => 0.045 * sm(0.09, 0.02, bank[k]), () => 1, B);
+  sheet((k) => (away[k] < 1.7 || laid[k]) && (away[k] > 0 || around.some((o) => away[k + o * B] > 0)), under, bank, (k) => 0.045 * sm(0.09, 0.02, bank[k]), () => 1, B);
   if (blown) {
     // carried in over a floor, burying what lies flat on it
     const lies = new Float32Array(N);
@@ -248,7 +279,7 @@ export function drape(parts, { ground = () => 0, cell = null, seed = 0, bare = [
     for (let k = 0; k < N; k++) {
       const [x, z] = [x0 + (k % w) * c, z0 + Math.floor(k / w) * c];
       // and a step out over the sill, down to the ground's own
-      const out = Math.min(...rooms.map(([a, b, rw, rd]) => Math.max(0, Math.abs(x - a) - rw / 2, Math.abs(z - b) - rd / 2)));
+      const out = Math.min(...rooms.map((q) => Math.max(0, beyond(q, x, z))));
       sill[k] = sm(0.1, 1, out);
       if (out < 1) lies[k] = 0.3 * blown.at(x, z) * (0.6 + 0.8 * lump(x * 1.3 + seed, z * 1.3));
     }

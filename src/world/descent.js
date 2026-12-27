@@ -3,8 +3,8 @@
 import { cameraBasis } from '../terminal/view-camera.js';
 import { layout } from '../terminal/bodies.js';
 
-// hold: where it waits inside the cloud until the ground is made; wake to woke: coming to where you last stood, once the pod is down for good
-export const DESCENT = { dive: 5.0, heat: [3.4, 5.0], thick: [4.1, 4.9], hold: 5.3, base: 6.4, burn: [8.7, 10.4], land: 10.4, hatch: [12.0, 13.3], out: [13.2, 15.7], title: 13.9, end: 15.9, wake: 6.5, woke: 12.9, reduced: 0.6, back: 0.6 };
+// hold: where it waits inside the cloud until the ground is made; load and woke: where the boot screen waits for it, and when you are up, once the pod is down for good
+export const DESCENT = { dive: 5.0, heat: [3.4, 5.0], thick: [4.1, 4.9], hold: 5.3, base: 6.4, burn: [8.7, 10.4], land: 10.4, hatch: [12.0, 13.3], out: [13.2, 15.7], title: 13.9, end: 15.9, load: 6.6, woke: 11.6, reduced: 0.6, back: 0.6 };
 // the pod, in metres: how high it starts, its floor, the seat's eye over the floor, yours standing, how far it leans forward falling, how deep it rams itself in, and how it is left leaning, [forward, sideways]
 export const POD = { top: 520, floor: 0.55, seat: 0.76, eye: 1.1, back: 0.44, lean: 0.34, clear: 3.4, sunk: 0.32, tip: [0.075, 0.14] };
 
@@ -127,29 +127,41 @@ export function wakeCamera(d, { pos, yaw, pitch }, ms = 0) {
   };
 }
 
-// coming to like a machine starting up: how long its self-test runs, how far the picture is off as it switches on, is lost once and holds, and the blocks it sharpens through, in px
+// coming to like a machine starting up: how long its self-test runs, then how far the picture is off as it switches on, is lost once and holds, and the blocks it sharpens through, in px
 const BOOT = {
-  log: 3.0,
-  lids: [[3.15, 1], [3.28, 0.8], [3.36, 0.74], [3.62, 0], [3.86, 0], [3.89, 1], [4.06, 1], [4.12, 0.76], [4.32, 0]],
+  log: DESCENT.load + 1.6,
+  lids: [[0.15, 1], [0.28, 0.8], [0.36, 0.74], [0.62, 0], [0.86, 0], [0.89, 1], [1.06, 1], [1.12, 0.76], [1.32, 0]],
   blocks: [28, 20, 14, 10, 7, 5, 4, 3],
   each: 0.26,
 };
-// the same without the self-test starts here
-export const AWAKE = { short: BOOT.log, sharp: BOOT.lids[0][0] + BOOT.blocks.length * BOOT.each };
-// s seconds after you begin to come to: { log 0..1 through the self-test, lids 1 off to 0 on, grain in px }
-export function bootAt(s) {
+// a restart after the cold took you: how long its shorter self-test runs, and when the picture is sharp again
+const RESTART = 3;
+export const AWAKE = { long: BOOT.log, short: RESTART, sharp: RESTART + BOOT.lids[0][0] + BOOT.blocks.length * BOOT.each };
+// s seconds after you begin to come to, behind a self-test log seconds long: { log 0..1 through it, lids 1 off to 0 on, grain in px }
+export function bootAt(at, log = BOOT.log) {
+  const s = at - log;
   const k = BOOT.lids.findIndex(([t]) => t > s);
   let lids = k < 0 ? 0 : 1;
   if (k > 0) {
     const [[a, p], [b, q]] = [BOOT.lids[k - 1], BOOT.lids[k]];
     lids = p + (q - p) * sm(a, b, s);
   }
-  return { log: s > 0 && s < BOOT.lids[0][0] ? Math.min(1, s / BOOT.log) : 0, lids, grain: s < BOOT.lids[0][0] ? 0 : (BOOT.blocks[Math.floor((s - BOOT.lids[0][0]) / BOOT.each)] ?? 0) };
+  return { log: at > 0 && s < BOOT.lids[0][0] ? Math.min(1, at / log) : 0, lids, grain: s < BOOT.lids[0][0] ? 0 : (BOOT.blocks[Math.floor((s - BOOT.lids[0][0]) / BOOT.each)] ?? 0) };
 }
 
 // everything the descent shows at t seconds after the press; again: the pod is down already and you come to where you last stood
 export function descentAt(t, { reduced = false, again = false } = {}) {
   const D = DESCENT;
+  const still = { u: 0, heat: 0, shake: 0, cloud: 0, thick: 0, white: 0, lids: 0, log: 0, grain: 0, rise: 1, fall: 0, burn: 0, jolt: 0, tip: 1, hatch: 1, out: 1 };
+  if (reduced && again) {
+    const dark = t <= D.reduced / 2;
+    const done = t >= D.reduced;
+    return { ...still, phase: done ? 'done' : 'below', scene: 'town', chrome: 0, lids: dark ? 1 : 0, log: dark ? D.load / BOOT.log : 0, title: dark ? 0 : 1, done };
+  }
+  if (again) {
+    const done = t >= D.woke;
+    return { ...still, phase: done ? 'done' : 'below', scene: 'town', chrome: 0, ...bootAt(t), rise: sm(BOOT.log + 0.5, D.woke, t), title: sm(D.woke - 1.6, D.woke, t), done };
+  }
   if (reduced) {
     const half = D.reduced / 2;
     const town = t >= half;
@@ -175,12 +187,6 @@ export function descentAt(t, { reduced = false, again = false } = {}) {
     lids: 0,
     rise: 1,
   };
-  if (again) {
-    const done = t >= D.woke;
-    // the dark comes over you inside the cloud
-    const dark = { log: 0, grain: 0, lids: sm(D.hold, D.base - 0.3, t) };
-    return { ...all, phase: done ? 'done' : all.phase, thick: before || t < D.base - 0.3 ? all.thick : 0, cloud: t < D.base - 0.3 ? all.cloud : 0, ...(t < D.wake ? dark : bootAt(t - D.wake)), rise: sm(D.wake + 3.5, D.woke, t), fall: 0, burn: 0, jolt: 0, tip: 1, hatch: 1, out: 1, title: sm(D.woke - 1.6, D.woke, t), done };
-  }
   return {
     ...all,
     phase: t >= D.end ? 'done' : all.phase,

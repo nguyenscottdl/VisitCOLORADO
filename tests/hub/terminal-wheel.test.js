@@ -16,20 +16,20 @@ test('wheel: gliding only lights a part; a click opens it, and a click takes wha
   const { w, picked, lit, words } = wheel();
   ok(w.el.hidden, 'shut');
   w.show(true);
-  eq(w.el.querySelectorAll('.term-wheel__part').length, 6);
+  eq(w.el.querySelectorAll('.term-wheel__part').length, 8);
   ok(/lights/i.test(words()) && /survival/i.test(words()), words());
   w.glide(3, -5);
   eq(lit(), null, 'a small move lights nothing');
   w.glide(0, -300);
   ok(w.at === 'root' && lit() === '0' && !picked.length, 'far up only lights it');
   w.glide(0, 170);
-  eq(lit(), '3', 'and down again the other');
+  eq(lit(), '4', 'and down again the other');
   w.glide(0, -170);
   ok(w.choose());
   ok(w.at === 'lights' && lit() === null && !w.el.hidden, 'the click opens it');
   ok(/lamp/i.test(words()) && /candle/i.test(words()), words());
   w.glide(0, 80);
-  eq(lit(), '3');
+  eq(lit(), '4');
   ok(!picked.length, 'not taken yet');
   ok(w.choose() && w.el.hidden, 'taken, and it shuts');
   eq(picked.join(), 'candle');
@@ -66,7 +66,22 @@ test('wheel: survival has the fire above, dim without wood, and the sticks below
   w.el.remove();
 });
 
-test('wheel: the sides do nothing, and back leads out', () => {
+test('wheel: at nine o’clock is the map, and one click takes it', () => {
+  const { w, picked, lit, words } = wheel();
+  w.show(true);
+  ok(/map/i.test(words()), words());
+  w.glide(-120, 6);
+  eq(lit(), '6');
+  ok(w.choose() && w.el.hidden);
+  eq(picked.join(), 'map');
+  w.show(true);
+  w.key('ArrowLeft');
+  ok(lit() === '6' && w.key('Enter'), 'and by the arrow keys');
+  eq(picked.join(), 'map,map');
+  w.el.remove();
+});
+
+test('wheel: three o’clock does nothing, and back leads out', () => {
   const { w, picked, lit } = wheel();
   w.show(true);
   w.glide(120, 10);

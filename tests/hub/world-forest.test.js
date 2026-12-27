@@ -1,7 +1,8 @@
 import { test, ok, eq } from './run.js';
 import { loadLand } from '../../src/world/land.js';
 import { planForest, trunkRadius } from '../../src/world/forest.js';
-import { SITES, PLANTED, siteToWorld } from '../../src/world/sites.js';
+import { SITES, PLANTED, YULE, FIRS_OUT, siteToWorld } from '../../src/world/sites.js';
+import { HOMES } from '../../src/world/homes.js';
 
 let landP = null;
 const theLand = () => (landP ??= loadLand('/Assets/World/land/'));
@@ -20,9 +21,9 @@ test('forest: the same seed grows the same forest, and another seed another', as
   ok(c.count !== a.count || c.data.some((v, i) => v !== a.data[i]), 'another seed, another forest');
 });
 
-test('forest: between 10k and 80k trees, a few of them dead', async () => {
+test('forest: between 65k and 90k trees, a few of them dead', async () => {
   const p = await thePlan();
-  ok(p.count >= 10000 && p.count <= 80000, `${p.count} trees`);
+  ok(p.count >= 65000 && p.count <= 90000, `${p.count} trees`);
   let dead = 0;
   for (let i = 0; i < p.count; i++) if ([6, 7, 11].includes(p.data[i * 6 + 5])) dead++;
   ok(dead / p.count > 0.02 && dead / p.count < 0.15, `${dead} dead of ${p.count}`);
@@ -53,7 +54,7 @@ test('forest: trees crowd where the mask is dense and thin out where it is spars
 test('forest: no tree on steep ground, on a place or on the landing', async () => {
   const land = await theLand();
   const p = await thePlan();
-  const planted = SITES.flatMap((s) => (PLANTED[s.id] ?? []).map(([a, b]) => siteToWorld(s, a, b)));
+  const planted = [...SITES.flatMap((s) => (PLANTED[s.id] ?? []).map(([a, b]) => siteToWorld(s, a, b))), siteToWorld(SITES.find((s) => s.id === 'chapel'), YULE[0], YULE[1]), ...[...SITES, ...HOMES].flatMap((s) => (FIRS_OUT[s.id] ?? s.firs ?? []).map(([a, b]) => siteToWorld(s, a, b)))];
   let steep = 0;
   let padded = 0;
   for (let i = 0; i < p.count; i++) {
@@ -235,8 +236,8 @@ test('forest: near trees are meshes and far ones impostors, each tree drawn once
   const s = forest.stats;
   ok(s.near > 40, `${s.near} near trees`);
   eq(s.near + s.far, plan.count, 'every tree drawn once');
-  const within = plan.near(pos[0], pos[2], 100).length;
-  ok(s.near >= within, `${s.near} meshes cover the ${within} trees within 100 m`);
+  const within = plan.near(pos[0], pos[2], 70).length;
+  ok(s.near >= within, `${s.near} meshes cover the ${within} trees within 70 m`);
   ok(s.tris < 600000, `${s.tris} triangles`);
   shot(g, forest, pos, 0, 0);
   forest.dispose();
@@ -257,13 +258,14 @@ test('forest: trees behind you are not drawn, but still cast their shadows', asy
     const [seen, cast] = [n('onBeforeRender'), n('onBeforeShadow')];
     eq(cast, forest.stats.near, 'all cast');
     ok(seen < 0.75 * cast && seen > 0.1 * cast, `${seen} of ${cast} drawn at ${yaw}`);
-    // every tree left out stands outside the view
+    // every tree left out stands outside the view or is all picture by then, and none of those is drawn
     for (const m of meshes()) {
       m.onBeforeRender();
+      for (let i = 0; i < m.count; i++) ok(Math.hypot(m.instanceMatrix.array[i * 16 + 12] - pos[0], m.instanceMatrix.array[i * 16 + 14] - pos[2]) < 72, 'a tree drawn that nobody sees');
       for (let i = m.count; i < forest.stats.near && i < m.userData.all; i++) {
         const [dx, dz] = [m.instanceMatrix.array[i * 16 + 12] - pos[0], m.instanceMatrix.array[i * 16 + 14] - pos[2]];
         const off = Math.abs(Math.atan2(Math.sin(Math.atan2(-dx, -dz) - yaw), Math.cos(Math.atan2(-dx, -dz) - yaw)));
-        if (off < 0.9) throw new Error(`a tree at ${off.toFixed(2)} rad left out`);
+        if (off < 0.9 && Math.hypot(dx, dz) < 70) throw new Error(`a tree at ${off.toFixed(2)} rad left out`);
       }
     }
   }
@@ -361,7 +363,7 @@ test('forest: mesh and card crossfade', async () => {
   const land = await theLand();
   const g = gl();
   const forest = createForest(THREE, land, oneTree(land, 200, 20, 16, 0), { renderer: g.renderer });
-  const pos = [200, land.height(200, 108) + 8, 108];
+  const pos = [200, land.height(200, 80) + 8, 80];
   forest.update(pos);
   const px = (d) => {
     let n = 0;
@@ -375,7 +377,7 @@ test('forest: mesh and card crossfade', async () => {
   const mesh = px(shot(g, forest, pos, 0, 0));
   forest.dispose();
   g.done();
-  ok(card > 5 && mesh > 5, `at 88 m: card ${card} px, mesh ${mesh} px`);
+  ok(card > 5 && mesh > 5, `at 60 m: card ${card} px, mesh ${mesh} px`);
 });
 
 test('forest: cards as bright as meshes', async () => {
@@ -440,4 +442,24 @@ test('forest: trees are drawn after what is solid, so the hidden ones cost nothi
   forest.dispose();
   g.done();
   ok(orders.length > 3 && orders.every((v) => v > 0 && v < 0.5), `orders ${[...new Set(orders)]}`);
+});
+
+test('forest: a dense wood of tall trees stands close round the chapel, none in its path, walls or graves', async () => {
+  const { SITES, worldToSite, GRAVES } = await import('../../src/world/sites.js');
+  const { YARD, lane } = await import('../../src/world/graves.js');
+  const land = await theLand();
+  const { data: f, count } = await thePlan();
+  const s = SITES.find((q) => q.id === 'chapel');
+  let [close, round] = [0, 0];
+  const bad = [];
+  for (let i = 0; i < count * 6; i += 6) {
+    const [a, b] = worldToSite(s, f[i], f[i + 2]);
+    const d = Math.hypot(a, b);
+    if (d < 32 && f[i + 4] > 10) close++;
+    if (d >= 32 && d < 70 && f[i + 4] > 6) round++;
+    if (d > 40) continue;
+    if (Math.abs(a) < 7.6 && b > -19 && b < 7 || (Math.abs(a) < 3 && b > 6 && b < 40) || (a > -30 && a < 3 && Math.abs(b - 16.3) < 1.5) || GRAVES.some(([x, z]) => Math.hypot(x - a, z - b) < 1.1)) bad.push(`${a.toFixed(1)},${b.toFixed(1)}`);
+  }
+  ok(close >= 28 && round > 170, `${close} by it, ${round} round it`);
+  eq(bad.length, 0, `in the way: ${bad}`);
 });

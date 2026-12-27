@@ -1,5 +1,5 @@
 import { test, ok, eq } from './run.js';
-import { createSnowpack, softness, settle, PACK } from '../../src/world/snowpack.js';
+import { createSnowpack, softness, settle, PACK, covered } from '../../src/world/snowpack.js';
 import { createTown } from '../../src/world/town.js';
 import { loadLand } from '../../src/world/land.js';
 import { planForest } from '../../src/world/forest.js';
@@ -125,6 +125,20 @@ test('snow: falling snow fills a trench, calm keeps it', () => {
   ok(whiteLeft < 0.3 * d0, `whiteout ${whiteLeft.toFixed(3)} of ${d0.toFixed(3)}`);
 });
 
+test('snow: marks fill slowly even in calm, until none can be seen; sooner in wind and snow', () => {
+  const left = (weather, sec) => {
+    const p = createSnowpack();
+    walk(p.press, 0, 0);
+    const d0 = p.at(0.1, -2.75)[0];
+    for (let s = 0; s < sec; s++) p.fill(covered(weather, 1));
+    return p.at(0.1, -2.75)[0] / d0;
+  };
+  const calm = { snow: 0.05, wind: 1 };
+  ok(left(calm, 30) > 0.6, `half a minute on ${left(calm, 30).toFixed(2)}`);
+  ok(left(calm, 360) < 0.04, `six minutes on ${left(calm, 360).toFixed(3)}`);
+  ok(left({ snow: 0.9, wind: 12 }, 90) < 0.04, 'in a storm');
+});
+
 test('snow: it knows which ground is trodden', () => {
   const p = createSnowpack({ soft: () => 1 });
   p.follow(0, 0);
@@ -161,13 +175,16 @@ test('snow: deep off the ways, packed on roads and places, thin on ice', async (
 // an open, level spot of deep snow with no tree within 8 m
 async function openSpot() {
   const land = await theLand();
+  const { HOMES } = await import('../../src/world/homes.js');
+  const { SITES } = await import('../../src/world/sites.js');
+  const free = (x, z) => ![...HOMES, ...SITES].some((h) => Math.hypot(h.x - x, h.z - z) < (h.r ?? 40) + 16);
   const soft = softness(land);
   const plan = planForest(land);
   for (let r = 60; r < 600; r += 12)
     for (let a = 0; a < 6.28; a += 0.3) {
       const x = Math.round(r * Math.cos(a));
       const z = Math.round(r * Math.sin(a));
-      if (soft(x, z) === 1 && land.slope(x, z) < 0.08 && !plan.near(x, z, 8).length && land.mask(x, z)[3] > 0.8) return { land, x, z, soft };
+      if (free(x, z) && soft(x, z) === 1 && land.slope(x, z) < 0.08 && !plan.near(x, z, 8).length && land.mask(x, z)[3] > 0.8) return { land, x, z, soft };
     }
   throw new Error('no open spot');
 }
@@ -314,4 +331,23 @@ test('snow: the town keeps its cover, starting from the sky it lands in', async 
   renderer.forceContextLoss();
   ok(Math.abs(first - (0.85 - 0.3) / 0.6) < 1e-6, `lands at ${first}`);
   ok(after > first + 0.03, `a storm builds it: ${first} → ${after}`);
+});
+
+test('snow: boots neither dig nor heap any on a path of planks', async () => {
+  const { treads, trodden } = await import('../../src/world/bulk.js');
+  const { pack: packed } = await import('../../src/world/make.js');
+  const { createForge } = await import('../../src/world/forge.js');
+  const tiny = await import('../../src/world/tiny.js');
+  // planks a metre and a half wide across the way
+  const f = createForge(tiny, 3, { dry: true });
+  for (let i = 0; i < 12; i++) f.block('wood', [i * 0.2, 0.05, 0], [0.19, 0.06, 1.5], [0, 0, 0], { bevel: 0.004 });
+  const on = trodden([treads(packed(f).parts, new tiny.Matrix4().elements, () => 0)]);
+  eq(on(1, 0), 'wood', 'on them');
+  eq(on(1, 1.2), null, 'beside them');
+  const pack = createSnowpack({ bare: (x, z) => (on(x, z) ? 1 : 0) });
+  for (let z = -1.6; z <= 1.6; z += 0.04) pack.tread(1, 1, z);
+  let most = 0;
+  for (let x = 0.3; x < 1.9; x += 0.05) for (let z = -0.6; z <= 0.6; z += 0.05) most = Math.max(most, ...pack.at(x, z));
+  ok(most < 0.004, `${(100 * most).toFixed(1)} cm on the planks`);
+  ok(pack.at(1, 1.2)[0] > 0.1, 'and a trench beside them');
 });

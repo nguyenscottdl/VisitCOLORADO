@@ -2,6 +2,7 @@ import { test, ok, eq } from './run.js';
 import { drape } from '../../src/world/drape.js';
 import { createForge } from '../../src/world/forge.js';
 import { pack } from '../../src/world/make.js';
+import { duckboards, logPath } from '../../src/world/supplies.js';
 
 const THREE = await import('three');
 const laid = (build, o = {}) => {
@@ -22,11 +23,33 @@ test('drape: snow lies on top of a block and thins to nothing at its edges', () 
   ok(top.filter((v) => Math.abs(v.x) > 0.93).every((v) => v.deep < 0.04), 'thin at the rim');
 });
 
+test('drape: a way of boards or half-logs lies in the snow and gathers no more of it than the ground beside it', () => {
+  for (const [name, way] of [['boards', (f) => duckboards(f, [0, -3], [0, 3], 1.2)], ['logs', (f) => logPath(f, [[0, -3], [0, 3]], 1.4)]]) {
+    const s = laid(way);
+    const high = s ? Math.max(0, ...verts(s).map((v) => v.y)) : 0;
+    ok(high < 0.03, `${name}: ${high.toFixed(2)} m of snow`);
+    const f = createForge(THREE, 3);
+    way(f);
+    const top = Math.max(...pack(f).parts.filter((p) => p.layer === 'main').map((p) => p.position.reduce((m, y, i) => (i % 3 === 1 ? Math.max(m, y) : m), -9)));
+    ok(top > 0.015 && top < 0.07, `${name} show ${top.toFixed(3)} m`);
+  }
+});
+
 test('drape: it banks against the foot of a wall and runs out on the ground', () => {
   const low = verts(laid(box)).filter((v) => v.y < 0.8);
   const near = low.filter((v) => Math.abs(v.x) > 1 && Math.abs(v.x) < 1.15 && Math.abs(v.z) < 0.6);
   ok(near.length && Math.max(...near.map((v) => v.y)) > 0.08, 'a bank at the wall');
   ok(low.filter((v) => Math.abs(v.x) > 2.4).every((v) => v.y < 0.02), 'none far out');
+});
+
+test('drape: a drift asked for is one with the bank it joins, and runs down into the ground all round', () => {
+  const s = verts(laid(box, { drifts: [[1.6, 0, 0, 1, 2.4, 3, 0.6]] })).filter((v) => v.y < 1.1);
+  const beside = s.filter((v) => Math.abs(v.x - 1.3) < 0.25 && Math.abs(v.z) < 0.5);
+  ok(Math.max(...beside.map((v) => v.y)) > 0.35, `${Math.max(...beside.map((v) => v.y)).toFixed(2)} m high at the wall`);
+  const far = s.filter((v) => v.x > 2.95 || Math.abs(v.z) > 2.4);
+  ok(far.every((v) => v.y < 0.01), 'nothing standing at its rim');
+  const seen = new Set();
+  ok(s.every((v) => { const k = `${v.x.toFixed(2)},${v.z.toFixed(2)}`; return !seen.has(k) && seen.add(k); }), 'one sheet, not two');
 });
 
 test('drape: none under a roof, none on a wire, none on a steep side', () => {
@@ -99,10 +122,13 @@ test('drape: no snow banks up inside a room, only against its outer walls', asyn
   const { ROOFS } = await import('../../src/world/sites.js');
   const THREE = await import('three');
   const land = await loadLand('/Assets/World/land/');
-  const made = makeThing(THREE, things(land).find((t) => t.it.id === 'lab'), (x, z) => land.height(x, z));
-  const [[x, z, w, d]] = ROOFS.lab;
+  for (const id of ['lab', 'camp']) {
+  const made = makeThing(THREE, things(land).find((t) => t.it.id === id), (x, z) => land.height(x, z));
+  const [[x, z, w, d, t = 0]] = ROOFS[id];
+  const [c, n] = [Math.cos(t), Math.sin(t)];
   let [inside, outside] = [0, 0];
   for (const { position: p, deep } of made.parts.filter((q) => q.kind === 'blanket'))
-    for (let i = 0; i < deep.length; i++) if (deep[i] > 0.02 && p[i * 3 + 1] < 1.2) Math.abs(p[i * 3] - x) < w / 2 - 0.1 && Math.abs(p[i * 3 + 2] - z) < d / 2 - 0.1 ? inside++ : outside++;
-  ok(inside === 0 && outside > 200, `${inside} in, ${outside} out`);
+    for (let i = 0; i < deep.length; i++) if (deep[i] > 0.02 && p[i * 3 + 1] < 1.2) { const [a, b] = [p[i * 3] - x, p[i * 3 + 2] - z]; Math.abs(a * c - b * n) < w / 2 - 0.1 && Math.abs(a * n + b * c) < d / 2 - 0.1 ? inside++ : outside++; }
+  ok(inside === 0 && outside > 200, `${id}: ${inside} in, ${outside} out`);
+  }
 });

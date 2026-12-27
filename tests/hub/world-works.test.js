@@ -53,7 +53,7 @@ test('works: every structure stands normal, snowed, crooked and destroyed, each 
     boardFence: [(f, s) => works.fence(f, [[0, 0], [9, 0]], 'board', s), 900],
     ironFence: [(f, s) => works.fence(f, [[0, 0], [9, 0]], 'iron', s), 1500],
     wireFence: [(f, s) => works.fence(f, [[0, 0], [9, 0]], 'wire', s), 500],
-    ironGate: [(f, s) => works.gateway(f, 0, 0, 0, s), 2500],
+    gateway: [(f, s) => works.gateway(f, 0, 0, 0, s), 1200],
     mast: [(f, s) => works.mast(f, 0, 0, 0, s), 400],
     pylon: [(f, s) => works.pylon(f, 0, 0, 0, s), 700],
     guardrail: [(f, s) => works.guardrail(f, [[0, 0, 0], [4, 0, 0], [8, 0, 1]], s), 500],
@@ -138,13 +138,13 @@ test('works: shutters and roofs show their faces', () => {
     return best;
   };
   const g = seen(gate, [3.6, 3.3, 20], [0, 0, -1]);
-  ok(['steel', 'armour', 'iron'].includes(g.kind) && g.point.z > -0.5, `gate: ${g.kind} at ${g.point?.z}`);
+  ok(['leafwood', 'steel', 'iron'].includes(g.kind) && g.point.z > -1.5, `gate: ${g.kind} at ${g.point?.z}`);
   // wound up over the way in to the mine lift
   const [s, room] = [2.75, 1.7].map((y) => seen(stacks, [0.3, y, -6], [0, 0, -1]));
   ok(s.kind === 'steel' && s.point.z > -13, `stacks: ${s.kind} at ${s.point?.z}`);
   ok(room.point.z < -14, `the room behind it: ${room.kind} at ${room.point?.z}`);
-  const l = seen(lab, [0.4, 2.2, 14], [0, 0, -1]);
-  ok(['steel', 'armour', 'iron'].includes(l.kind) && l.point.z > 6, `lab: ${l.kind} at ${l.point?.z}`);
+  const l = seen(lab, [0.4, 1.6, 14], [0, 0, -1]);
+  ok(['steel', 'glasspane'].includes(l.kind) && l.point.z > 6.8, `lab: ${l.kind} at ${l.point?.z}`);
   const c = seen((f) => car(f, 0, 0, 0, 'normal'), [0.1, 9, -1.6], [0, -1, 0]);
   ok(['car', 'snow'].includes(c.kind) && c.point.y > 0.8, `bonnet: ${c.kind} at ${c.point?.y}`);
   const roof = seen((f) => car(f, 0, 0, 0, 'destroyed'), [0.55, 9, 0.9], [0, -1, 0]);
@@ -161,8 +161,7 @@ test('works: shutters and roofs show their faces', () => {
   }
   const w = seen((f) => waterTower(f, 'snowed'), [2, 60, 0], [0, -1, 0]);
   ok(w.kind === 'snow', `tank roof: ${w.kind}`);
-  const box = seen(gate, [-40, 2.1, 10.4], [1, 0, 0]);
-  ok(box.kind === 'container', `container side: ${box.kind} at ${box.point?.x}`);
+
 });
 
 // what a builder shows toward +z over a grid of points: { kind, z } each, seen from z = from
@@ -184,23 +183,6 @@ function facing(build, xs, ys, from) {
   }));
 }
 const span = (a, b, n) => Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 0.5)) / n);
-
-test('works: the gate and the lab have blast doors: thick stepped armour, with even hazard stripes along the foot', async () => {
-  const { gateDoors, labDoor } = await import('../../src/world/blast.js');
-  for (const [name, build, w, h] of [['gate', (f) => gateDoors(f, 10.4, 5.75), 10.4, 5.75], ['lab', (f) => labDoor(f, 5, 2.1), 5, 2.1]]) {
-    const all = facing(build, span(-w / 2 + 0.1, w / 2 - 0.1, 40), span(0.1, h - 0.1, 24), 6).flat();
-    ok(all.every((q) => q.kind), `${name}: ${all.filter((q) => !q.kind).length} holes`);
-    const z = all.map((q) => q.z).sort((a, b) => a - b);
-    ok(z.at(-20) - z[20] > 0.2, `${name}: ${(z.at(-20) - z[20]).toFixed(2)} m of relief`);
-    ok(new Set(z.map((v) => v.toFixed(2))).size >= 8, `${name}: ${new Set(z.map((v) => v.toFixed(2))).size} depths`);
-    // the stripes: as much paint as steel, in at least 8 runs of about one width
-    const [row] = facing(build, span(-w / 2 + 0.3, w / 2 - 0.3, 260), [0.26], 6);
-    const runs = [];
-    row.forEach((q, i) => (i && (q.kind === 'paint') === runs.at(-1)[0] ? runs.at(-1)[1]++ : runs.push([q.kind === 'paint', 1])));
-    const paint = runs.slice(1, -1).filter(([p]) => p).map(([, n]) => n);
-    ok(paint.length >= 8 && Math.max(...paint) <= Math.min(...paint) + 3, `${name} stripes: ${paint}`);
-  }
-});
 
 test('works: a car door hangs open once, its doorway empty', () => {
   const f = forge();
@@ -330,3 +312,4 @@ test('works: a hole torn in a sheet has a smooth edge, not stairs', () => {
   }
   ok(n > 20 && off < 0.03, `${n} edge points, up to ${off.toFixed(3)} m off the circle`);
 });
+

@@ -1,5 +1,6 @@
 import { test, ok, eq, near } from './run.js';
-import { SITES, SPIRE } from '../../src/world/sites.js';
+import { SITES, SPIRE, worldToSite } from '../../src/world/sites.js';
+import { inStreet } from '../../src/world/cityplan.js';
 import { loadLand, decodePng16 } from '../../src/world/land.js';
 import { behind } from '../../src/world/behind.js';
 
@@ -28,7 +29,7 @@ test('land: heights in metres match the check points and lie flat across each dr
   near(mid, (L.height(x, z + cell) + L.height(x + cell, z)) / 2, 1e-3, 'the middle of a cell lies on the diagonal from (i, j+1) to (i+1, j)');
   const q = L.height(x + cell / 4, z + cell / 4);
   near(q, L.height(x, z) + ((L.height(x + cell, z) - L.height(x, z)) + (L.height(x, z + cell) - L.height(x, z))) / 4, 1e-3, 'the near triangle is a plane');
-  near(L.height(1e5, 0), L.height(L.size / 2, 0), 1e-6, 'beyond the edge it holds the edge height');
+  near(L.height(L.size / 2 + 900, 0), L.height(L.size / 2, 0), 1e-6, 'beyond the edge it holds the edge height');
 });
 
 test('land: mountains everywhere: you land on a pad among slopes, high ridges round it, no broad flat ground but the lake and the pads', async () => {
@@ -121,6 +122,30 @@ test('land: roads run from the landing to every place and the lake, never steep 
   }
 });
 
+test('land: thin snow bares every main road along its own wheel tracks, and nothing beside it', async () => {
+  const THREE = await import('three');
+  const { createTerrain } = await import('../../src/world/terrain.js');
+  const l = await land();
+  const t = createTerrain(THREE, l);
+  for (const to of ['gate', 'chapel', 'lab', 'camp', 'stacks']) {
+    const p = l.roads.find((r) => r.to === to).points;
+    let [on, all, off] = [0, 0, 0];
+    for (let i = 6; i < p.length - 1; i++) {
+      const [dx, dz] = [p[i + 1][0] - p[i - 1][0], p[i + 1][1] - p[i - 1][1]];
+      const n = Math.hypot(dx, dz);
+      const at = (o) => [p[i][0] - (dz / n) * o, p[i][1] + (dx / n) * o];
+      for (const o of [-1.15, 1.15]) (all++, (on += t.bare(...at(o), 0.3) > 0.5 ? 1 : 0));
+      // the streets of the town branch off it, paved and swept themselves
+      for (const o of [-9, 9, -11, 11]) if (!inStreet(...worldToSite(SITES.find((s) => s.id === 'stacks'), ...at(o)), 3) && l.roads.every((r) => r.points.every(([x, z]) => Math.hypot(x - at(o)[0], z - at(o)[1]) > 7.5)) && t.bare(...at(o), 0) > 0.1) off++;
+    }
+    ok(on / all > 0.6, `${to}: ${on} of ${all} bare in the tracks`);
+    eq(off, 0, `${to}: bare beside it`);
+    // thick snow buries it whole
+    ok(p.every(([x, z]) => t.bare(x, z, 0.95) < 0.3), `${to} under thick snow`);
+  }
+  t.dispose();
+});
+
 test('land: flat pads under the five places and the landing', async () => {
   const L = await land();
   for (const s of [...SITES.filter((q) => q.id !== 'crash' && q.id !== 'tarn'), SPIRE, { id: 'landing', x: 0, z: 0, r: 30 }]) {
@@ -128,6 +153,8 @@ test('land: flat pads under the five places and the landing', async () => {
     let hi = -Infinity;
     for (let a = 0; a < 6.28; a += 0.3)
       for (const f of [0, 0.4, 0.75]) {
+        // the gate is cut in the rock behind it
+        if (s.id === 'gate' && Math.sin(a) * s.r * f < -12) continue;
         const h = L.height(s.x + Math.cos(a) * s.r * f, s.z + Math.sin(a) * s.r * f);
         lo = Math.min(lo, h);
         hi = Math.max(hi, h);

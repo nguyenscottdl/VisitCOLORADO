@@ -3,9 +3,13 @@
 import { CHURCH, churchSolids, churchDeck, candle } from './cathedral.js';
 import { RAISED, STAIR, TREADS, downhill, hill, hillSolids, stairAt } from './hill.js';
 import { LEFT, WAYS, boulders, leavings, leftSolids } from './leavings.js';
+import { courtSolids } from './forecourt.js';
 import { tubes, chain } from './works.js';
+import { NAMES } from './kanji.js';
+import { plaque } from './street.js';
 import { LIFT } from './lift.js';
-import { TUNNELS, STANDS, STOPS, at, near, size, climbed } from './drifts.js';
+import { SHAFT as PIT } from './sites.js';
+import { WAY, DOORS, TUNNELS, STANDS, STOPS, at, near, size, climbed } from './drifts.js';
 
 export { TUNNELS, RAISED, STAIR, TREADS, LEFT, WAYS, boulders };
 
@@ -131,7 +135,7 @@ export function caveDeck(x, z) {
 export function caveSolids() {
   const out = churchSolids().map((b) => ({ ...b, z: b.z + CHURCH.z }));
   const add = (x, z, w, d, yaw = 0) => out.push({ x, z, w, d, yaw });
-  out.push(...hillSolids(), ...leftSolids());
+  out.push(...hillSolids(), ...leftSolids(), ...courtSolids());
   // each lift's frame, and the rock to both sides of each tunnel's mouth
   for (const q of FEET) {
     const [c, n] = [Math.cos(q.yaw), Math.sin(q.yaw)];
@@ -142,6 +146,14 @@ export function caveSolids() {
   for (const t of TUNNELS) for (const [s, side, turn, , w, d] of STANDS[t.id]) {
     const p = at(t, s);
     add(p.x + side * Math.cos(p.yaw), p.z - side * Math.sin(p.yaw), w, d, p.yaw + turn);
+  }
+  // the walls the lab's doors stand in
+  const lab = TUNNELS.find((t) => t.id === 'lab');
+  for (const { s } of DOORS) for (const k of [-1, 1]) {
+    const p = at(lab, s);
+    const w = size(lab, s).hw + 0.4 - WAY.w / 2;
+    const side = k * (WAY.w / 2 + w / 2);
+    add(p.x + side * Math.cos(p.yaw), p.z - side * Math.sin(p.yaw), w, 0.3, p.yaw);
   }
   for (const t of TUNNELS) for (const [s, side, way] of STOPS[t.id]) {
     const p = at(t, s + 0.3 * way);
@@ -230,10 +242,7 @@ function tunnel(f, t) {
     // rails, sleepers and a board
     for (let i = 0; i < 9; i++) f.plank('dark', [-0.85, 0.03, 1.6 + i * 0.85], [0.85, 0.03 + jit(0.02), 1.6 + i * 0.85 + jit(0.06)], 0.22, 0.12, { tone: 0.9 });
     for (const k of [-1, 1]) f.plank('rust', [k * 0.42, 0.14, 1], [k * 0.42 + jit(0.05), 0.14, 8.8], 0.06, 0.11, { snapB: 0.6 });
-    f.within([0, 4.75, 1.45], [0.06, 0, jit(0.05)], () => {
-      for (const y of [-0.2, 0.2]) f.plank('dark', [-1.55, y, 0], [1.55, y, 0], 0.38, 0.05, { n: [0, 0, 1], tone: 1.3 });
-      f.mark(t.name, [0, 0, 0.03], { w: 3, h: 0.7 });
-    });
+    f.within([0, 4.85, 1.45], [0.06, 0, jit(0.05)], () => plaque(f, NAMES[t.name], 3.6, 1.05, { snow: 0 }));
     tubes(f, [0, 3.7, 1.45], [0.9, 0, 0], 1.3, { power: 10, reach: 16 });
   });
 }
@@ -346,8 +355,10 @@ export function cavern(f) {
     }
 }
 
-// a shaft from the roof at y0 up to its top, timbered, with its guide ropes, and the landing under it; mouth is how wide the roof opens and rise how far up it narrows
-export function shaft(f, { y0, mouth, top, rise = 11 }) {
+// how deep a shaft is lined, whole down to the first and in tatters to the second, metres
+export const LINED = [26, 44];
+// a shaft from the roof at y0 up to its top, timbered, with its guide ropes, and the landing under it; mouth is how wide the roof opens and rise how far up it narrows; lined: what its top is lined with, and where that starts from
+export function shaft(f, { y0, mouth, top, rise = 11, lined }) {
   const { r, jit } = f;
   f.sheet('cavern', (u, v) => {
     const a = u * TAU;
@@ -362,9 +373,14 @@ export function shaft(f, { y0, mouth, top, rise = 11 }) {
     return [q * Math.cos(a), y, q * Math.sin(a)];
   }, 28, Math.round((top - y0) / 0.9), { w: 12, d: top - y0, loop: true, flip: true, spread: 0 });
   const h = 1.42;
-  for (let y = y0 + 0.55 * rise; y < top; y += 2.6) {
+  f.within([0, lined.y, 0], [0, 0, 0], () => {
+    lined.make(f, PIT.w / 2, 0.6, LINED[1], (d) => 1 - smooth(LINED[0], LINED[1], d));
+    // the rails above run on as far
+    for (const k of [-1, 1]) f.plank('iron', [k * (PIT.w / 2 - 0.05), -0.6, 0], [k * (PIT.w / 2 - 0.05), -LINED[1] - 3 * k, 0], 0.1, 0.07, { n: [k, 0, 0], tone: 1.5 });
+  });
+  for (let y = y0 + 0.55 * rise; y < lined.y - LINED[0]; y += 2.6) {
     for (let s = 0; s < 4; s++) f.within([0, y, 0], [0, (s * Math.PI) / 2, 0], () => f.plank('log', [-h - 0.25, 0, h + 0.06], [h + 0.25, jit(0.03), h + 0.06], 0.22, 0.2, { tone: 0.75 }));
-    if (y + 2.6 < top) for (const a of [-1, 1]) for (const b of [-1, 1]) f.plank('log', [a * h, y, b * h], [a * h + jit(0.03), y + 2.6, b * h], 0.17, 0.17, { n: [0, 0, 1], tone: 0.7 });
+    if (y + 2.6 < lined.y - LINED[0]) for (const a of [-1, 1]) for (const b of [-1, 1]) f.plank('log', [a * h, y, b * h], [a * h + jit(0.03), y + 2.6, b * h], 0.17, 0.17, { n: [0, 0, 1], tone: 0.7 });
     if (r() < 0.6) f.within([0, y + 0.2, 0], [0, Math.floor(r() * 4) * (Math.PI / 2), 0], () => {
       for (let i = 0; i < 6; i++) if (r() < 0.75) f.plank('dark', [-h, 0.2 + i * 0.38, h + 0.12], [h, 0.2 + i * 0.38 + jit(0.03), h + 0.12], 0.34, 0.05, { n: [0, 0, 1], tone: 1.1, snap: 0.2 });
     });

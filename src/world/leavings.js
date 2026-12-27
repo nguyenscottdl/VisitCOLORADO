@@ -44,7 +44,7 @@ export const LEFT = [
   ['haul', 3.9, 23.2, 0.35], ['haul', -3.2, 28.2, 1.4], ['hoist', -9.6, 26.6, Math.PI / 2], ['scaffold', 8.9, 27.6, 0.04], ['stacks', 6.9, 21.3, 2.7], ['stacks', 13.2, 20.6, 3.4], ['worklight', 5.6, 26.5, -1.3], ['worklight', 10, 20.4, 3.4], ['generator', 15.8, 23.4, 0.9],
   // before the church
   ['bank', 6.9, 75.2, 3.02], ['bank', -6.9, 75.2, 3.28], ['stacks', 5.2, 70.6, 3.6], ['stacks', -5.4, 71.2, 2.7], ['worklight', 10.4, 73.3, 3.9], ['junction', 2.5, 80.4, 0], ['junction', -2.5, 80.4, 0],
-  ['crates', 9.8, 69.2, 0.35], ['generator', -10.4, 71.4, 1.2], ['reel', -8.2, 67.6, 0.4], ['barrels', 18.6, 72.6, 0.3], ['scaffold', -14.4, 74.9, 0], ['tent', 20.2, 67.6, 0.5], ['bench', -19.6, 68, 0.5],
+  ['crates', 9.8, 69.2, 0.35], ['generator', -10.4, 71.4, 1.2], ['reel', -13.3, 70.4, 0.1], ['barrels', 18.6, 72.6, 0.3], ['scaffold', -14.4, 74.9, 0], ['tent', 20, 68.8, 0.5], ['bench', -19.6, 68, 0.5],
 ];
 // how much ground each takes, across and along
 const SIZE = { tipped: [1.7, 2.2], generator: [2.1, 1.2], lamps: [1.6, 1.2], derrick: [3, 3], crates: [2.5, 1.9], barrels: [2.2, 1.5], reel: [1.1, 1.6], scaffold: [3.4, 1.7], tent: [3.8, 2.9], camp: [2.8, 2.4], bench: [2.1, 1.5], timber: [1.7, 3.9], pump: [1.9, 1.3], sledge: [1.2, 2.7], girder: [1.3, 8.6], cairns: [3, 1], survey: [0.7, 0.7], spur: [1.5, 5.6], haul: [1.35, 2.1], hoist: [2.5, 2.9], stacks: [2.3, 2.5], bank: [3.9, 2.4], worklight: [1.1, 1.1], junction: [0.62, 0.44] };
@@ -99,6 +99,11 @@ export const GLIMS = [
   [[6.6, 1.4, 73], 8, [0.2, 0.6, 0.45], 'screen'],
   [[-6.6, 1.4, 73], 8, [0.6, 0.32, 0.12], 'screen'],
   [[9.6, 1.9, 72.6], 10, [0.45, 0.55, 0.6], 'fault'],
+  // the computer by the door, and what the two great figures hold
+  [[3.9, 1.8, 75.7], 6.5, [0.75, 0.46, 0.12], 'screen'],
+  ...[-1, 1].map((k) => [[k * 7.4, 5.8, 64.2], 15, [0.85, 0.45, 0.17], 'waver']),
+  // the braziers down its sides
+  ...[-1, 1].flatMap((k) => [106, 124].map((z) => [[k * 20.8, 3, z], 13, [0.8, 0.42, 0.16], 'waver'])),
 ].map(([at, ...more]) => [[at[0], at[1] + (at[2] > RAISED.z0 ? CHURCH.y : 0), at[2]], ...more]);
 
 // a road of logs to the foot of the steps, no two alike: [x, z, turned, half its length, how thick]

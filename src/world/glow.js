@@ -1,12 +1,19 @@
 // What light looks like from outside it: pools on the snow under far lamps, halos round the glass, and shafts in thick air
 
+// how many points the map of the pools has a side, and how wide it is in metres
+const MAP = 256;
+const WIDE = 180;
 const RINGS = 9;
 const SPOKES = 20;
+// how wide the parts of the valley are that pools are drawn by, in metres
+const AREA = 150;
 // the same falloff as a real point light on snow
 const POOL_VERT = /* glsl */ `
 attribute vec4 aLamp;
 attribute vec4 aTint;
 attribute float aTar;
+uniform vec3 uPoolsO;
+varying float vHigh;
 uniform float uPool[COUNT];
 uniform float uHaze;
 uniform float uFresh;
@@ -19,14 +26,35 @@ void main() {
   float l = length(d);
   float edge = clamp(1.0 - pow(l / aTint.w, 4.0), 0.0, 1.0);
   vec4 mv = viewMatrix * at;
-  vLight = aTint.rgb * level * edge * edge * max(0.0, d.y / l) / max(l * l, 0.2) * 0.24 * mix(mix(0.12, 1.0, uFresh), 1.0, aTar) * exp(uHaze * mv.z);
+  vLight = aTint.rgb * level * edge * edge * max(0.0, d.y / l) / max(l * l, 0.2) * 0.24 * mix(mix(0.12, 1.0, uFresh), 1.0, aTar);
+  vHigh = at.y + 100.0;
+#ifndef MAPPED
+  // near you the map lays them instead
+  vec2 sAt = abs(at.xz - uPoolsO.xy) / uPoolsO.z;
+  vLight *= exp(uHaze * mv.z) * smoothstep(0.42, 0.48, max(sAt.x, sAt.y));
+#endif
   gl_Position = level > 0.003 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+// what the map of the pools adds to a surface near the ground, by how much of it that surface takes
+export const POOLED = (take = '1.0') => /* glsl */ `
+{
+  vec2 sAt = (vFogW.xz - uPoolsO.xy) / uPoolsO.z;
+  float sIn = smoothstep(0.48, 0.42, max(abs(sAt.x), abs(sAt.y)));
+  if (sIn > 0.0) {
+    vec4 sPool = texture2D(uPools, vec2(0.5 + sAt.x, 0.5 - sAt.y));
+    float sOver = vFogW.y + 100.0 - sPool.a;
+    gl_FragColor.rgb += linearToOutputTexel(vec4(sPool.rgb * ${take} * sIn * exp(-uHazeD * distance(vFogW, cameraPosition)), 1.0)).rgb;
+  }
 }`;
 const POOL_FRAG = /* glsl */ `
 uniform float uNight;
 varying vec3 vLight;
+varying float vHigh;
 void main() {
   gl_FragColor = vec4(vLight * uNight, 1.0);
+#ifdef MAPPED
+  gl_FragColor.a = vHigh;
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -94,10 +122,13 @@ void main() {
 }`;
 
 // lamps: { at, tint, power, reach, halo metres wide, cone { dir, long, wide }, level now, share a real light already gives }
-export function createGlow(THREE, { lamps, ground, keep, fogU = null, tar = null }) {
+export function createGlow(THREE, { lamps, ground, keep, fogU = null, tar = null, shade = null }) {
+  const colour = new THREE.Color();
   const group = new THREE.Group();
   const n = Math.max(1, lamps.length);
-  const u = { uPool: { value: new Float32Array(n) }, uLevel: { value: new Float32Array(n) }, uHaze: fogU?.uHazeD ?? { value: 0 }, uFresh: { value: 1 }, uNight: { value: 1 }, uThick: { value: 0.3 } };
+  // the map may be laid in uniforms that others already hold
+  const map = shade?.uPools ? { uPools: shade.uPools, uPoolsO: shade.uPoolsO } : { uPools: { value: null }, uPoolsO: { value: new THREE.Vector3(0, 0, 1e-3) } };
+  const u = { uPoolsO: map.uPoolsO, uPool: { value: new Float32Array(n) }, uLevel: { value: new Float32Array(n) }, uHaze: fogU?.uHazeD ?? { value: 0 }, uFresh: { value: 1 }, uNight: { value: 1 }, uThick: { value: 0.3 } };
   const material = (vertexShader, fragmentShader, more = {}) =>
     keep(new THREE.ShaderMaterial({ uniforms: u, defines: { COUNT: n }, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...more }));
   const add = (geometry, mat) => {
@@ -107,13 +138,22 @@ export function createGlow(THREE, { lamps, ground, keep, fogU = null, tar = null
     group.add(m);
     return m;
   };
+  const above = new THREE.Scene();
+  const target = keep(new THREE.WebGLRenderTarget(MAP, MAP, { type: THREE.HalfFloatType, depthBuffer: false }));
+  const eye = new THREE.OrthographicCamera(-WIDE / 2, WIDE / 2, WIDE / 2, -WIDE / 2, 1, 3000);
+  eye.rotation.x = -Math.PI / 2;
+  map.uPools.value = target.texture;
   // the pools: a disc of rings laid on the ground under each lamp
-  const [pos, lampA, tintA, tarA, index] = [[], [], [], [], []];
+  const [pos, lampA, tintA, tarA] = [[], [], [], []];
+  // their triangles by the part of the valley they lie in, so that only those in view are drawn
+  const areas = new Map();
   lamps.forEach((l, id) => {
     const high = l.at.y - ground(l.at.x, l.at.z);
     if (high < 0.15 || high > 9 || !l.power) return;
     const wide = Math.min(l.reach * 0.85, 4 + 2.4 * high);
     const base = pos.length / 3;
+    const area = `${Math.floor(l.at.x / AREA)},${Math.floor(l.at.z / AREA)}`;
+    const index = areas.get(area) ?? areas.set(area, []).get(area);
     for (let j = 0; j <= RINGS; j++)
       for (let i = 0; i < SPOKES; i++) {
         const q = wide * (j / RINGS) ** 1.4;
@@ -129,14 +169,23 @@ export function createGlow(THREE, { lamps, ground, keep, fogU = null, tar = null
         index.push(p + i, r + k, r + i, p + i, p + k, r + k);
       }
   });
-  if (index.length) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('aLamp', new THREE.Float32BufferAttribute(lampA, 4));
-    g.setAttribute('aTint', new THREE.Float32BufferAttribute(tintA, 4));
-    g.setAttribute('aTar', new THREE.Float32BufferAttribute(tarA, 1));
-    g.setIndex(index);
-    add(g, material(POOL_VERT, POOL_FRAG, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+  if (areas.size) {
+    const shared = { position: [pos, 3], aLamp: [lampA, 4], aTint: [tintA, 4], aTar: [tarA, 1] };
+    for (const k of Object.keys(shared)) shared[k] = new THREE.Float32BufferAttribute(...shared[k]);
+    const lit = material(POOL_VERT, POOL_FRAG, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    // the same pools from straight above, for the snow that lies over the ground
+    const mapped = keep(new THREE.ShaderMaterial({ uniforms: u, defines: { COUNT: n, MAPPED: '' }, vertexShader: POOL_VERT, fragmentShader: POOL_FRAG, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, blendEquationAlpha: THREE.MaxEquation }));
+    for (const index of areas.values()) {
+      const g = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(shared)) g.setAttribute(k, a);
+      g.setIndex(index);
+      const box = new THREE.Box3();
+      const p = new THREE.Vector3();
+      for (const i of index) box.expandByPoint(p.fromBufferAttribute(shared.position, i));
+      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      add(g, lit).frustumCulled = true;
+      above.add(new THREE.Mesh(g, mapped));
+    }
   }
   // the halos: a soft disc turned to the eye round each lamp's glass
   const halos = lamps.map((l, id) => [l, id]).filter(([l]) => l.halo > 0);
@@ -167,6 +216,22 @@ export function createGlow(THREE, { lamps, ground, keep, fogU = null, tar = null
   }
   return {
     group,
+    map,
+    target,
+    // maps the pools round pos
+    draw(renderer, pos) {
+      const [x, z] = [Math.round(pos[0] / 4) * 4, Math.round(pos[2] / 4) * 4];
+      eye.position.set(x, 2000, z);
+      map.uPoolsO.value.set(x, z, WIDE);
+      const [was, clear] = [renderer.getRenderTarget(), renderer.getClearAlpha()];
+      renderer.getClearColor(colour);
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(above, eye);
+      renderer.setRenderTarget(was);
+      renderer.setClearColor(colour, clear);
+    },
     // takes the lamps' levels; night 0..1, how thick the air is 0..1, and how much fresh snow lies
     update(night = 1, thick = 0.3, fresh = 1) {
       turn?.();

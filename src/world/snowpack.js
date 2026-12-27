@@ -1,5 +1,6 @@
 // The deep snow round the walker: trenches and berms the steps plough into a window that follows them, filled again by falling snow
 import { SITES, SPIRE } from './sites.js';
+import { waysOf } from './ways.js';
 import { SOLE, pressed } from './sole.js';
 
 // the window's width and cells, the trench's depth, the berm's height and the eye's sink in metres, and how fast falling snow fills
@@ -22,7 +23,7 @@ export function softness(land, firm = () => 0) {
         v[k] = Math.min(v[k], at(Math.hypot(-size / 2 + i * cell - x, -size / 2 + j * cell - z)));
       }
   };
-  for (const road of land.roads ?? []) for (const [x, z] of road.points) stamp(x, z, 9, (d) => 0.25 + 0.75 * sm(5, 8, d));
+  for (const road of waysOf(land)) for (const [x, z] of road.points) stamp(x, z, 9, (d) => 0.25 + 0.75 * sm(5, 8, d));
   for (const s of [...SITES, SPIRE, { x: 0, z: 0, r: 30 }]) stamp(s.x, s.z, s.r * 1.3 + 8, (d) => 0.3 + 0.7 * sm(s.r * 1.1, s.r * 1.3 + 8, d));
   if (land.lake) stamp(land.lake.x, land.lake.z, land.lake.r + 8, (d) => 0.1 + 0.9 * sm(land.lake.r + 1, land.lake.r + 8, d));
   return (x, z) => {
@@ -42,6 +43,9 @@ export function softness(land, firm = () => 0) {
 
 // fresh cover from 0 to 1 after dt seconds: snow beyond a light fall builds it, the rest of the time it settles
 export const settle = (cover, snow, dt) => Math.min(1, Math.max(0, cover + dt * (Math.max(0, snow - 0.2) / 100 - (1 - snow) / 480)));
+
+// how much falls or drifts into marks in dt seconds: what the sky sends, and what the wind and the frost carry even when it sends none
+export const covered = ({ snow, wind = 0 }, dt) => dt * (snow + 0.36 + 0.03 * wind);
 
 // The field of scooped and heaped snow in a window that goes with the walker, its cells reused as it moves. tread(side, x, z) drags a foot there, press() sets it down, fill(snowfall) as snow falls; at(x, z) gives [trench, heap] in metres
 export function createSnowpack({ soft = () => 1, bare = () => 0 } = {}) {
@@ -163,7 +167,7 @@ export function createSnowpack({ soft = () => 1, bare = () => 0 } = {}) {
           const ahead = still ? 0.4 : Math.max(0, a / (far || 1));
           // clods: some lumps catch much of it, others none
           const w = Math.exp(-(((e - 1.05) / 0.75) ** 2)) * (0.16 + 1.3 * ahead * ahead) * (0.12 + 1.9 * (sm(0.3, 0.75, 0.45 * rough + 0.55 * lumps((i + 0.5) * cell + 40, (j + 0.5) * cell, 0.29)) * (0.6 + 0.8 * noise(i, j)))) * (trench[k] * thin > 0.5 * deep ? 0.05 : 1);
-          if (w > 0.02) (share += w), ring.push(I, J, w);
+          if (w > 0.02 && lies(i, j) > 0.1) (share += w), ring.push(I, J, w);
         }
       }
     if (moved > 0 && share > 0) {

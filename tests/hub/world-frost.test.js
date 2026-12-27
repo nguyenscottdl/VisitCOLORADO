@@ -42,7 +42,7 @@ const mean = (d) => d.reduce((s, v, i) => s + (i % 4 < 3 ? v : 0), 0) / (W * H *
 
 test('frost: none leaves the picture as it was; it grows in from the borders and leaves the middle to see through', async () => {
   const plain = await shot();
-  eq(changed(plain, await shot({ cold: { frost: 0, breath: 0, dark: 0 } }), WHOLE, 0), 0);
+  eq(changed(plain, await shot({ cold: { frost: 0, dark: 0 } }), WHOLE, 0), 0);
   const [some, much, full] = [await shot({ cold: { frost: 0.3 } }), await shot({ cold: { frost: 0.65 } }), await shot({ cold: { frost: 1 } })];
   const cover = [some, much, full].map((d) => changed(plain, d, WHOLE, 45));
   ok(cover[0] > 0.02 && cover[1] > 1.6 * cover[0] && cover[2] > 1.2 * cover[1], cover.map((v) => v.toFixed(3)).join());
@@ -56,17 +56,9 @@ test('frost: dim at night, and drawn under the terminal look too', async () => {
   ok(changed(await shot({ ascii: true }), await shot({ ascii: true, cold: { frost: 0.8 } }), WHOLE, 45) > 0.08, 'dithered');
 });
 
-test('frost: breath clouds the air low in the middle, never with motion off; passing out goes black', async () => {
-  const plain = await shot({ still: false, t: 90000 });
+test('frost: a robot has no breath to see; passing out goes black', async () => {
   let most = 0;
-  let high = 0;
-  for (let t = 0; t < 4000; t += 250) {
-    const [a, b] = [await shot({ still: false, t: 90000 + t }), await shot({ still: false, t: 90000 + t, cold: { breath: 1 } })];
-    most = Math.max(most, changed(a, b, [0.3, 0.6, 0.7, 1]));
-    high = Math.max(high, changed(a, b, [0, 0, 1, 0.3]));
-  }
-  ok(plain && most > 0.25, `${most.toFixed(2)} clouded`);
-  ok(high < 0.02, `${high.toFixed(2)} up high`);
-  eq(changed(await shot(), await shot({ cold: { breath: 1 } }), WHOLE, 0), 0);
+  for (let t = 0; t < 4000; t += 500) most = Math.max(most, changed(await shot({ still: false, t: 90000 + t }), await shot({ still: false, t: 90000 + t, cold: { breath: 1 } }), WHOLE, 0));
+  eq(most, 0);
   ok(mean(await shot({ cold: { dark: 1 } })) < 1, 'black');
 });

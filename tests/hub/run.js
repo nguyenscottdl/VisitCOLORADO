@@ -36,6 +36,7 @@ export async function run(loadErrors = []) {
   }
   for (const t of list) {
     const t0 = performance.now();
+    document.title = [`${lines.length}/${list.length} ${t.name}`, ...lines.filter((l) => l.startsWith('FAIL'))].join(' | ').slice(0, 1500);
     try {
       await t.fn();
       lines.push(`ok   ${t.name} (${Math.round(performance.now() - t0)} ms)`);

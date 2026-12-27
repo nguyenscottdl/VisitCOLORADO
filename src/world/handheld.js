@@ -1,11 +1,12 @@
-// Your right hand and the light in it, drawn over the view: raised, lit, put out, filled, and swung as you walk
+// Your two hands drawn over the view: the right with a light in it, raised, lit, put out, filled and swung as you walk; the left with the watch, turned up to you
 
 import { createStuff } from './stuff.js';
 import { GLOBE, WICK } from './handwork.js';
 import { loadHand, createHand } from './hand.js';
+import { atEase } from './atease.js';
 
-// where the grip rests in the view, metres right, up and toward you, and the flame from it
-const REST = { lamp: [0.225, -0.045, -0.53], candle: [0.205, -0.205, -0.5] };
+// where the grip rests in the view, metres right, up and toward you, and the flame from it; for the watch it is the left wrist, metres left
+const REST = { lamp: [0.2, -0.112, -0.47], candle: [0.205, -0.205, -0.5], watch: [0.105, -0.232, -0.44] };
 const BULB = { lamp: [0, -0.142, 0], candle: [0, 0.105, 0] };
 const TINT = { lamp: 0xffb562, candle: 0xffa94e };
 const HALO = { lamp: [0.42, 0.42], candle: [0.3, 0.46] };
@@ -13,8 +14,10 @@ const HALO = { lamp: [0.42, 0.42], candle: [0.3, 0.46] };
 export const WARMTH = { lamp: [2.5, 1.55, 0.72], candle: [2.3, 1.32, 0.58] };
 // what each closes on, which way the hand runs back from it and its thumb points, and how the wrist bends
 const HOLD = {
-  lamp: { grip: 'bail', back: [0.4, -0.36, 0.84], thumb: [-0.9, 0, 0.43], wrist: [0.24, 0, -0.12] },
+  lamp: { grip: 'bail', back: [0.34, -0.66, 0.67], thumb: [-0.9, 0, 0.43], wrist: [0.2, 0, -0.1] },
   candle: { grip: 'candle', back: [0.42, -0.05, 0.9], thumb: [0, 1, 0], wrist: [0.1, 0, -0.62] },
+  // the back of the hand toward you, like looking at a watch
+  watch: { grip: 'loose', back: [0.86, -0.4, 0.32], thumb: [-0.42, -0.62, 0.66], wrist: [0, 0, 0] },
 };
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -53,7 +56,9 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
   const hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 1);
   const key = new THREE.DirectionalLight(0xffffff, 0);
   const bulb = new THREE.PointLight(0xffffff, 0, 1.6, 2);
-  scene.add(hemi, key, bulb);
+  // the hologram's own light on the left arm
+  const gleam = new THREE.PointLight(0xffb347, 0, 1.6, 2);
+  scene.add(hemi, key, bulb, gleam);
   const still = (g) => (g.traverse((o) => Object.assign(o, { frustumCulled: false, castShadow: false, receiveShadow: false })), g);
   const piece = (id) => {
     const g = new THREE.Group();
@@ -87,10 +92,14 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
   // the lamp hangs from the bail in your fist, the candle stands in it
   const hung = new THREE.Group();
   hung.add(lamp, still(globe));
-  const rigs = { lamp: new THREE.Group(), candle: new THREE.Group() };
+  const rigs = { lamp: new THREE.Group(), candle: new THREE.Group(), watch: new THREE.Group() };
   rigs.lamp.add(hung);
   rigs.candle.add(candle);
-  scene.add(rigs.lamp, rigs.candle);
+  // the left hand is the right one mirrored
+  const mirror = new THREE.Group();
+  mirror.scale.x = -1;
+  mirror.add(rigs.watch);
+  scene.add(rigs.lamp, rigs.candle, mirror);
   // the hand itself, once its file is here
   const skin = {
     white: keep(coat(new THREE.MeshStandardMaterial({ color: 0xb9bcc4, roughness: 0.46 }), 'white')),
@@ -98,18 +107,49 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
     steel: keep(coat(new THREE.MeshStandardMaterial({ color: 0x4a4e57, roughness: 0.42, metalness: 0.55 }), 'steel')),
     glow: keep(new THREE.MeshBasicMaterial({ color: 0x9a55ff })),
   };
-  let hand = null;
+  // the band on your wrist: a pale steel ring, and on the back of it the glass the hologram comes from
+  const band = new THREE.Group();
+  const [brass, dark, lens] = [keep(coat(new THREE.MeshStandardMaterial({ color: 0x9aa5ad, roughness: 0.34, metalness: 0.75 }), 'steel')), skin.black, keep(new THREE.MeshBasicMaterial({ color: 0xe6f0f6 }))];
+  const turnedOn = (pts, mat, n = 40) => new THREE.Mesh(keep(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n)), mat);
+  const puck = new THREE.Group();
+  puck.add(
+    turnedOn([[0, 0], [0.0165, 0], [0.0178, 0.0016], [0.0178, 0.0052], [0.0162, 0.0072], [0.0138, 0.0078], [0.0132, 0.0068]], brass),
+    turnedOn([[0.0133, 0.0069], [0.0104, 0.0062], [0.0101, 0.0052], [0.0066, 0.0052]], dark),
+    turnedOn([[0.0104, 0.0066], [0.0098, 0.0066]], lens),
+    turnedOn([[0.0066, 0.0052], [0.0062, 0.0068], [0.004, 0.0084], [0, 0.009]], lens),
+  );
+  for (let i = 0; i < 12; i++) {
+    const tick = new THREE.Mesh(keep(new THREE.BoxGeometry(0.0009, 0.0006, i % 3 ? 0.0016 : 0.0028)), lens);
+    const a = (i / 12) * 2 * Math.PI;
+    tick.position.set(0.0119 * Math.sin(a), 0.0067, 0.0119 * Math.cos(a));
+    tick.rotation.y = a;
+    puck.add(tick);
+  }
+  puck.rotation.x = -Math.PI / 2;
+  puck.position.z = -0.0235;
+  band.add(turnedOn([[0.0215, -0.0145], [0.0238, -0.0135], [0.0244, -0.011], [0.0238, -0.009], [0.0238, 0.009], [0.0244, 0.011], [0.0238, 0.0135], [0.0215, 0.0145]], dark), turnedOn([[0.0239, -0.0062], [0.0252, -0.005], [0.0252, -0.0034], [0.0239, -0.0024]], brass), turnedOn([[0.0239, 0.0024], [0.0252, 0.0034], [0.0252, 0.005], [0.0239, 0.0062]], brass), puck);
+  band.position.set(-0.0005, -0.042, -0.002);
+  still(band);
+  let [hand, left] = [null, null];
   let holds = null;
-  const ready = Promise.resolve(hands).then((data) => {
-    hand = createHand(THREE, data, skin);
-    owned.push(hand);
-    still(hand.group);
-  }, () => {});
   const off = new THREE.Vector3();
-  // closes the hand on one of them
+  const ready = Promise.resolve(hands).then((data) => {
+    [hand, left] = [0, 1].map(() => createHand(THREE, data, skin));
+    owned.push(hand, left);
+    still(hand.group);
+    still(left.group);
+    fit(left, 'watch');
+    thumb = [1, 2, 3].map((k) => left.bones[`t${k}`].quaternion.clone());
+    left.bones.arm.add(band);
+  }, () => {});
+  // closes the right hand on one of them
   function close(item) {
     if (!hand || holds === item) return;
     holds = item;
+    fit(hand, item);
+  }
+  // bends a hand round what it holds and stands it there
+  function fit(hand, item) {
     const { grip, back, thumb, wrist } = HOLD[item];
     hand.grip(grip);
     const y = new THREE.Vector3(...back).negate().normalize();
@@ -117,7 +157,7 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
     hand.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
     hand.bones.arm.rotation.set(...wrist);
     off.copy(hand.axis(grip)).applyQuaternion(hand.group.quaternion);
-    hand.group.position.copy(off).negate();
+    hand.group.position.copy(off).multiplyScalar(item === 'watch' ? 0 : -1);
     rigs[item].add(hand.group);
   }
   // soft lights drawn over it: the glow in the air, and a wisp of smoke when it goes out
@@ -148,12 +188,92 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
   let last = null;
   let was = 0;
   let puffed = 9;
+  const axis = new THREE.Vector3(...HOLD.watch.back).normalize();
+  const glint = new THREE.Vector3();
+  const lean = new THREE.Quaternion();
+  const AHEAD = new THREE.Vector3(1, 0, 0);
+  // the left thumb closed, what you point at on the hologram, and how long ago you went to another part of it
+  let thumb = [];
+  const aim = { x: 0, y: 0, part: null, tap: 9 };
+  const open = new THREE.Quaternion();
+  const twist = new THREE.Quaternion();
+  const UP = new THREE.Vector3(0, 1, 0);
+  function point(mark, dt) {
+    const k = 1 - Math.exp(-dt * 6);
+    const [x, y] = (mark ?? [0, 0]).map((v) => Math.max(-1, Math.min(1, v / 0.17)));
+    aim.x += (x - aim.x) * k;
+    aim.y += (y - aim.y) * k;
+    const part = Math.hypot(x, y) < 0.35 ? null : Math.round(Math.atan2(y, x) / (Math.PI / 4));
+    aim.tap = part !== null && part !== aim.part ? 0 : aim.tap + dt;
+    aim.part = part;
+  }
+  // the light round you, on the hand; then all of it over the view
+  function light(air, yaw) {
+    skin.glow.color.setHex(0x9a55ff).multiplyScalar(0.85);
+    hemi.color.copy(air.sky);
+    hemi.groundColor.copy(air.ground);
+    hemi.intensity = air.level;
+    key.intensity = air.strength ?? 0;
+    if (!key.intensity) return;
+    key.color.copy(air.sun);
+    // the sun as it stands to the eye
+    const [c, n] = [Math.cos(yaw), Math.sin(yaw)];
+    key.position.set(air.from.x * c - air.from.z * n, air.from.y, air.from.x * n + air.from.z * c);
+  }
+  function show(renderer, aspect, fov) {
+    camera.aspect = aspect;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    const kept = [renderer.autoClear, renderer.shadowMap.needsUpdate];
+    renderer.autoClear = false;
+    renderer.shadowMap.needsUpdate = false;
+    renderer.clearDepth();
+    renderer.render(scene, camera);
+    [renderer.autoClear, renderer.shadowMap.needsUpdate] = kept;
+  }
+  // the left wrist turned up to you: k 0..1 of the way; where its light comes from, from the middle of the view in parts of its height
+  function look(k, s, rest) {
+    const g = rigs.watch;
+    const away = 1 - k;
+    const [x, y, z] = REST.watch;
+    const drift = rest ? 0 : 1;
+    // the arm swings up from below and out, a little toward you on the way
+    const mid = Math.sin(k * Math.PI);
+    const step = Math.sin(sway.walk);
+    g.position.set(
+      x + 0.17 * away ** 1.4 - drift * (0.022 * sway.x + 0.004 * sway.pace * step) + drift * (0.0022 * Math.sin(s * 0.83) + 0.0011 * Math.sin(s * 2.1)),
+      y - 0.36 * away + 0.012 * mid + drift * (0.003 * Math.sin(s * 1.27) + 0.012 * sway.y - 0.007 * sway.pace * Math.abs(Math.cos(sway.walk))),
+      z + 0.13 * away + 0.035 * mid,
+    );
+    // the forearm rolls over after it, a touch too far, and settles
+    const late = clamp01((k - 0.22) / 0.78);
+    const roll = -1.7 * (1 - ease(late)) + 0.09 * Math.sin(late * Math.PI) * late;
+    g.quaternion.setFromAxisAngle(axis, roll + drift * (0.016 * Math.sin(s * 0.7) + 0.03 * sway.x));
+    g.quaternion.multiply(lean.setFromAxisAngle(AHEAD, 0.34 * away * away + drift * 0.01 * Math.sin(s * 1.05)));
+    // the hand hangs from the wrist until it is up, and the fingers are never quite still
+    if (left) {
+      const now = atEase(s, { tap: aim.tap, quiet: rest });
+      const [nod, twisted, bend] = now.wrist;
+      left.bones.arm.rotation.set(0.42 * away - 0.05 * mid + nod - drift * 0.05 * aim.y, twisted + drift * 0.03 * aim.x, 0.12 * away + bend + drift * 0.075 * aim.x);
+      // on the way up the fingers fall open, the last ones later
+      for (const [i, f] of ['a', 'b', 'c'].entries()) now[f].forEach((v, j) => left.bones[`${f}${j + 1}`].rotation.set(Math.max(0.02, v - (0.3 - 0.05 * i) * mid * (j ? 0.5 : 1)), 0, j ? 0 : now[f].splay));
+      thumb.forEach((q, j) => left.bones[`t${j + 1}`].quaternion.copy(q).slerp(open, now.thumb[0]).multiply(twist.setFromAxisAngle(j ? AHEAD : UP, now.thumb[1] * (j ? 0.6 : 1))));
+    }
+    mirror.updateMatrixWorld(true);
+    glint.set(0, 0, -0.034).applyMatrix4(band.parent ? band.matrixWorld : g.matrixWorld);
+    gleam.position.copy(glint).add(off.set(0.01, 0.045, 0.02));
+    gleam.intensity = 0.045 * k;
+    lens.color.setHex(0xffca66).multiplyScalar(0.35 + 0.65 * k);
+  }
   return {
     scene,
     camera,
     ready,
     get hand() {
       return hand;
+    },
+    get left() {
+      return left;
     },
     swing,
     upgrade(kit) {
@@ -170,12 +290,14 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
       }
     },
     // draws it over what is on the canvas; hand: { item, up, on, level, filling, since, speed }, air: the light round you { sky, ground, level, sun, from, strength }
-    draw(renderer, { hand: now, aspect, fov, yaw = 0, pitch = 0, s = 0, still: rest = false, air }) {
-      if (!now?.item || now.up <= 0) return void (sway.yaw = null);
+    // wrist: 0..1, how far your left wrist is raised to you; then it returns where its light comes from; mark: where you point on its hologram
+    draw(renderer, { hand: now, wrist = 0, mark = null, aspect, fov, yaw = 0, pitch = 0, s = 0, still: rest = false, air }) {
+      const full = Boolean(now?.item) && now.up > 0;
+      if (!full && wrist <= 0) return void (sway.yaw = null);
       const dt = last === null ? 0 : Math.min(0.1, Math.max(0, s - last));
       last = s;
-      const { item, level = 0, filling = 0, on } = now;
-      close(item);
+      const { item, level = 0, filling = 0, on } = now ?? {};
+      if (full) close(item);
       // the hand trails the way you turn, and rises and falls with your steps
       const turn = sway.yaw === null || !dt ? 0 : Math.atan2(Math.sin(yaw - sway.yaw), Math.cos(yaw - sway.yaw)) / dt;
       const k = 1 - Math.exp(-dt * 7);
@@ -183,10 +305,25 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
       sway.y += (Math.max(-1, Math.min(1, pitch)) - sway.y) * k;
       sway.yaw = yaw;
       const pace = sway.pace;
-      sway.pace += (Math.min(1.6, (now.speed ?? 0) / 1.6) - sway.pace) * k;
+      sway.pace += (Math.min(1.6, (now?.speed ?? 0) / 1.6) - sway.pace) * k;
       sway.walk += dt * (4.6 + 2.2 * sway.pace) * Math.min(1, sway.pace * 3);
+      light(air, yaw);
+      for (const [id, g] of Object.entries(rigs)) g.visible = id === 'watch' ? wrist > 0 : full && id === item;
+      gleam.intensity = 0;
+      point(mark, dt);
+      if (wrist > 0) look(wrist, s, rest);
+      const seen = () => {
+        show(renderer, aspect, fov);
+        if (wrist <= 0) return null;
+        glint.project(camera);
+        return [(glint.x * aspect) / 2, glint.y / 2];
+      };
+      if (!full) {
+        flame.visible = halo.visible = smoke.visible = false;
+        bulb.intensity = 0;
+        return seen();
+      }
       const away = 1 - ease(now.up);
-      for (const [id, g] of Object.entries(rigs)) g.visible = id === item;
       const g = rigs[item];
       const [x, y, z] = REST[item];
       const shift = rest ? 0 : 1;
@@ -244,26 +381,7 @@ export function createHandheld(THREE, { deep, paint, brush, painted = true, hand
         smoke.material.uniforms.uAge.value = puffed;
         smoke.material.uniforms.uTint.value.copy(air.sky).multiplyScalar(0.35 * air.level + 0.1);
       }
-      skin.glow.color.setHex(0x9a55ff).multiplyScalar(0.85);
-      hemi.color.copy(air.sky);
-      hemi.groundColor.copy(air.ground);
-      hemi.intensity = air.level;
-      key.intensity = air.strength ?? 0;
-      if (key.intensity) {
-        key.color.copy(air.sun);
-        // the sun as it stands to the eye
-        const [c, n] = [Math.cos(yaw), Math.sin(yaw)];
-        key.position.set(air.from.x * c - air.from.z * n, air.from.y, air.from.x * n + air.from.z * c);
-      }
-      camera.aspect = aspect;
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-      const kept = [renderer.autoClear, renderer.shadowMap.needsUpdate];
-      renderer.autoClear = false;
-      renderer.shadowMap.needsUpdate = false;
-      renderer.clearDepth();
-      renderer.render(scene, camera);
-      [renderer.autoClear, renderer.shadowMap.needsUpdate] = kept;
+      return seen();
     },
     dispose() {
       owned.forEach((x) => x.dispose());

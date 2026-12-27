@@ -13,7 +13,7 @@ const REACH = 14;
 // yaw is the way each mouth faces, via its bends, climb how much higher it ends; rooms are its stretches: how far along, half as wide and how high, and how far from the middle you can walk
 const PLANS = [
   { id: 'lab', name: 'to-lab', x: -46, z: 8, yaw: 1.25, climb: 5, via: [[-60, 3.4], [-74, -4], [-82, -18], [-84, -36], [-95, -50], [-113, -54], [-132, -58]],
-    rooms: [{ id: 'timber', from: 0, to: 33 }, { id: 'pumps', from: 37, to: 49, hw: 4.6, h: 4.7 }, { id: 'arches', from: 53, to: 80 }, { id: 'lined', from: 83, to: -12, hw: 1.95, h: 2.95 }] },
+    foot: { hw: 3.4, h: 3.4 }, rooms: [{ id: 'timber', from: 0, to: 8 }, { id: 'lined', from: 13, to: 400, hw: 2.1, h: 3.05 }, { id: 'hall', from: 37, to: 49, hw: 4.4, h: 4.2 }] },
   { id: 'gate', name: 'to-gate', x: 44, z: 6, yaw: -1.2, climb: 4, via: [[58, 0.6], [74, -3], [90, -14], [98, -32], [96, -52], [106, -70], [126, -78], [146, -78]],
     rooms: [{ id: 'timber', from: 0, to: 36 }, { id: 'arches', from: 38, to: 54 }, { id: 'siding', from: 58, to: 76, hw: 4.6, h: 4.6 }, { id: 'arches', from: 80, to: 114 }, { id: 'lined', from: 117, to: -12, hw: 2.05, h: 3 }] },
   { id: 'stacks', name: 'to-stacks', x: -66, z: 58, yaw: 1.62, climb: -6, via: [[-82, 58.8], [-100, 61], [-114, 70], [-122, 86], [-128, 102], [-134, 118], [-147, 131], [-168, 136], [-190, 131]],
@@ -59,7 +59,7 @@ function trace({ x, z, yaw, via }) {
 export const TUNNELS = PLANS.map((p) => {
   const t = { ...p, ...trace(p) };
   // a stretch's end counts back from the lift when negative; the last room is where the lift comes down
-  t.rooms = [...p.rooms.map((q) => ({ ...q, to: q.to < 0 ? t.long + q.to : q.to })), { id: 'station', from: t.long - 7, to: t.long + BACK, hw: 4.3, h: 5.7 }];
+  t.rooms = [...p.rooms.map((q) => ({ ...q, to: q.to < 0 ? t.long + q.to : q.to })), { id: 'station', from: t.long - 7, to: t.long + BACK, hw: 4.3, h: 5.7, ...p.foot }];
   t.box = [Math.min(...t.X) - REACH, Math.max(...t.X) + REACH, Math.min(...t.Z) - REACH, Math.max(...t.Z) + REACH];
   return t;
 });
@@ -121,15 +121,32 @@ export function climbed(t, s) {
 // the stretch of the tunnel s metres along
 export const room = (t, s) => t.rooms.find((q) => s >= q.from && s <= q.to) ?? null;
 
-// what was left standing in the tunnels, [s, side, turn, what, w, d, size]: forged ore carts, and machines from the asset pack; you bump into all of it
+// the contamination doors across the lab's way: how far along, which leaves, and how wide and high the way through is
+export const DOORS = [
+  { s: 13.4, leaf: 'lock-steel', off: 0.42 },
+  { s: 18.6, leaf: 'lock-glass', off: 0.12 },
+  { s: 33.4, leaf: 'lock-glass', off: 0.12 },
+  { s: 52.8, leaf: 'lock-glass', off: -0.12 },
+];
+export const WAY = { w: 1.84, h: 2.3 };
+// the chamber between the first two, where the sprays come on
+export const CHAMBER = [DOORS[0].s + 0.5, DOORS[1].s - 0.2];
+
+const H = Math.PI / 2;
+// what was left standing in the tunnels, [s, side, turn, what, w, d, size]: forged ore carts, and machines from the asset pack; you bump into all of it; s counts back from the lift when negative
 export const STANDS = {
   lab: [
-    [40.2, 3.55, 0, 'old_military_compressor', 0.8, 1.9, 1.15],
-    [44.2, 3.5, Math.PI / 2, 'portable_generator', 0.9, 1.2, 1.4],
-    [41.2, -3.75, Math.PI / 2, 'utility_box_02', 0.6, 1.3, 1.3],
-    [42.6, -3.75, Math.PI / 2, 'utility_box_02', 0.6, 1.3, 1.3],
-    [46.1, -3.5, 0.4, 'barrel_03', 0.75, 0.75, 1.1],
-    [46.95, -3.7, 2.1, 'barrel_03', 0.75, 0.75, 1.1],
+    [38.4, 3.6, -H, 'tank', 1.2, 1.2],
+    [41.4, 3.6, -H, 'tank', 1.2, 1.2],
+    [44.4, 3.6, -H, 'tank', 1.2, 1.2],
+    [47.4, 3.6, -H, 'tank', 1.2, 1.2],
+    [39.6, -3.9, H, 'bench', 2.2, 0.75],
+    [43.2, -3.8, H, 'servers', 2.8, 1.0],
+    [46.8, -3.9, H, 'bench', 2.2, 0.75],
+    [21.4, -1.72, H, 'suits', 1.9, 0.4],
+    [70.2, 1.3, 0.12, 'gurney', 0.7, 1.9],
+    [-3.6, 2.98, -H, 'lockers', 1.8, 0.5],
+    [-3.6, -2.98, H, 'lockers', 1.8, 0.5],
   ],
   gate: [
     [63.4, 2.5, 0, 'cart', 1.3, 1.9],
@@ -150,8 +167,10 @@ export const STANDS = {
   ],
 };
 
+for (const t of TUNNELS) for (const q of STANDS[t.id]) if (q[0] < 0) q[0] += t.long;
+
 // the stops at the ends of the rails: [s, side, which way each faces]
 export const STOPS = Object.fromEntries(TUNNELS.map((t) => {
   const q = t.rooms.find((r) => r.id === 'siding');
-  return [t.id, [[t.long - 4.6, 0, 1], ...(q ? [[q.to - 1, 2.5, 1], [q.from + 1, 2.5, -1]] : [])]];
+  return [t.id, [[t.id === 'lab' ? 8.6 : t.long - 4.6, 0, 1], ...(q ? [[q.to - 1, 2.5, 1], [q.from + 1, 2.5, -1]] : [])]];
 }));

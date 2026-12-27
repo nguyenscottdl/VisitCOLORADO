@@ -1,11 +1,13 @@
 // The scene under the lake: the cave and its cathedral in their own dim light, the tunnels and the cages at their ends, candles, fire, shafts of light and dripping water; in the cave's metres
 
+import { fitLift } from './levers.js';
 import { createStuff } from './stuff.js';
+import { cells } from './geometry.js';
 import { createFires } from './fires.js';
 import { CHURCH } from './cathedral.js';
 import { labLight } from './serverlab.js';
-import { TUNNELS, FEET, STAIR, RAISED, within } from './cave.js';
-import { near } from './drifts.js';
+import { TUNNELS, FEET, STAIR, RAISED, wayFloor, within } from './cave.js';
+import { CHAMBER, DOORS, WAY, at as alongWay, near } from './drifts.js';
 import { GLIMS } from './leavings.js';
 import { joined, mineFittings } from './fittings.js';
 import { createTracks } from './tracks.js';
@@ -30,6 +32,8 @@ const INSIDE = [
   ...[-1, 1].map((k) => [[k * 9.4, CY + 4.5, CZ + PIT.z + 5], 17, times(TUBE, 0.6), 0.75]),
   ...[-1, 1].map((k) => [[k * 3.9, CY + 3.7, CZ + 34 + 3 * k], 12, times(TUBE, 0.6), 0.8]),
   ...[-1, 1].map((k) => [[k * 12, CY + 1.9, CZ + 31 - 9 * k], 13, times(TUBE, 0.5), 0.62]),
+  // over the research tables
+  ...[-1, 1].map((k) => [[k * 3.8, CY + 3.7, CZ + 16.8], 11, times(TUBE, 1.05)]),
   [[0, CY + 11, CZ + 49.5], 23, times(TUBE, 0.6), 0.9],
   [[0, CY - 3, CZ + PIT.z], 24, [1.5, 0.16, 0.06]],
   [[0, CY - 27, CZ + PIT.z], 34, [1.2, 0.1, 0.04]],
@@ -381,7 +385,7 @@ const MINE_LIGHT = /* glsl */ `
 const MINE_AIR = /* glsl */ `
   gl_FragColor.rgb = mix(gl_FragColor.rgb, ${vec(MINE)}, 1.0 - exp(-length(vFogW - cameraPosition) * 0.032));`;
 
-const FLAME_VERT = /* glsl */ `
+export const FLAME_VERT = /* glsl */ `
 attribute vec4 aAt;
 uniform float uTime;
 varying vec2 vP;
@@ -390,7 +394,7 @@ varying float vDim;
 void main() {
   vSeed = fract(aAt.x * 7.13 + aAt.z * 3.71) * 6.28;
   vP = position.xy * 2.0;
-  vec4 mv = viewMatrix * vec4(aAt.xyz + vec3(0.0, 0.055 * aAt.w, 0.0), 1.0);
+  vec4 mv = modelViewMatrix * vec4(aAt.xyz + vec3(0.0, 0.055 * aAt.w, 0.0), 1.0);
   float far = -mv.z;
   float size = aAt.w * max(0.62, 0.021 * far);
   vDim = exp(-0.006 * far) * min(1.0, 0.62 * aAt.w / size * 1.6 + 0.25);
@@ -398,7 +402,7 @@ void main() {
   mv.z += 0.03;
   gl_Position = projectionMatrix * mv;
 }`;
-const FLAME_FRAG = /* glsl */ `
+export const FLAME_FRAG = /* glsl */ `
 uniform float uTime;
 varying vec2 vP;
 varying float vSeed;
@@ -545,15 +549,37 @@ void main() {
   gl_FragColor = vec4(${c} * a, 1.0);
 }`;
 
+// the spray in the lab's chamber: soft puffs that blow out of the walls and sink; uMat puts the chamber's own metres into the world
+const SPRAY_VERT = /* glsl */ `
+attribute vec4 aAt;
+uniform float uTime;
+uniform float uPx;
+uniform float uSpray;
+uniform vec3 uRoom;
+uniform mat4 uMat;
+varying float vA;
+void main() {
+  float t = fract(uTime * (0.22 + 0.2 * aAt.w) + aAt.w * 7.0);
+  float side = aAt.x < 0.5 ? -1.0 : 1.0;
+  vec3 p = vec3(side * uRoom.x * (1.0 - 1.25 * t * (0.4 + 0.6 * aAt.x)), 0.3 + aAt.y * uRoom.y - 0.5 * t * t, (aAt.z - 0.5) * uRoom.z);
+  p.xz += 0.16 * vec2(sin(uTime * 1.3 + aAt.w * 40.0), cos(uTime * 1.1 + aAt.y * 30.0)) * t;
+  vec4 mv = viewMatrix * uMat * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp((0.16 + 1.0 * t) * uPx / -mv.z, 0.0, 420.0);
+  vA = 0.055 * uSpray * smoothstep(0.0, 0.1, t) * (1.0 - t) * smoothstep(0.25, 0.9, -mv.z);
+}`;
+
 // how near a square of rock or church is drawn fine, in metres
 const FINE = 24;
+// and how near small things have to be to be drawn at all
+const SMALL = 20;
 // where the church is open to the cave: its door and its broken roof, the corners of each in turn
 const MOUTHS = [
   [[-3.4, -0.6], [3.4, -0.6], [3.4, 9.6], [-3.4, 9.6]].map(([x, y]) => [x, CY + y, CHURCH.z + 0.4]),
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [6.5 * a, CY + 40, CHURCH.z + CHURCH.pit.z + 6.5 * b]),
 ];
-// whether an eye at p is inside the church, past its door
-const inChurch = ([x, y, z]) => Math.abs(x) < 16 && y > CY - 12 && y < CY + 34 && z > CHURCH.z + 3 && z < CHURCH.z + CHURCH.pit.z + 16;
+// whether an eye at p is inside the church, past its doorway
+const inChurch = ([x, y, z]) => Math.abs(x) < 16 && y > CY - 12 && y < CY + 34 && z > CHURCH.z + 0.4 && z < CHURCH.z + CHURCH.pit.z + 16;
 // whether any of a box can be seen from p through a mouth
 function showsThrough(mouth, p, box) {
   const [a, b, c, d] = mouth.map((q) => q.map((v, k) => v - p[k]));
@@ -566,11 +592,13 @@ function showsThrough(mouth, p, box) {
     return far >= 0;
   });
 }
-// builds it from the made pieces { id: { parts, marks } }; paint: the town's stroke shaders { head, grade }, brush: its stroke texture; signs(THREE, name) paints a board
-export function createBelow(THREE, { deep, paint, brush, board = null, painted = true }) {
+// builds it from the made pieces { id: { parts, marks } }; paint: the town's stroke shaders { head, grade }, brush: its stroke texture
+export function createBelow(THREE, { deep, paint, brush, painted = true }) {
   const scene = new THREE.Scene();
   const back = new THREE.Color().setRGB(...AIRS.high, THREE.SRGBColorSpace);
   scene.background = back;
+  // the scene itself stays put, so still things are placed only once
+  scene.matrixAutoUpdate = false;
   const owned = [];
   const keep = (x) => (owned.push(x), x);
   const U = {
@@ -614,7 +642,7 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
   const dug = coat(MINE_HEAD, MINE_LIGHT, MINE_AIR, 'mine');
   const [stuff, digs] = [fogged, dug].map((air) => createStuff(THREE, { fogged: air, keep, flick: { value: 1 }, insideGlow: (m) => m, dry: true }));
   const blind = keep(new THREE.MeshBasicMaterial({ colorWrite: false }));
-  let cages1 = null;
+
   const wicks = [];
   const rays = [];
   const skies = [];
@@ -622,7 +650,17 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
   const drips = [];
   const place = new THREE.Vector3();
   // a big piece as its squares of ground, sharing one set of corners
+  // the room inside the church: what stands wholly in it is not seen from the cave but through its mouths
+  const nave = new THREE.Box3(new THREE.Vector3(-15, CY - 1, CHURCH.z + 1), new THREE.Vector3(15, CY + 26, CHURCH.z + CHURCH.pit.z + 13));
   const cut = (mesh, part) => {
+    if (mesh.name === 'one' && mesh.geometry.index.count > 90000) {
+      // what stands in the church apart from the rest, then each by squares
+      const [I, P] = [mesh.geometry.index.array, mesh.geometry.attributes.position.array];
+      const [inner, outer] = [[], []];
+      const at = new THREE.Vector3();
+      for (let i = 0; i < I.length; i += 3) (nave.containsPoint(at.fromArray(P, 3 * I[i])) && nave.containsPoint(at.fromArray(P, 3 * I[i + 1])) && nave.containsPoint(at.fromArray(P, 3 * I[i + 2])) ? inner : outer).push(I[i], I[i + 1], I[i + 2]);
+      part = { cells: [inner, outer].flatMap((list) => cells({ index: new I.constructor(list), position: P })) };
+    }
     if (!part?.cells) return [mesh];
     const square = (index, box, grade) => {
       const g = keep(new THREE.BufferGeometry());
@@ -638,11 +676,15 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
   const raise = (id, lib = stuff) => {
     const group = new THREE.Group();
     const { main, fine } = lib.make(deep[id]);
-    for (const part of [main, fine]) for (const mesh of [...part.children]) group.add(...cut(mesh, deep[id].parts.find((p) => p.index === mesh.geometry.index.array)));
+    for (const part of [main, fine]) for (const mesh of [...part.children]) {
+      const squares = cut(mesh, deep[id].parts.find((p) => p.index === mesh.geometry.index.array));
+      group.add(...(part === main || id !== 'cathedral' ? squares : squares.filter((m) => m.userData.grade !== 'far').map((m) => Object.assign(m, { userData: { grade: 'small' } }))));
+    }
     group.traverse((m) => (m.castShadow = m.receiveShadow = false));
+    for (const m of group.children) (m.matrixAutoUpdate = false), (m.matrixWorldNeedsUpdate = true);
     // the big things' depth first, so nothing behind them is ever lit
     for (const mesh of [...group.children]) {
-      if (!mesh.material?.isMeshStandardMaterial || (lib === stuff && !HIDES.has(mesh.material))) continue;
+      if (!mesh.material?.isMeshStandardMaterial || mesh.material.transparent || (lib === stuff && !HIDES.has(mesh.material))) continue;
       const first = new THREE.Mesh(mesh.geometry, blind);
       first.renderOrder = -1;
       mesh.add(first);
@@ -654,10 +696,21 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
   stuff.glows.stained?.color.setRGB(0.62, 0.42, 0.22).multiplyScalar(0.72);
   const cavern = raise('cavern');
   const cathedral = raise('cathedral');
-  for (const m of [...cavern.children, ...cathedral.children]) if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+  const court = deep.forecourt ? raise('forecourt') : new THREE.Group();
+  for (const m of [...cavern.children, ...cathedral.children, ...court.children]) if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+  for (const m of cathedral.children) m.userData = { ...m.userData, indoors: nave.containsBox(m.geometry.boundingBox) };
   // a square of rock or church as it is drawn from eye p: fine near by, rough further off
-  const graded = (m, p) => !m.userData.grade || (m.geometry.boundingBox.distanceToPoint(p) < FINE) === (m.userData.grade === 'near');
+  const graded = (m, p) => !m.userData.grade || (m.geometry.boundingBox.distanceToPoint(p) < (m.userData.grade === 'small' ? SMALL : FINE)) === (m.userData.grade !== 'far');
+  const shown = { cave: true, rock: 0, pieces: 0, of: 0, lamps: [], slides: 0, sprays: 0, wet: false };
+  let mist = null;
   // a cage at the foot of every shaft, its lamp hung from the hood
+  const [once, taken] = [new Map(), new Set()];
+  const part = (id) => {
+    if (!once.has(id)) once.set(id, raise(id, digs));
+    const q = taken.has(id) ? once.get(id).clone() : once.get(id);
+    taken.add(id);
+    return q;
+  };
   const cages = FEET.map((foot) => {
     const [group, lamp, hook] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
     hook.position.set(0, 2.28, 0);
@@ -665,15 +718,45 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
     group.add(hook);
     group.position.set(foot.x, foot.y, foot.z);
     group.rotation.y = foot.yaw;
-    if (cages1) (group.add(cages1.cage.clone()), lamp.add(cages1.lamp.clone()));
-    else {
-      const [a, b] = ['cage', 'lamp'].map((id) => raise(id, digs));
-      cages1 = { cage: a, lamp: b };
-      (group.add(a), lamp.add(b));
-    }
+    const lab = foot.id === 'lab';
+    group.add(part(lab ? 'cabin' : 'cage'));
+    const works = fitLift(group, part, lab, 1);
+    if (!lab) lamp.add(part('lamp'));
     scene.add(group);
-    return { foot, group, hook };
+    return { foot, group, hook, works };
   });
+  // the lab's contamination doors, two leaves each that slide apart as you come near, and the spray between the first two
+  const deepLab = TUNNELS.find((q) => q.id === 'lab');
+  const doors = deep['lock-steel'] ? DOORS.map(({ s, leaf, off }) => {
+    const { x, z, yaw } = alongWay(deepLab, s);
+    const group = new THREE.Group();
+    group.position.set(x, wayFloor({ t: deepLab, s }) + 0.024, z);
+    group.rotation.y = yaw;
+    const leaves = [-1, 1].map((k) => { const g = new THREE.Group(); g.add(part(leaf)); g.position.set((k * WAY.w) / 4, 0, off); group.add(g); return g; });
+    scene.add(group);
+    return { s, at: group.position, group, leaves, open: 0 };
+  }) : [];
+  const spray = { value: 0 };
+  let clock = null;
+  // slides them for an eye at p; true while one of them starts to move
+  function pass(p, s, still, inside) {
+    const dt = clock === null || still ? 9 : Math.min(0.1, Math.max(0, s - clock));
+    clock = s;
+    const here = inside?.t === deepLab;
+    for (const d of doors) {
+      d.group.visible = here && Math.abs(inside.s - d.s) < SEEN;
+      const want = here && Math.hypot(d.at.x - p[0], d.at.z - p[2]) < 3.7 ? 1 : 0;
+      if (want !== d.want) (d.want !== undefined && d.group.visible && shown.slides++, (d.want = want));
+      d.open += Math.sign(want - d.open) * Math.min(Math.abs(want - d.open), 2.6 * dt);
+      const o = d.open * d.open * (3 - 2 * d.open);
+      d.leaves.forEach((g, i) => (g.position.x = (i ? 1 : -1) * (WAY.w / 4 + 0.92 * o)));
+    }
+    const wet = here && inside.s > CHAMBER[0] - 0.2 && inside.s < CHAMBER[1] + 0.2;
+    if (wet !== shown.wet) (wet && shown.sprays++, (shown.wet = wet));
+    spray.value += Math.sign((wet ? 1 : 0) - spray.value) * Math.min(Math.abs((wet ? 1 : 0) - spray.value), (wet ? 1.8 : 0.5) * dt);
+    if (still) spray.value = 0;
+    if (mist) mist.visible = spray.value > 0.01;
+  }
   // the tunnels, by the pieces they are cut into: where each is, and in which tunnel how far along
   const pieces = [];
   const [away, there] = [new THREE.Box3(), new THREE.Vector3()];
@@ -699,26 +782,21 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
       }
     }
   }
-  for (const id of ['cavern', 'cathedral', ...TUNNELS.map((t) => `mine-${t.id}`)].filter((q) => deep[q]))
+  for (const id of ['cavern', 'cathedral', 'forecourt', ...TUNNELS.map((t) => `mine-${t.id}`)].filter((q) => deep[q]))
     for (const m of deep[id].marks) {
       const at = new THREE.Matrix4().fromArray(m.at);
       const p = place.setFromMatrixPosition(at).toArray();
-      if (id.startsWith('mine') && !m.name.startsWith('to-')) continue;
+      if (id.startsWith('mine')) continue;
       if (m.name === 'wick') wicks.push([...p, m.size]);
       else if (m.name === 'drip') drips.push([...p, (wicks.length * 0.37 + drips.length * 0.618) % 1]);
-      else if (m.name === 'fire') fires.push({ at: new THREE.Vector3(...p), size: m.size, level: 1, wild: true, embers: [] });
+      else if (m.name === 'fire') fires.push({ at: new THREE.Vector3(...p), size: m.size, wide: m.wide, level: 1, wild: true, embers: [] });
       else if (m.name === 'ray') rays.push({ at, size: [m.w, m.h, m.long, 0.15 * m.k], tint: [...GLASS, 0.42] });
       else if (m.name === 'sky') {
         U.uHole.value[skies.length].set(p[0], p[2], m.r, p[1]);
         skies.push(new THREE.CircleGeometry(1.5 * m.r, 28).rotateX(Math.PI / 2).translate(p[0], p[1] - 0.4, p[2]));
         rays.push({ at: at.multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), size: [2 * m.r, 2 * m.r, m.down + 3, 0.5], tint: [...SKY, 0] });
       }
-      else if (board && m.name.startsWith('to-')) {
-        const mat = keep((id === 'cavern' ? fogged : dug)(new THREE.MeshStandardMaterial({ map: keep(board(m.name)), transparent: true, depthWrite: false, roughness: 0.95 }), 'board'));
-        const words = new THREE.Mesh(keep(new THREE.PlaneGeometry(m.w * 0.9, (m.w * 0.9 * 160) / 1024).applyMatrix4(at)), mat);
-        words.geometry.computeBoundingBox();
-        (id === 'cavern' ? cavern : scene).add(words);
-      }
+
     }
   // the sky itself, over each hole
   const open = keep(new THREE.MeshBasicMaterial({ toneMapped: false }));
@@ -747,14 +825,15 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
   beams.frustumCulled = false;
   beams.renderOrder = 4;
   scene.add(beams);
-  const dots = (list, vert, frag) => {
+  const dots = (list, vert, frag, uniforms = U) => {
     const g = keep(new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(list.length * 3), 3));
     g.setAttribute('aAt', new THREE.BufferAttribute(new Float32Array(list.flat()), 4));
-    const m = new THREE.Points(g, keep(new THREE.ShaderMaterial({ uniforms: U, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const m = new THREE.Points(g, keep(new THREE.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
     m.frustumCulled = false;
     m.renderOrder = 5;
     scene.add(m);
+    return m;
   };
   dots(Array.from({ length: 520 }, (_, i) => [(i * 0.7548776) % 1, (i * 0.5698402) % 1, (i * 0.4381) % 1, (i * 0.6180339) % 1]), FLAKE_VERT, DOT_FRAG('vec3(0.8, 0.95, 0.95)'));
   dots(drips, DROP_VERT, DOT_FRAG('vec3(0.4, 0.62, 0.66)'));
@@ -764,7 +843,15 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
   const tracks = createTracks(THREE, { coat: dug });
   scene.add(tracks.mesh);
   const lampAt = new THREE.Vector3();
-  const shown = { cave: true, rock: 0, pieces: 0, of: pieces.length, lamps: [] };
+  Object.assign(shown, { of: pieces.length });
+  if (doors.length) {
+    const [a, b] = CHAMBER;
+    const m = (a + b) / 2;
+    const { x, z, yaw } = alongWay(deepLab, m);
+    const uMat = { value: new THREE.Matrix4().makeRotationY(yaw).setPosition(x, wayFloor({ t: deepLab, s: m }), z) };
+    mist = dots(Array.from({ length: 130 }, (_, i) => [(i * 0.7548776) % 1, (i * 0.5698402) % 1, (i * 0.4381) % 1, (i * 0.6180339) % 1]), SPRAY_VERT, DOT_FRAG('vec3(0.72, 0.95, 0.92)'), { ...U, uMat, uSpray: spray, uRoom: { value: new THREE.Vector3(1.85, 2.3, b - a) } });
+    mist.visible = false;
+  }
   // the pack's machines and pipes in the tunnels, a few metres of tunnel to a mesh
   const tones = new Map();
   function furnish(kit) {
@@ -825,7 +912,7 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
       }
     },
     // sets the moment: seconds s, the eye, which lift's cage hangs how far down and how its lamp swings, px per metre a metre off, the light in your hand { at, colour, reach }, and how much daylight and snow there is up above, 0..1
-    update({ s, still, pos, lift = 'tarn', depth = null, swing = [0, 0], px = 600, hand = null, day = 0, snow = 0 }) {
+    update({ s, still, pos, lift = 'tarn', depth = null, swing = [0, 0], works = undefined, px = 600, hand = null, day = 0, snow = 0 }) {
       U.uTime.value = s;
       U.uDay.value = 0.05 + 0.95 * day;
       U.uSnow.value = snow;
@@ -837,15 +924,16 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
       U.uBreathe.value = still ? 1 : 0.9 + 0.07 * Math.sin(s * 2.7) * Math.sin(s * 4.1 + 1) + 0.05 * Math.sin(s * 0.7);
       stuff.pulse.value = digs.pulse.value = still ? 0.9 : s % 6283;
       let own = null;
-      for (const { foot, group, hook } of cages) {
+      for (const { foot, group, hook, works: fit } of cages) {
         const mine = foot.id === lift;
+        fit(mine ? works : undefined);
         group.position.y = foot.y + (mine && depth !== null ? foot.deep - depth : 0);
         hook.rotation.set(mine ? swing[1] : 0, 0, mine ? swing[0] : 0);
         if (mine) (group.updateMatrixWorld(true), (own = hook));
       }
       lampAt.set(0, -0.57, 0).applyMatrix4(own.matrixWorld);
       const flick = still ? 1 : 0.92 + 0.08 * Math.sin(s * 9.1) * Math.sin(s * 5.3);
-      const oil = [1.5 * flick, 0.86 * flick, 0.36 * flick];
+      const oil = lift === 'lab' ? [1.0, 1.08, 1.2] : [1.5 * flick, 0.86 * flick, 0.36 * flick];
       for (const [P, C] of [[U.uGlP.value[LAMP], U.uGlC.value[LAMP]], [U.uMlP.value[NEAR], U.uMlC.value[NEAR]]]) {
         P.set(...(hand?.at ?? [0, -999, 0]), hand?.reach ?? 1);
         C.set(...(hand?.colour ?? [0, 0, 0]));
@@ -854,14 +942,16 @@ export function createBelow(THREE, { deep, paint, brush, board = null, painted =
       // only what can be seen from here: the cave and the tunnels' mouths, or the stretch of tunnel round you
       const q = near(pos[0], pos[2]);
       const inside = within(q) ? q : null;
+      pass(pos, s, still, inside);
       shown.cave = !inside || inside.s < LOST;
-      for (const o of [cavern, cathedral, flames, beams, blaze.group, ...above]) o.visible = shown.cave;
+      for (const o of [cavern, cathedral, court, flames, beams, blaze.group, ...above]) o.visible = shown.cave;
       if (shown.cave) {
         const eye = U.uEye.value;
         const church = inChurch(pos);
         shown.rock = 0;
         for (const m of cavern.children) if ((m.visible = graded(m, eye) && (!church || MOUTHS.some((q) => showsThrough(q, pos, m.geometry.boundingBox))))) shown.rock++;
-        for (const m of cathedral.children) m.visible = graded(m, eye);
+        for (const m of cathedral.children) m.visible = graded(m, eye) && (church || !m.userData.indoors || MOUTHS.some((q) => showsThrough(q, pos, m.geometry.boundingBox)));
+        for (const m of court.children) m.visible = graded(m, eye) && (!church || showsThrough(MOUTHS[0], pos, m.geometry.boundingBox));
       }
       shown.pieces = 0;
       for (const p of pieces) {

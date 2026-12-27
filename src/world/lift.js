@@ -5,12 +5,21 @@ export const LIFT = { depth: 132, speed: 7.4, ease: 3.2 };
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
+// how long the lever takes over, and how long the cage waits on it, in seconds
+const THROW = 0.42;
+const WAIT = 0.6;
+// and how long doors take to shut, or open
+const DOORS = 0.55;
+
 export function createLift({ side = 'top' } = {}) {
   let deep = LIFT.depth;
   let depth = side === 'top' ? 0 : deep;
   let going = 0;
   let speed = 0;
   let clock = 0;
+  let arm = side === 'top' ? 0 : 1;
+  let gate = 0;
+  let wait = 0;
   // the lamp as a pendulum: angle and rate across and along the cage
   const swing = [0, 0];
   const rate = [0, 0];
@@ -38,12 +47,24 @@ export function createLift({ side = 'top' } = {}) {
     get swing() {
       return [...swing];
     },
+    // where its lever stands, 0 for the top, 1 for the bottom
+    get arm() {
+      return arm;
+    },
+    // how far its doors are shut, 0..1
+    get gate() {
+      return gate;
+    },
+    // which way it is going, -1 up, 1 down, 0 at rest
+    get way() {
+      return going;
+    },
     // sets it off to its other end; false if it is on its way already
     ride({ still = false } = {}) {
       if (going) return false;
       going = side === 'top' ? 1 : -1;
-      if (still) (depth = side === 'top' ? deep : 0), (side = going > 0 ? 'bottom' : 'top'), (going = 0);
-      else rate[0] += 0.5;
+      if (still) (depth = side === 'top' ? deep : 0), (side = going > 0 ? 'bottom' : 'top'), (going = 0), (arm = side === 'top' ? 0 : 1);
+      else wait = WAIT;
       return true;
     },
     // puts it at one end
@@ -51,10 +72,18 @@ export function createLift({ side = 'top' } = {}) {
       side = end;
       going = speed = 0;
       depth = end === 'top' ? 0 : deep;
+      arm = end === 'top' ? 0 : 1;
+      gate = wait = 0;
     },
     step(dt) {
       clock += dt;
-      if (going) {
+      const to = going ? +(going > 0) : +(side === 'bottom');
+      arm += Math.max(-dt / THROW, Math.min(dt / THROW, to - arm));
+      gate = Math.min(1, Math.max(0, gate + (going ? dt : -dt) / DOORS));
+      if (going && wait > 0) {
+        wait -= dt;
+        if (wait <= 0) rate[0] += 0.5;
+      } else if (going) {
         const left = going > 0 ? deep - depth : depth;
         const accel = LIFT.speed / LIFT.ease;
         // slows in time to touch down gently

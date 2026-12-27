@@ -38,20 +38,6 @@ function louvres(f, x, y, w, h, z, n = 6) {
   for (let i = 0; i < n; i++) f.block('steel', [x, y - h / 2 + ((i + 0.5) * h) / n, z + 0.03], [w, (0.62 * h) / n, 0.025], [-0.6, 0, 0], { bevel: 0.005 });
   for (const k of [-1, 1]) f.block('armour', [x + k * (w / 2 + 0.025), y, z + 0.03], [0.05, h + 0.1, 0.07], FLAT, { bevel: 0.01 });
 }
-// painted figures, s high, cut like a stencil
-function figures(f, text, x, y, z, s, tone = [0.7, 0.66, 0.52]) {
-  const SEG = { 1: 'bc', 2: 'abged', 9: 'abcdfg', 0: 'abcdef' };
-  const [w, t] = [0.5 * s, 0.13 * s];
-  const bar = { a: [0, s - t / 2, 1], g: [0, s / 2, 1], d: [0, t / 2, 1], b: [w / 2 - t / 2, 0.75 * s, 0], c: [w / 2 - t / 2, 0.25 * s, 0], f: [-w / 2 + t / 2, 0.75 * s, 0], e: [-w / 2 + t / 2, 0.25 * s, 0] };
-  [...text].forEach((c, i) => {
-    const at = x + (i - (text.length - 1) / 2) * 0.72 * s;
-    for (const q of SEG[c]) {
-      const [bx, by, flat] = bar[q];
-      const [a, b] = flat ? [w / 2 - 0.02 * s, t / 2] : [t / 2, s / 4 - 0.035 * s - (t / 2) * 0.5];
-      f.within([at + bx, y + by, z], FLAT, () => f.slab('paint', [[-a, -b], [a, -b], [a, b], [-a, b]], 0.008, { tone }));
-    }
-  });
-}
 // a smooth line through points, n steps to each
 const bent = (p, n = 5) => {
   const q = (i) => p[Math.max(0, Math.min(p.length - 1, i))];
@@ -59,90 +45,6 @@ const bent = (p, n = 5) => {
   return [...Array.from({ length: (p.length - 1) * n }, (_, i) => at(Math.floor(i / n), (i % n) / n)), p.at(-1)];
 };
 const circle = (rad, n) => Array.from({ length: n }, (_, i) => [rad * Math.cos((i / n) * TAU), rad * Math.sin((i / n) * TAU)]);
-// a hydraulic ram from a to b: a sleeve, a bright rod out of it, and an eye at each end
-function ram(f, a, b, rad = 0.12, out = 0.45) {
-  const at = (t) => a.map((v, i) => mix(v, b[i], t));
-  f.tube('iron', [a, at(1 - out), at(1 - out + 0.02)], [rad, rad, rad * 1.18], 12);
-  f.tube('hull', [at(1 - out), b], rad * 0.58, 10);
-  for (const p of [a, b]) f.block('iron', p, [rad * 2.6, rad * 2.6, rad * 2.6], FLAT, { bevel: 0.03 });
-}
-
-// the shelter's gate shut: two leaves that meet in teeth, w × h, behind a round lock with its rams run out
-export function gateDoors(f, w, h) {
-  const n = 5;
-  const step = h / n;
-  f.block('void', [0, h / 2, -0.3], [w, h, 0.1], FLAT, { bevel: 0.01 });
-  for (const k of [-1, 1]) {
-    f.block('armour', [k * (w / 4 + 0.225), h / 2, -0.08], [w / 2 - 0.45, h, 0.28], FLAT, { bevel: 0.03, tone: 0.8 });
-    for (let i = 0; i < n; i++) if ((i % 2 === 0) === (k > 0)) f.within([0, i * step, 0.06], FLAT, () => f.slab('armour', [[0.47 * k, 0.02], [-0.28 * k, 0.02], [-0.42 * k, 0.16], [-0.42 * k, step - 0.16], [-0.28 * k, step - 0.02], [0.47 * k, step - 0.02]], 0.26, { tone: 0.95 }));
-    f.within([0, 0, 0.06], FLAT, () => {
-      const [x0, x1] = [0.72, w / 2 - 0.42];
-      const inner = x0 + (x1 - x0) * 0.45;
-      for (const [y0, y1] of [[0.62, 1.9], [1.98, 3.86], [3.94, h - 0.42]]) plate(f, (k * (x0 + inner)) / 2, (y0 + y1) / 2, inner - x0 - 0.06, y1 - y0, { tone: 0.92 });
-      const [ox, ow] = [(k * (inner + x1)) / 2, x1 - inner - 0.06];
-      plate(f, ox, 2.24, ow, 3.24, { d: 0.17, cut: 0.34 });
-      plate(f, ox, (3.94 + h - 0.42) / 2, ow, h - 4.36, { tone: 0.85 });
-      louvres(f, ox, (3.94 + h - 0.42) / 2, ow - 0.7, h - 4.36 - 0.5, 0.165, 5);
-      if (k < 0) figures(f, '12', ox, 1.62, 0.225, 1.35);
-      else for (let i = 0; i < 3; i++) f.within([ox - 0.15, 1.6 + i * 0.5, 0.225], FLAT, () => {
-        for (const j of [0, 1]) f.slab('paint', j ? [[-0.55, 0], [0, 0.42], [0, 0.62], [-0.55, 0.2]] : [[0, 0.42], [0.55, 0], [0.55, 0.2], [0, 0.62]], 0.008, { tone: [0.7, 0.66, 0.52] });
-      });
-    });
-    // clamps down the jamb and the rams that run into them
-    for (const y of [1.2, 2.95, 4.65]) {
-      f.block('iron', [k * (w / 2 - 0.12), y, 0.2], [0.44, 0.62, 0.5], FLAT, { bevel: 0.05 });
-      f.block('armour', [k * (w / 2 - 0.12), y, 0.46], [0.3, 0.4, 0.08], FLAT, { bevel: 0.02 });
-    }
-    ram(f, [k * 1.15, 2.95, 0.4], [k * (w / 2 - 0.3), 2.95, 0.4], 0.13, 0.42);
-    for (const j of [-1, 1]) ram(f, [k * 0.8, 2.95 + j * 0.8, 0.36], [k * 2.05, 2.95 + j * 2.0, 0.36], 0.09, 0.5);
-    f.tube('iron', [[k * 0.9, h - 0.16, 0.3], [k * 2.3, h - 0.16, 0.3]], 0.17, 14);
-    f.tube('steel', [[k * 2.3, h - 0.16, 0.3], [k * 2.5, h - 0.16, 0.3]], 0.1, 12);
-  }
-  // the round lock: a geared rim, a dished middle and a ring of small lights
-  f.within([0, 2.95, 0.06], FLAT, () => {
-    f.tube('steel', [[0, 0, 0], [0, 0, 0.3], [0, 0, 0.36]], [1.16, 1.16, 1.08], 40);
-    f.tube('armour', [[0, 0, 0.34], [0, 0, 0.44], [0, 0, 0.47]], [0.84, 0.84, 0.78], 36);
-    f.tube('iron', [[0, 0, 0.45], [0, 0, 0.5], [0, 0, 0.53]], [0.5, 0.5, 0.42], 28);
-    circle(1.2, 24).forEach(([a, b], i) => f.block('iron', [a, b, 0.17], [0.15, 0.13, 0.26], [0, 0, (i / 24) * TAU], { bevel: 0.02 }));
-    circle(0.96, 16).forEach(([a, b], i) => i % 4 && f.block('glow:sodium', [a, b, 0.365], [0.035, 0.2, 0.02], [0, 0, (i / 16) * TAU], { bevel: 0.004 }));
-    circle(0.66, 8).forEach(([a, b], i) => f.block('iron', [a, b, 0.48], [0.22, 0.12, 0.05], [0, 0, (i / 8) * TAU], { bevel: 0.015 }));
-    for (let i = 0; i < 3; i++) f.block('armour', FLAT.map((_, q) => (q === 2 ? 0.54 : 0)), [0.8, 0.11, 0.05], [0, 0, (i / 3) * Math.PI], { bevel: 0.015 });
-  });
-  f.block('steel', [0, 0.27, 0.16], [w, 0.5, 0.3], FLAT, { bevel: 0.03 });
-  f.within([0, 0.09, 0.322], FLAT, () => stripes(f, w - 0.3, 0.36, 0.62));
-}
-
-// the lab's door, dropped from above on two rams and jammed: w × h, its toothed foot at the frame's origin
-export function labDoor(f, w, h) {
-  f.block('armour', [0, h / 2 + 0.05, -0.08], [w, h - 0.1, 0.28], FLAT, { bevel: 0.03, tone: 0.8 });
-  // its back, ribbed
-  for (const x of [-0.4, 0, 0.4]) f.block('steel', [x * w, h / 2 + 0.05, -0.27], [0.2, h - 0.15, 0.14], FLAT, { bevel: 0.03 });
-  for (const y of [0.3, h - 0.25]) f.block('steel', [0, y, -0.25], [w - 0.1, 0.2, 0.1], FLAT, { bevel: 0.03 });
-  const n = 9;
-  const step = w / n;
-  for (let i = 0; i < n; i++) f.within([(i + 0.5) * step - w / 2, 0, 0.1], FLAT, () => f.slab('steel', [[-0.4 * step, 0.13], [-0.24 * step, 0], [0.24 * step, 0], [0.4 * step, 0.13]], 0.24));
-  f.block('steel', [0, 0.28, 0.16], [w, 0.4, 0.3], FLAT, { bevel: 0.03 });
-  f.within([0, 0.13, 0.322], FLAT, () => stripes(f, w - 0.16, 0.3, 0.5));
-  f.block('glow:red', [0, 0.55, 0.085], [w - 1.5, 0.05, 0.05], FLAT, { bevel: 0.006 });
-  f.within([0, 0, 0.06], FLAT, () => {
-    const [y0, y1] = [0.66, h - 0.08];
-    for (const k of [-1, 1]) {
-      f.within([k * 1.56, (y0 + y1) / 2, k > 0 ? 0.03 : 0], [0, 0, k > 0 ? 0.05 : 0], () => {
-        plate(f, 0, 0, 1.12, y1 - y0, { cut: 0.2 });
-        louvres(f, 0, 0.05, 0.62, 0.62, 0.165, 6);
-      });
-    }
-    plate(f, 0, (y0 + y1) / 2, 1.86, y1 - y0, { d: 0.16, cut: 0.3 });
-    f.within([0, (y0 + y1) / 2, 0.2], FLAT, () => {
-      f.tube('steel', [[0, 0, 0], [0, 0, 0.1], [0, 0, 0.13]], [0.5, 0.5, 0.45], 30);
-      f.tube('iron', [[0, 0, 0.12], [0, 0, 0.17], [0, 0, 0.19]], [0.27, 0.27, 0.22], 22);
-      circle(0.37, 12).forEach(([a, b], i) => i % 3 && f.block('glow:red', [a, b, 0.132], [0.025, 0.11, 0.012], [0, 0, (i / 12) * TAU], { bevel: 0.003 }));
-      circle(0.52, 14).forEach(([a, b], i) => f.block('iron', [a, b, 0.06], [0.08, 0.08, 0.1], [0, 0, (i / 14) * TAU], { bevel: 0.012 }));
-    });
-  });
-  for (const k of [-1, 1]) ram(f, [k * (w / 2 - 0.16), h + 0.05, 0.3], [k * (w / 2 - 0.16), 0.55, 0.3], 0.085, 0.6);
-}
-
 // a tall cabinet of machines, its front to the frame's +z
 function rack(f, x, z, turn, state = 'normal') {
   const { r } = f;
@@ -214,8 +116,7 @@ export function inDark(made, more = {}) {
 }
 
 // the lab inside: steel frames and wall plates, cable trays overhead, tanks, cabinets and controls
-export function labInside(made) {
-  const f = inDark(made);
+export function labInside(f) {
   const { r, jit } = f;
   const [X, Z, H] = [6.72, 5.72, 3.38];
   for (const z of [-4.75, -2.95, 0.15, 2.3, 4.6]) {
@@ -256,5 +157,5 @@ export function labInside(made) {
   // the hose from the compressor to the jammed door's ram
   f.tube('rubber', bent([[3.42, 0.64, 5.08], [3.2, 0.42, 4.98], [2.95, 0.07, 5.02], [2.5, 0.05, 5.35], [2.25, 0.05, 5.75], [2.05, 0.05, 6.2], [2.1, 0.2, 6.6], [2.3, 0.75, 6.74], [2.34, 1.7, 6.74]]), 0.022, 8);
   f.mark('light', [0.6, 1.7, -4.3], { colour: 'screen', power: 4, reach: 5 });
-  f.mark('light', [0, 1.2, 1.5], { colour: 'red', power: 7, reach: 8 });
+  f.mark('light', [0, 1.2, 1.5], { colour: 'red', power: 3, reach: 7 });
 }

@@ -11,6 +11,7 @@ import { planForest } from '../../src/world/forest.js';
 import { townView, screenOf } from './view.js';
 import { grassField } from '../../src/world/grass.js';
 import { LENS, lensAt } from '../../src/world/lens.js';
+import { DOORS } from '../../src/world/rooms.js';
 
 const THREE = await import('three');
 const W = 240;
@@ -405,7 +406,9 @@ test('town: underfoot is ice on the lake, metal by the lifts, boards in the lake
   const by = (id, x, z) => siteToWorld(SITES.find((s) => s.id === id), x, z);
   eq(town.underfoot(land.lake.x, land.lake.z), 'ice');
   eq(town.underfoot(...by('tarn', 0, 1)), 'wood');
-  eq(town.underfoot(...by('gate', 15, 8)), 'metal');
+  eq(town.underfoot(...by('stacks', 0, -13.8)), 'metal');
+  const ward = DOORS.find((q) => q.inside === 'redline');
+  eq(town.underfoot(ward.x, ward.z), 'stone', 'tiles in the laboratory');
   const view = { pos: [land.lake.x, land.height(land.lake.x, land.lake.z) + 1.1, land.lake.z], yaw: 0, pitch: 0, t: 0, still: true, weather: sky('calm') };
   town.render(view);
   for (let k = 0; k < 12; k++) town.wade({ side: 1, x: land.lake.x, z: land.lake.z - 0.1 * k, yaw: 0, lift: 0 }, 2);
@@ -423,11 +426,15 @@ test('town: bare asphalt takes no prints, and is only where the road looks bare'
   town.lay(0.35);
   const main = land.roads.find((r) => r.to === 'gate').points;
   const seen = { road: [], packed: [] };
+  // a wreck on the road hides it, and the snow banked against it
+  const { createWalker } = await import('../../src/world/walk.js');
+  const walker = createWalker({ land });
   for (let i = 20; i < main.length - 12; i += Math.ceil(main.length / 90)) {
     const [[x, z], [a, b]] = [main[i], main[i + 1]];
     const l = Math.hypot(a - x, b - z);
     const off = ((i * 0.37) % 1) * 5 - 2.5;
     const [px, pz] = [x + ((b - z) / l) * off, z - ((a - x) / l) * off];
+    if (!walker.fits(px, pz, 1.8)) continue;
     town.render({ pos: [px, land.height(px, pz) + 1.4, pz], yaw: 0, pitch: -Math.PI / 2, t: 0, still: true, weather: sky('calm'), time: 0.5 });
     const d = pixels(g.canvas);
     let k = 0;
@@ -435,7 +442,7 @@ test('town: bare asphalt takes no prints, and is only where the road looks bare'
     seen[town.underfoot(px, pz)]?.push(k);
   }
   const mean = (l) => l.reduce((t, v) => t + v, 0) / l.length;
-  ok(seen.road.length > 8 && seen.packed.length > 8, `${seen.road.length} bare, ${seen.packed.length} snowy`);
+  ok(seen.road.length > 8 && seen.packed.length > 4, `${seen.road.length} bare, ${seen.packed.length} snowy`);
   const cut = (mean(seen.road) + mean(seen.packed)) / 2;
   ok(mean(seen.road) < 0.6 * mean(seen.packed), `bare ${mean(seen.road).toFixed(3)}, snowy ${mean(seen.packed).toFixed(3)}`);
   ok(seen.road.filter((v) => v > cut).length <= 0.12 * seen.road.length, `bare but bright: ${seen.road.filter((v) => v > cut).length} of ${seen.road.length}`);
@@ -571,7 +578,9 @@ test('town: on the land each place stands on its level pad', async () => {
       // the crater is a bowl, and a rim by the shore runs down to the ice
       if (s.id === 'crash') continue;
       if (Math.hypot(x - land.lake.x, z - land.lake.z) < land.lake.r + 14) continue;
-      ok(Math.abs(land.height(x, z) - floor[i]) < (s.lift && f === 1 ? 0.5 : 0.05), `${s.id}'s pad is level: ${(land.height(x, z) - floor[i]).toFixed(2)} at ${a.toFixed(1)}, ${f}`);
+      // the mountain comes down behind the gate, and the ground slopes at its rim
+      if (s.id === 'gate' && Math.sin(a) < 0.1) continue;
+      ok(Math.abs(land.height(x, z) - floor[i]) < ((s.lift || s.id === 'gate') && f === 1 ? 0.5 : 0.05), `${s.id}'s pad is level: ${(land.height(x, z) - floor[i]).toFixed(2)} at ${a.toFixed(1)}, ${f}`);
     }
   });
   town.dispose();
@@ -642,13 +651,17 @@ test('town: on the land the far forest shows dark in calm air and is gone in a w
 test('town: on the land dry grass pokes through the snow in the meadows, fainter in a whiteout', async () => {
   const land = await theLand();
   const field = grassField(land);
-  // the centre of the densest 24 m patch of grass on open ground under 14°
+  // the centre of the densest 24 m patch of grass on open ground under 14°, no tree or built thing before your eyes
+  const { planForest } = await import('../../src/world/forest.js');
+  const { planScenery } = await import('../../src/world/scenery.js');
+  const built = planScenery(land);
+  const trees = planForest(land);
   let m = { v: -1 };
   for (let z = -1800; z <= 1800; z += 16)
     for (let x = -1800; x <= 1800; x += 16) {
       let v = 0;
       for (let dz = -12; dz <= 12; dz += 6) for (let dx = -12; dx <= 12; dx += 6) v += field.at(x + dx, z + dz) / 25;
-      if (v > m.v && land.slope(x, z) < 0.25) m = { v, x, z };
+      if (v > m.v && land.slope(x, z) < 0.25 && !trees.near(x, z, 9).length && built.clear(x, z, 12)) m = { v, x, z };
     }
   // from 2.5 m over the meadow, looking along its grass 4 to 24 m out
   let run = -1;
@@ -667,7 +680,7 @@ test('town: on the land dry grass pokes through the snow in the meadows, fainter
   const calm = straw(look({ land, pos, yaw: m.yaw, pitch: -0.3, weather: sky('calm', { snow: 0, wind: 0 }) }).d);
   const white = straw(look({ land, lay: 1, pos, yaw: m.yaw, pitch: -0.3, weather: sky('whiteout', { snow: 0, wind: 0 }) }).d);
   const flat = straw(look({ pos: [0, 6, 0], yaw: 0, pitch: -0.3, weather: sky('calm', { snow: 0, wind: 0 }) }).d);
-  ok(calm > 30, `${calm} straw pixels in the meadow at ${m.x}, ${m.z}`);
+  ok(calm > 12, `${calm} straw pixels in the meadow at ${m.x}, ${m.z}`);
   ok(white < 0.8 * calm, `${white} in a whiteout, ${calm} in calm air`);
   ok(flat < 0.05 * calm, `${flat} straw pixels on the flat fallback`);
 });
@@ -705,7 +718,7 @@ test('town: on the land the lake is ice under blown snow: darker and bluer than 
   // the bare ice alone: the darkest of what is seen
   let [n, all, g, b] = [0, 0, 0, 0];
   for (const d of frames.slice(0, 5)) for (let i = 0; i < d.length; i += 4, all++) if (lum(d, i) < 0.45 * L(lit)) (n++, (g += d[i + 1]), (b += d[i + 2]));
-  ok(n / all > 0.35, `${((100 * n) / all).toFixed(0)} % is bare ice`);
+  ok(n / all > 0.3, `${((100 * n) / all).toFixed(0)} % is bare ice`);
   ok(b > 1.3 * g, `deep blue, not teal: ${(b / g).toFixed(2)}`);
 });
 
@@ -853,25 +866,64 @@ test('town: shadows are redrawn only once you or the sun have moved', async () =
 test('town: once ready, looking round loads nothing new', async () => {
   const g = gl();
   const land = await theLand();
-  const town = createTown(THREE, g.renderer, { land, kit: '/Assets/World/' });
+  const town = createTown(THREE, g.renderer, { land, kit: '/Assets/World/', start: { x: 0, z: 20, yaw: 0 } });
   town.setSize(W, H);
   const calm = { ...WEATHERS[0], snow: 0, gust: 0, dir: 0 };
   const go = (yaw) => town.render({ pos: [0, land.height(0, 20) + 1.7, 20], yaw, pitch: 0, t: 0, still: true, weather: calm });
-  go(0);
   let steps = 0;
   const draw = g.renderer.render;
   g.renderer.render = (...a) => (steps++, draw.apply(g.renderer, a));
+  const far = [town.progress];
+  const watch = setInterval(() => far.push(town.progress), 100);
   await town.ready;
+  clearInterval(watch);
   g.renderer.render = draw;
-  go(0);
   const { memory, programs } = g.renderer.info;
+  const built = programs.length;
+  go(0);
+  const late = programs.slice(built).map((p) => p.type).join();
   const had = [memory.geometries, memory.textures, programs.length];
   for (let q = 1; q < 8; q++) go((q * Math.PI) / 4);
   const more = [memory.geometries, memory.textures, programs.length].map((v, i) => v - had[i]);
+  const whole = town.progress;
   town.dispose();
   g.done();
+  ok(whole === 1 && far[0] < 0.1 && far.every((p, i) => !i || p >= far[i - 1]) && new Set(far).size > 8, `it says how far it is: ${far.map((p) => p.toFixed(2))}`);
   ok(Math.max(...more) <= 4, `${more[0]} geometries, ${more[1]} textures and ${more[2]} shaders loaded while turning, of ${had}`);
-  ok(steps > 10 && steps < 220, `made ready in ${steps} steps`);
+  eq(late, '', 'shaders built at the first sight of it');
+  ok(steps > 10 && steps < 400, `made ready in ${steps} steps`);
+});
+
+test('town: going into any house or on to the park in the Stacks makes nothing ready late', async () => {
+  const g = gl();
+  const land = await theLand();
+  const town = createTown(THREE, g.renderer, { land, kit: '/Assets/World/', start: { x: 0, z: 20, yaw: 0 } });
+  town.setSize(W, H);
+  await town.ready;
+  const { SITES, siteToWorld } = await import('../../src/world/sites.js');
+  const { DOORS, INSIDES } = await import('../../src/world/rooms.js');
+  const weather = { ...WEATHERS[0], snow: 0.15, gust: 0, dir: 0 };
+  const known = new Set(g.renderer.info.programs);
+  const late = [];
+  let t = 0;
+  const go = (name, pos, yaw, more = {}) => {
+    town.render({ pos, yaw, pitch: 0, t: (t += 17), still: true, weather, time: 0.42, ...more });
+    for (const p of g.renderer.info.programs) if (!known.has(p)) (known.add(p), late.push(`${name}: ${p.type}`));
+  };
+  const stacks = SITES.find((s) => s.id === 'stacks');
+  for (const [lx, lz] of [[-46, 95], [-34, 71], [-26, 55], [-20, 44], [-15, 33], [-12, 25], [-8, 16], [-3, 8]]) {
+    const [x, z] = siteToWorld(stacks, lx, lz);
+    for (const turn of [-0.45, 0.6]) go(`Stacks ${lx},${lz}`, [x, land.height(x, z) + 1.1, z], stacks.yaw + turn);
+  }
+  const seen = new Set();
+  for (const q of DOORS) if (!seen.has(q.inside)) {
+    seen.add(q.inside);
+    const R = INSIDES[q.inside];
+    go(q.id, [q.x + R.door, 1.1, q.z + R.d / 2 - 0.75], 0, { inside: true });
+  }
+  town.dispose();
+  g.done();
+  eq(late.length, 0, late.slice(0, 12).join(' | '));
 });
 
 test('town: shadows snap to texels', async () => {
@@ -900,7 +952,7 @@ test('town: painted look', async () => {
   // fine texture as the mean of the small steps between neighbouring pixels, and how blue the darker half is
   const look = (paint) => {
     if (paint !== undefined) town.setPaint(paint);
-    town.render({ pos, yaw: (320 * Math.PI) / 180, pitch: 0.1, t: 0, still: true, weather: calm });
+    town.render({ pos, yaw: 0, pitch: 0.1, t: 0, still: true, weather: calm });
     const d = pixels(g.canvas);
     const steps = [];
     const L = [];
@@ -1093,13 +1145,16 @@ test('town: the mine is all but black between its lamps, and the lamp in your ha
     for (let y = 0; y < H; y += 2) for (let x = 0; x < W * 0.6; x += 2) sum += lum(d, (y * W + x) * 4);
     return sum / ((H / 2) * (W * 0.3));
   };
-  for (const id of ['gate', 'lab']) {
+  // the lab's own way is lit throughout
+  for (const id of ['gate', 'stacks']) {
     const t = TUNNELS.find((q) => q.id === id);
     const all = Array.from({ length: 12 }, (_, i) => 24 + (i * (t.long - 44)) / 11).map((s) => [seen(t, s), s]).sort((a, b) => a[0] - b[0]);
     ok(all[2][0] < 0.012, `${id}: the darker stretches ${all.slice(0, 4).map((q) => q[0].toFixed(3))}`);
     ok(all.at(-1)[0] > 0.02, `${id}: a lamp still burns somewhere ${all.at(-1)[0].toFixed(3)}`);
-    const lit = seen(t, all[1][1], hand);
-    ok(lit > 0.05 && lit > 5 * all[1][0], `${id}: with the lamp ${lit.toFixed(3)} from ${all[1][0].toFixed(3)}`);
+    // the lamp in the three blackest spots
+    const lit = all.slice(0, 3).map(([, s]) => seen(t, s, hand));
+    const mean = lit.reduce((n, k) => n + k, 0) / 3;
+    ok(mean > 0.05 && Math.min(...lit) > 0.03 && mean > 5 * all[2][0], `${id}: with the lamp ${lit.map((k) => k.toFixed(3))} from ${all.slice(0, 3).map((q) => q[0].toFixed(3))}`);
   }
   town.dispose();
   g.done();

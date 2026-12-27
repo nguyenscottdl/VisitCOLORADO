@@ -1,6 +1,7 @@
 import { test, ok, eq } from './run.js';
 import { loadLand } from '../../src/world/land.js';
 import { createTerrain } from '../../src/world/terrain.js';
+import { skyAt, SUN_R, BODY_R } from '../../src/world/sky.js';
 
 const THREE = await import('three');
 const W = 240;
@@ -40,6 +41,37 @@ function view(L, t, pos, target, background = 0x9aa6b2) {
   camera.updateMatrixWorld();
   return { scene, camera };
 }
+
+test('terrain: the lake mirrors the sun or the big body only while it clears the mountains', async () => {
+  const L = await land();
+  const g = gl();
+  const t = createTerrain(THREE, L);
+  const { x, z, h } = L.lake;
+  // the brightest of the ice, looking over it toward the light
+  const glint = (time) => {
+    const k = skyAt(time, { noon: L.sun });
+    const [d, disc] = k.bodyI > k.sunI ? [k.body, BODY_R] : [k.sun, SUN_R];
+    const flat = Math.hypot(d[0], d[2]);
+    const [ux, uz] = [d[0] / flat, d[2] / flat];
+    const eye = [x - 42 * ux, h + 1.7, z - 42 * uz];
+    const v = view(L, t, eye, [eye[0] + 60 * ux, h - 6, eye[2] + 60 * uz]);
+    const sun = v.scene.children.find((o) => o.isDirectionalLight);
+    sun.position.set(...d).multiplyScalar(100);
+    v.scene.children.find((o) => o.isHemisphereLight).intensity = 0.2;
+    t.update({ x: eye[0], z: eye[2] });
+    t.setLook({ baked: 0, lamp: new THREE.Vector3(...d).normalize(), disc });
+    g.renderer.render(v.scene, v.camera);
+    const p = pixels(g.canvas);
+    let most = 0;
+    for (let i = (W * H * 2) | 0; i < p.length; i += 4) most = Math.max(most, p[i + 1]);
+    return most;
+  };
+  const [seen, sunBehind, bodyBehind, again] = [glint(0.45), glint(0.62), glint(0.75), glint(0.45)];
+  t.dispose();
+  g.done();
+  ok(seen > 200 && again === seen, `in sight ${seen}, then ${again}`);
+  ok(sunBehind < 0.75 * seen && bodyBehind < 0.75 * seen, `the sun behind a mountain ${sunBehind}, the body ${bodyBehind}`);
+});
 
 test('terrain: no cracks: straight down at 200 points within 300 m, on the floor and up a mountainside, the ground sits on land.height', async () => {
   const L = await land();
@@ -270,8 +302,11 @@ test('terrain: pieces nearest you are drawn first, and those a mountain hides no
     return pixels(g.canvas);
   };
   const before = shots.map(look);
+  const drawn = () => pieces().filter((m) => m.visible).length;
+  const all = drawn();
+  ok(all < 110, `${all} pieces for the whole land`);
   t.update({ x, y: eye[1], z });
-  ok(pieces().filter((m) => !m.visible).length > 40, `${pieces().filter((m) => !m.visible).length} hidden`);
+  ok(drawn() < all - 8, `${drawn()} drawn of ${all}`);
   const far = (m) => m.geometry.boundingSphere.center.distanceTo(new THREE.Vector3(...eye));
   const order = [...pieces()].sort((a, b) => a.renderOrder - b.renderOrder).map(far);
   ok(order.slice(0, 4).every((d) => d < 400) && order.at(-1) > 1800, order.slice(0, 4).map(Math.round).join());
@@ -297,5 +332,51 @@ test('terrain: dispose frees its meshes and textures', async () => {
   eq(t.group.children.length, 0, 'meshes left in the group');
   // the one texture left is three's own lighting lookup table, there for any lit material
   ok(g.renderer.info.memory.geometries === 0 && g.renderer.info.memory.textures <= 1, `left: ${JSON.stringify(g.renderer.info.memory)}`);
+  g.done();
+});
+
+test('terrain: with no fire burning nothing has melted, in the very middle too', async () => {
+  const t = createTerrain(THREE, await land());
+  eq(t.melted(0, 0), 0);
+  t.dispose();
+});
+
+test('roads: one orange line runs straight down the middle, through every fork', async () => {
+  const L = await land();
+  const g = gl();
+  g.renderer.setSize(480, 480, false);
+  const t = createTerrain(THREE, L);
+  const paved = L.roads.filter((r) => ['gate', 'lab', 'camp', 'chapel', 'stacks'].includes(r.to)).map((r) => r.points);
+  const off = (x, z) => Math.min(...paved.map((pts) => {
+    let least = 99;
+    for (let i = 1; i < pts.length; i++) {
+      const [[a, b], [c, d]] = [pts[i - 1], pts[i]];
+      const k = Math.min(1, Math.max(0, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1)));
+      least = Math.min(least, Math.hypot(x - a - k * (c - a), z - b - k * (d - b)));
+    }
+    return least;
+  }));
+  // the forks: to the laboratory, the chapel, the Stacks and the camp, and a plain bend
+  for (const [name, cx, cz] of [['laboratory', -79, -97], ['chapel', 34, -291], ['stacks', 32, -541], ['camp', -4, 6], ['bend', 103, -431]]) {
+    t.update({ x: cx, z: cz }, { fresh: 0, snow: 0 });
+    const { scene } = view(L, t, [0, 0, 0], [0, 0, 1]);
+    const camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 1, 900);
+    camera.position.set(cx, L.height(cx, cz) + 300, cz);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(cx, 0, cz);
+    g.renderer.render(scene, camera);
+    const d = pixels(g.canvas);
+    let [n, wrong, far] = [0, 0, 0];
+    for (let j = 0; j < 480; j++) for (let i = 0; i < 480; i++) {
+      const k = (j * 480 + i) * 4;
+      if (!(d[k] > 1.9 * d[k + 2] && d[k] > d[k + 1] && d[k] > 60)) continue;
+      const o = off(cx - 20 + ((i + 0.5) * 40) / 480, cz - 20 + ((j + 0.5) * 40) / 480);
+      n++;
+      if (o > 0.3) (wrong++, (far = Math.max(far, o)));
+    }
+    ok(n > 60, `${name}: ${n} yellow`);
+    ok(wrong <= 0.01 * n, `${name}: ${wrong} of ${n} off the middle, up to ${far.toFixed(2)} m`);
+  }
+  t.dispose();
   g.done();
 });

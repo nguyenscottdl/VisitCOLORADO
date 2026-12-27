@@ -3,7 +3,7 @@
 // half a finger's thickness, metres
 export const SOLID = 0.0115;
 // what it can hold: how thick, how far along the hand and off the palm its middle lies, and how far out the thumb closes over it
-export const GRIPS = { candle: { r: 0.029, y: 0.1, thumb: 0.041 }, bail: { r: 0.0075, y: 0.104, thumb: 0.037 } };
+export const GRIPS = { candle: { r: 0.029, y: 0.1, thumb: 0.041 }, bail: { r: 0.0075, y: 0.104, thumb: 0.037 }, loose: { r: 0.036, y: 0.092, thumb: 0.05 } };
 const BEND = [1.45, 1.75, 1.25];
 
 const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;

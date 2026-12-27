@@ -1,14 +1,18 @@
 // The clearing behind the bunker: the monolith in its middle, dead towers far over it on every side, and the cables strung between them
 
 import { TOWERS } from './sites.js';
-import { deadTower } from './relics.js';
+import { building, footing } from './city.js';
+
 import { monolith, MONOLITH } from './monolith.js';
 
 const TAU = Math.PI * 2;
 
 // the towers, drawn more plainly than what stands close by
 export function towers(f, ground) {
-  for (const [x, z, w, d, h, turn, o] of TOWERS) deadTower(f, x, z, w, d, h, turn, ground(x, z) - 3, o);
+  for (const [x, z, w, d, h, turn, o] of TOWERS) {
+    const { y, low } = footing(ground, x, z, w, d, turn);
+    f.within([x, y, z], [0, turn, 0], () => building(f, { w, d, h, low, plain: true, ...o }));
+  }
 }
 
 export function spire(f) {
@@ -20,7 +24,7 @@ export function spire(f) {
     f.tube('rubber', Array.from({ length: 15 }, (_, i) => at(i / 14)), rad, 5, { cap: false });
     for (let i = 1; i <= lamps; i++) {
       const c = at(i / (lamps + 1));
-      f.block('iron', [c[0], c[1] - 0.3, c[2]], [0.3, 0.5, 0.3], [0, 0, 0], { bevel: 0.05 });
+      f.block('iron', [c[0], c[1] - 0.2, c[2]], [0.3, 0.7, 0.3], [0, 0, 0], { bevel: 0.05 });
       f.block('glow:red', [c[0], c[1] - 0.62, c[2]], [0.22, 0.2, 0.22], [0, 0, 0], { bevel: 0.04 });
     }
   };
@@ -40,7 +44,7 @@ export function spire(f) {
     if (a !== b) string([a[0] + jit(6), a[4] * (0.4 + 0.4 * r()), a[1] + jit(6)], [b[0] + jit(6), b[4] * (0.4 + 0.4 * r()), b[1] + jit(6)], 14 + 14 * r(), 0.14, 2);
   }
   // fallen storeys and slabs lying about the clearing, clear of the sign
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 44; i++) {
     const [a, q] = [r() * TAU, 22 + 30 * Math.sqrt(r())];
     const [x, z] = [q * Math.sin(a), q * Math.cos(a)];
     const off = Math.min(...[0, 1, 2].map((k) => Math.abs(Math.atan2(Math.sin(a - (k * TAU) / 3), Math.cos(a - (k * TAU) / 3)))));

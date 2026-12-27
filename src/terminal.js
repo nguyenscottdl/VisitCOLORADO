@@ -34,6 +34,7 @@ const ambience = (AC, master, mix) => {
   space = {
     AC,
     out: mix.bus('space', master),
+    music: mix.bus('music', master),
     get bed() {
       return tapes.get('planet');
     },
@@ -43,11 +44,15 @@ const ambience = (AC, master, mix) => {
     get steps() {
       return tapes.get('steps');
     },
+    get door() {
+      return tapes.get('door');
+    },
+    later: (k) => tapes.later(k),
   };
   scape = terminalScape(AC, { scene: mix.bus('scene', master), ui: mix.bus('ui', master) }, tapes);
   return scape;
 };
-ambience.channels = ['scene', 'space'];
+ambience.channels = ['scene', 'space', 'music'];
 
 let sound = null;
 try {

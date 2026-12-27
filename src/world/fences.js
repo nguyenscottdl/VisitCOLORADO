@@ -3,20 +3,20 @@
 // each place's fences in its own metres: points, style and state
 export const FENCES = {
   gate: [
-    [[[-30, 14], [-19, 17], [-9, 18]], 'wire', 'crooked'],
-    [[[9, 18], [19, 17], [29, 13]], 'wire', 'normal'],
+    [[[-30, 14], [-19, 17], [-9, 18]], 'iron', 'crooked'],
+    [[[9, 18], [19, 17], [29, 13]], 'iron', 'normal'],
   ],
   chapel: [
-    [[[-20, 3], [-20, 8]], 'iron', 'crooked'],
-    [[[-20, 8], [-20, 13]], 'iron', 'destroyed'],
-    [[[-20, 13], [-20, 22], [-3, 22]], 'iron', 'normal'],
-    [[[3, 22], [15, 22]], 'iron', 'snowed'],
-    [[[15, 22], [20, 22], [20, 12]], 'iron', 'crooked'],
+    [[[-20, 3], [-20, 8]], 'plaster', 'crooked'],
+    [[[-20, 8], [-20, 14.45]], 'plaster', 'normal'],
+    [[[-20, 18.15], [-20, 22], [-3, 22]], 'plaster', 'normal'],
+    [[[3, 22], [15, 22]], 'plaster', 'snowed'],
+    [[[15, 22], [20, 22], [20, 12]], 'plaster', 'crooked'],
   ],
   tarn: [[[[9.2, 8.2], [12.4, 7.4], [14, 4.8]], 'board', 'crooked']],
   row: [
-    [[[-20, 11], [-12, 12.5], [-5, 12]], 'board', 'normal'],
-    [[[5, 12], [12, 12.5]], 'board', 'snowed'],
+    [[[-11, 14.2], [-8, 13], [-5, 12]], 'board', 'normal'],
+    [[[5, 12], [8, 13], [11, 14.2]], 'board', 'snowed'],
     [[[21.5, 13.4], [25.5, 15.4]], 'board', 'snowed'],
   ],
 };
@@ -45,7 +45,7 @@ export function fenceWalls([path, style, state]) {
   const out = [];
   for (let i = 1; i < p.length; i++) {
     const [a, b] = [p[i - 1], p[i]];
-    if (!fallen(a, b, state)) out.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.1, style === 'iron' ? 0.34 : 0.18, Math.atan2(a[1] - b[1], b[0] - a[0])]);
+    if (!fallen(a, b, state)) out.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.1, style === 'plaster' ? 0.34 : 0.18, Math.atan2(a[1] - b[1], b[0] - a[0])]);
   }
   return out;
 }

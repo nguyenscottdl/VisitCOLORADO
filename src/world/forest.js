@@ -1,11 +1,13 @@
 // The forest on the land: where every tree stands, the trunks near a point, and how it is drawn
 import { makeTrees, KIND } from './trees.js';
 import { inShade } from './stuff.js';
-import { inSite, SITES, PLANTED, siteToWorld } from './sites.js';
+import { inSite, inTown, SITES, PLANTED, YULE, CROWNS, FIRS_OUT, siteToWorld } from './sites.js';
+import { HOMES } from './homes.js';
+import { OLD_ONE } from './jinja.js';
 import { planScenery } from './scenery.js';
 
-const CELL = 5;
-const KEEP = 0.8;
+const CELL = 4.2;
+const KEEP = 0.92;
 const STEEP = (42 * Math.PI) / 180;
 const SINK = 0.3;
 const GRID = 32;
@@ -53,7 +55,7 @@ export function roadsNear(land, r) {
   return (x, z) => hit[Math.min(n - 1, Math.max(0, Math.floor((z + half) / 4))) * n + Math.min(n - 1, Math.max(0, Math.floor((x + half) / 4)))] === 1;
 }
 
-// where every tree stands: a jittered 5 m grid kept by the mask's forest density (nil on the places), off steep ground and off the roads; tall spruces fill the deep woods, birches stand together low down, a few giants stand in the open; data holds x, y, z, yaw, height, model (6, 7 and 11 are dead)
+// where every tree stands: a jittered 4 m grid kept by the mask's forest density (nil on the places), off steep ground and off the roads; tall spruces fill the deep woods, birches stand together low down, a few giants stand in the open; data holds x, y, z, yaw, height, model (6, 7 and 11 are dead)
 const plans = new WeakMap();
 export function planForest(land, { seed = 3050 } = {}) {
   if (seed === 3050 && plans.has(land)) return plans.get(land);
@@ -75,15 +77,37 @@ export function growForest(land, seed) {
   const lake = land.lake;
   // the wood round a place with trees of its own
   const groves = land.lake ? SITES.filter((s) => PLANTED[s.id]) : [];
+  // how thick the wood round each stands, and how far out
+  const WOOD = { row: [0.45, 48, 80], chapel: [0.66, 54, 96] };
   const grove = (x, z) => groves.reduce((m, s) => {
     const d = Math.hypot(x - s.x, z - s.z);
-    return d > 80 || Math.hypot(x - lake.x, z - lake.z) < lake.r + 5 ? m : Math.max(m, (1 - sm(48, 80, d)) * (0.45 + 0.5 * noiseAt(x, z, 17, seed + 9)));
+    const [thick, from, to] = WOOD[s.id];
+    return d > to || Math.hypot(x - lake.x, z - lake.z) < lake.r + 5 ? m : Math.max(m, (1 - sm(from, to, d)) * (thick + 0.5 * noiseAt(x, z, 17, seed + 9)));
   }, 0);
   for (const s of groves)
     for (const [k, [a, b, h, model]] of PLANTED[s.id].entries()) {
       const [x, z] = siteToWorld(s, a, b);
+      if (!scenery.clear(x, z, 0.8)) continue;
       trees.push(x, land.height(x, z) - SINK, z, k * 2.39, h, model);
     }
+  // the great spruce by the chapel, two crowns on one trunk to fill it
+  const chapel = land.lake && SITES.find((s) => s.id === 'chapel');
+  if (chapel) for (const [yaw, model] of CROWNS) {
+    const [x, z] = siteToWorld(chapel, YULE[0], YULE[1]);
+    trees.push(x, land.height(x, z) - SINK, z, yaw, YULE[2] + SINK, model);
+  }
+  // the small ones in the yards and on the places, hung with lamps like it
+  if (chapel) for (const s of [...SITES, ...HOMES]) for (const [a, b, h] of FIRS_OUT[s.id] ?? s.firs ?? []) for (const [yaw, model] of CROWNS) {
+    const [x, z] = siteToWorld(s, a, b);
+    trees.push(x, land.height(x, z) - SINK, z, yaw, h + SINK, model);
+  }
+  // the god's own tree behind the shrine's hall
+  const jinja = scenery.items.find((q) => q.id === 'jinja');
+  if (jinja) {
+    const { x, z } = OLD_ONE;
+    const [a, b] = [jinja.x + x * Math.cos(jinja.yaw) + z * Math.sin(jinja.yaw), jinja.z - x * Math.sin(jinja.yaw) + z * Math.cos(jinja.yaw)];
+    trees.push(a, land.height(a, b) - SINK, b, OLD_ONE.yaw, OLD_ONE.h, KIND.tall);
+  }
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const [keep, jx, jz, yaw, tall, kind, cut, young, other] = cellRandom(i, j, seed, 9);
@@ -93,7 +117,7 @@ export function growForest(land, seed) {
       const stand = b > 0.04 && b < 0.75 && noiseAt(x, z, 85, seed + 5) > 0.63 ? 1 : 0;
       const lone = b < 0.3 && other < 0.0016;
       if (!lone && keep >= Math.max(KEEP * b ** 1.5, 0.42 * stand)) continue;
-      if (land.slope(x, z) > (lone ? 0.35 : STEEP) || onRoad(x, z) || inSite(x, z, 4) || !scenery.clear(x, z, 1.5)) continue;
+      if (land.slope(x, z) > (lone ? 0.35 : STEEP) || onRoad(x, z) || inSite(x, z, 5.2) || inTown(x, z, 3.2) || !scenery.clear(x, z, 1.5)) continue;
       if (lone && (inSite(x, z, 8) || Math.hypot(x, z) < 34 || (lake && Math.hypot(x - lake.x, z - lake.z) < lake.r + 6))) continue;
       const ground = land.height(x, z);
       const low = ground < 260;
@@ -123,7 +147,7 @@ export function growForest(land, seed) {
   return Float32Array.from(trees);
 }
 // the plan over that array
-function forestFrom(land, data) {
+export function forestFrom(land, data) {
   const half = land.size / 2;
   const count = data.length / 6;
   // the trees by 32 m cell, for near()
@@ -158,12 +182,12 @@ function forestFrom(land, data) {
   };
 }
 
-// every tree within 100 m of the camera, from anywhere in its 32 m cell
-const NEAR = 123;
+// every tree within 70 m of the camera, from anywhere in its 32 m cell
+const NEAR = 93;
 // the impostor sheet's cells, one per model
 const CELLS = 12;
 // trees cross from mesh to impostor between these camera distances, each pixel one or the other by the same dither
-const FADE = '75.0, 100.0';
+const FADE = '50.0, 70.0';
 const IGN = 'float fIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }';
 const SNOW = 'vec3(0.86, 0.89, 0.93)';
 // how much sun a tree takes where its own crown shades it but no shadow map reaches
@@ -302,12 +326,13 @@ ${IGN}`)
   return material;
 }
 
-// the forest drawn round the camera: trees within 123 m of its 32 m cell as meshes, the rest as camera-facing impostors baked from them; ground: the terrain as drawn, for the far ones to stand on
-export function createForest(THREE, land, plan, { fogged = (m) => m, renderer, shade = null, ground = null } = {}) {
-  const { geometries, spans, atlas } = makeTrees(THREE);
+// the forest drawn round the camera: trees within 93 m of its 32 m cell as meshes, the rest as camera-facing impostors baked from them; ground: the terrain as drawn, for the far ones to stand on
+// made: another wood's own trees, to draw this one with
+export function createForest(THREE, land, plan, { fogged = (m) => m, renderer, shade = null, ground = null, made = null } = {}) {
+  const { geometries, spans, atlas } = made ?? makeTrees(THREE);
   // where the wind goes, how hard it blows and the seconds it has blown
   const wind = { uSway: { value: new THREE.Vector4(0, 1, 0, 0) } };
-  const map = new THREE.CanvasTexture(atlas);
+  const map = made?.map ?? new THREE.CanvasTexture(atlas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const bough = fogged(inShade(THREE, snowOnBoughs(new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), wind), shade), 'boughs');
@@ -326,8 +351,8 @@ export function createForest(THREE, land, plan, { fogged = (m) => m, renderer, s
   });
   // the impostors: each model drawn once, lit only by an even light, into a strip of cells, each as wide as its model needs
   const CW = 128;
-  const sheet = new THREE.WebGLRenderTarget(CW * CELLS, CW * 2, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  if (renderer) {
+  const sheet = made?.sheet ?? new THREE.WebGLRenderTarget(CW * CELLS, CW * 2, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  if (renderer && !made) {
     const scene = new THREE.Scene();
     scene.add(new THREE.AmbientLight(0xffffff, Math.PI));
     const cam = new THREE.OrthographicCamera(-0.25, 0.25, 1.0, -0.02, -5, 5);
@@ -406,6 +431,8 @@ export function createForest(THREE, land, plan, { fogged = (m) => m, renderer, s
   let list = [];
   // trees this near always count as in view, and the view is taken this much wider, in radians a side
   const [BY, WIDER] = [14, 0.24];
+  // from here on, with 1.5 m to walk before the next look, a tree is its picture alone
+  const GONE = 71.6;
   // in view first, so the camera draws only those while all cast shadows
   function face(pos, look) {
     const by = geometries.map(() => [[], []]);
@@ -415,7 +442,7 @@ export function createForest(THREE, land, plan, { fogged = (m) => m, renderer, s
       const far = Math.hypot(dx, dz);
       const a = look ? Math.atan2(-dx, -dz) - look.yaw : 0;
       const off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-      by[d[t.i * 6 + 5]][far < BY || off < (look?.half ?? 9) + WIDER + 4 / far ? 0 : 1].push([far, t.i]);
+      by[d[t.i * 6 + 5]][far < BY || (off < (look?.half ?? 9) + WIDER + 4 / far && !(look && far > GONE)) ? 0 : 1].push([far, t.i]);
     }
     by.forEach(([seen, rest], k) => {
       let m = near[k];
@@ -443,6 +470,7 @@ export function createForest(THREE, land, plan, { fogged = (m) => m, renderer, s
   return {
     group,
     stats,
+    made: { geometries, spans, atlas, map, sheet },
     // the wind at s seconds: speed in m/s from dir; still trees hold still
     blow({ s = 0, speed = 0, dir = 0, still = false }) {
       const k = Math.min(1, Math.max(0, (speed - 0.4) / 19));
@@ -481,10 +509,11 @@ export function createForest(THREE, land, plan, { fogged = (m) => m, renderer, s
     },
     dispose() {
       near.forEach((m) => m.dispose());
-      geometries.forEach((g) => g.dispose());
       far.dispose();
       bough.dispose();
       standin.dispose();
+      if (made) return;
+      geometries.forEach((g) => g.dispose());
       map.dispose();
       sheet.dispose();
     },

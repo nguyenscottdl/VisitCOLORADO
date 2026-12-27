@@ -82,7 +82,8 @@ function wall(f, x0, x1, y0, y1, gaps = [], { thick = 0, o = {} } = {}) {
 }
 // the inner faces of an arched opening
 function reveal(f, x, b, w, h, thick) {
-  const pts = archPts(w, h, 9);
+  // a hair wider than the frame set in it
+  const pts = archPts(w + 0.014, h + 0.007, 9);
   f.sheet('gothic', (u, v) => {
     const s = u * (pts.length - 1);
     const i = Math.min(pts.length - 2, Math.floor(s));
@@ -99,7 +100,9 @@ const orders = (f, x, b, w, h, n = 3, k = 0.2) => {
 function shaft(f, x, z, y0, y1, rad, caps = [y1], tone = 1.1) {
   f.tube('gothic', [[x, y0, z], [x, y1, z]], rad, 7, { cap: false, tone });
   f.tube('gothic', [0, 0.18, 0.3, 0.42, 0.55].map((y) => [x, y0 + y, z]), [2.1, 2.1, 1.45, 1.7, 1].map((k) => k * rad), 9, { tone: 1.1 });
-  for (const y of caps) f.tube('gothic', [-0.65, -0.55, -0.3, -0.05, 0, 0.16].map((d) => [x, y + d, z]), [1, 1.5, 1.25, 2.1, 2.4, 2.4].map((k) => k * rad), 9, { tone: GOLD });
+  // no two side by side with their heads at one height
+  const own = 0.005 * ((f.shafts = (f.shafts ?? 0) + 1) % 7);
+  for (const y of caps) f.tube('gothic', [-0.65, -0.55, -0.3, -0.05, 0, 0.16 + own].map((d) => [x, y + d, z]), [1, 1.5, 1.25, 2.1, 2.4, 2.4].map((k) => k * rad), 9, { tone: GOLD });
 }
 // a pinnacle: a square block, a steep crocketed spire and its finial
 function pinnacle(f, [x, y, z], w, h, turn = 0) {
@@ -178,11 +181,11 @@ function tower(f, w, H, stages, more = () => {}, shines = () => true) {
 // a rose window of radius R in the frame's z = 0
 function rose(f, R) {
   f.pane('stained', ring(R, 40).slice(0, -1), -0.25);
-  for (const [k, w, d] of [[1.1, 0.42, 0.5], [1.0, 0.24, 0.3], [0.62, 0.16, 0.2], [0.24, 0.2, 0.24]]) f.sweep('gothic', ring(R * k, 40).map(at0(-0.24)), w, d, [0, 0, 1], { closed: true, tone: 1.15 });
+  for (const [k, w, d] of [[1.1, 0.42, 0.5], [1.0, 0.24, 0.3], [0.62, 0.16, 0.2], [0.24, 0.2, 0.24]]) f.sweep('gothic', ring(R * k, 40).map(at0(-0.24)), w, d, [0, 0, 1], { closed: true, back: true, tone: 1.15 });
   for (let i = 0; i < 12; i++)
     f.within([0, 0, 0], [0, 0, (i / 12) * TAU], () => {
       f.plank('gothic', [0, R * 0.24, -0.18], [0, R * 0.98, -0.18], 0.14, 0.18, { n: [0, 0, 1], tone: 1.15 });
-      f.sweep('gothic', ring(R * 0.115, 12).map(([x, y]) => [x, y + R * 0.82, -0.22]), 0.08, 0.16, [0, 0, 1], { closed: true, tone: 1.15 });
+      f.sweep('gothic', ring(R * 0.115, 12).map(([x, y]) => [x, y + R * 0.82, -0.22]), 0.08, 0.16, [0, 0, 1], { closed: true, back: true, tone: 1.15 });
       f.within([0, 0, 0], [0, 0, TAU / 24], () => f.sweep('gothic', archPts(R * 0.25, R * 0.34, 5).map(([x, y]) => [x, y + R * 0.3, -0.22]), 0.08, 0.16, [0, 0, 1], { tone: 1.15 }));
     });
 }
@@ -673,7 +676,7 @@ function furnish(f) {
           chain(f, [0.64 * Math.cos(t), 0.82, 0.64 * Math.sin(t)], [0, 2.5, 0], 0.06);
         }
         chain(f, [0, 2.5, 0], [0, vaultAt(4.4, z) - y + 0.05, 0], 0.16);
-        f.mark('fire', [0, 0.35, 0], { size: 1.15, wild: true });
+        f.mark('fire', [0, 0.35, 0], { size: 0.8, wide: 0.46, wild: true });
       });
     }
   }
@@ -727,7 +730,7 @@ function clock(f) {
       f.within([0, 38, 0.12], [0, 0, 0], () => {
         const R = 2.9;
         f.pane('dial', ring(R, 40).slice(0, -1), 0.02);
-        for (const [k, w, d] of [[1.09, 0.4, 0.42], [0.99, 0.12, 0.2], [0.72, 0.06, 0.1]]) f.sweep('gothic', ring(R * k, 40).map(at0(0.01)), w, d, [0, 0, 1], { closed: true, tone: 1.2 });
+        for (const [k, w, d] of [[1.09, 0.4, 0.42], [0.99, 0.12, 0.2], [0.72, 0.06, 0.1]]) f.sweep('gothic', ring(R * k, 40).map(at0(0.01)), w, d, [0, 0, 1], { closed: true, back: true, tone: 1.2 });
         for (let i = 0; i < 60; i++) f.within([0, 0, 0.05], [0, 0, (i / 60) * TAU], () => f.plank('iron', [0, R * (i % 5 ? 0.9 : 0.76), 0], [0, R * 0.96, 0], i % 5 ? 0.03 : 0.12, 0.03, { n: [0, 0, 1] }));
         for (const [a, l, w] of [[-2.13, 1.6, 0.17], [-0.78, 2.35, 0.11]]) f.within([0, 0, 0.12], [0, 0, a], () => {
           f.plank('iron', [0, -0.5, 0], [0, l * 0.8, 0], w, 0.04, { n: [0, 0, 1] });

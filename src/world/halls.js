@@ -1,11 +1,20 @@
 // The board church and the lantern-lit row
 
 import { STATES } from './forge.js';
-import { dab, drift, door, roofDeck, roofSnow, mast, fence, gateway, cabin, signboard, wire, firewood, heap } from './works.js';
+import { dab, drift, mast, fence, cabin, signboard, firewood, tubes } from './works.js';
 import { FENCES } from './fences.js';
-import { GRAVES, ROW, BONFIRE, SEATS, HEAPS } from './sites.js';
+import { PANES } from './fronts.js';
+import { ROW, BONFIRE, SEATS, HALL, ACROSS, FALLEN, WOODS, PARKED, FIRS_OUT, SITES } from './sites.js';
+import { litFir, woodshed } from './houses.js';
+import { logPath } from './supplies.js';
+import { NAMES } from './kanji.js';
+import { lanternLine, paperLamp, plaque } from './street.js';
+import { noren } from './yama.js';
+import { parked } from './vehicles.js';
 
 const TAU = Math.PI * 2;
+const T = Math.PI / 2;
+const FLAT = [0, 0, 0];
 const mix = (a, b, t) => a + (b - a) * t;
 const at0 = (z) => ([x, y]) => [x, y, z];
 
@@ -24,15 +33,17 @@ export const archHalf = (w, h, y) => {
   if (y < 0 || y > h) return 0;
   return y < s ? w / 2 : Math.sqrt(Math.max(0, w * w - (y - s) ** 2)) - w / 2;
 };
+// that half width for a course of stones up to s high with its middle at y, so that none of its corners stands in the arch
+export const clearHalf = (w, h, y, s) => Math.max(archHalf(w, h, y), y > 0 ? archHalf(w, h, Math.max(0, y - s / 2)) : 0);
 export const ring = (rad, n = 24) => Array.from({ length: n + 1 }, (_, i) => [rad * Math.cos((i / n) * TAU), rad * Math.sin((i / n) * TAU)]);
 
 // a pointed window at p (the middle of its sill) in a wall turned by ry: deep mouldings, tracery, leads and a glowing pane, or louvres
-export function lancet(f, p, ry, w, h, { lit = true, kind = 'stone', state = 'normal', colour = 'amber', louvre = false, deep = 0.2 } = {}) {
+export function lancet(f, p, ry, w, h, { lit = true, kind = 'stone', state = 'normal', colour = 'amber', louvre = false, deep = 0.2, id = 0 } = {}) {
   const S = STATES[state];
   const { r, jit } = f;
   const wreck = state === 'destroyed';
   f.within(p, [0, ry, 0], () => {
-    f.within([0, 0, -0.06], [0, 0, 0], () => f.pane(louvre ? 'dark' : lit ? colour : 'dead', archPts(w, h)));
+    f.within([0, 0, -0.06], [0, 0, 0], () => f.pane(louvre ? 'dark' : lit ? colour : 'dead', archPts(w, h), 0, [id, 0]));
     const c = 0.14 + 0.05 * w;
     const o = { tone: kind === 'stone' ? 1.12 : 1 };
     f.sweep(kind, archPts(w + c, h + c * 0.7).map(at0(-0.06)), c, deep + 0.06, [0, 0, 1], o);
@@ -56,7 +67,7 @@ export function lancet(f, p, ry, w, h, { lit = true, kind = 'stone', state = 'no
     if (w > 0.95) {
       f.plank(kind, [0, 0, -0.02], [0, s + w * 0.12, -0.02], 0.09, 0.1, { n: [0, 0, 1], ...o });
       for (const k of [-1, 1]) f.sweep(kind, archPts(w / 2 - 0.02, s + w * 0.36).slice(1, -1).map(([x, y]) => [x + (k * w) / 4, y, -0.05]), 0.06, 0.08, [0, 0, 1], o);
-      f.within([0, s + w * 0.5, -0.05], [0, 0, 0], () => f.sweep(kind, ring(w * 0.15, 14).map(at0(0)), 0.05, 0.08, [0, 0, 1], { ...o, closed: true }));
+      f.within([0, s + w * 0.5, -0.05], [0, 0, 0], () => f.sweep(kind, ring(w * 0.15, 14).map(at0(0)), 0.05, 0.08, [0, 0, 1], { ...o, closed: true, back: true }));
     } else f.plank(kind, [0, 0, -0.03], [0, h - 0.05, -0.03], 0.05, 0.06, { n: [0, 0, 1], ...o });
     for (let y = 0.38; y < h - 0.15; y += 0.42) {
       const q = archHalf(w, h, y);
@@ -79,6 +90,8 @@ export function courses(f, kind, H, [x0, x1], holes, { step = 0.19, len = 3.4, s
       if (q > 0) runs = runs.flatMap(([a, b]) => (x + q <= a || x - q >= b ? [[a, b]] : [[a, x - q], [x + q, b]].filter(([u, v]) => v - u > 0.05)));
     }
     for (const [a, b] of runs) {
+      // the mortar behind the stones, just short of their faces
+      if (stones && seam > 0) f.block(kind, [(a + b) / 2, m, -0.045], [b - a, s, 0.17], [0, 0, 0], { bevel: 0.002, tone: 0.5 * tone });
       let u = a;
       let first = stones && c % 2 ? 0.5 : 0.35 + 0.65 * r();
       while (u < b - 0.01) {
@@ -87,7 +100,7 @@ export function courses(f, kind, H, [x0, x1], holes, { step = 0.19, len = 3.4, s
         if (b - u - l < len * 0.25) l = b - u;
         if (r() >= S.gone * 0.35) {
           const e = Math.min(b, u + l);
-          if (stones) f.plank(kind, [u + seam, m, 0.02 + jit(0.012 + S.loose * 0.5)], [e - seam, m, 0.02 + jit(0.012 + S.loose * 0.5)], s - 2 * seam, 0.09, { n: [0, 0, 1], face: true, bevel: 0.022, tone: tone * (1 + jit(vary)) });
+          if (stones) f.plank(kind, [u + seam, m, 0.02 + jit(0.012 + S.loose * 0.5)], [e - seam, m, 0.02 + jit(0.012 + S.loose * 0.5)], s - 2 * seam, 0.09, { n: [0, 0, 1], face: true, bevel: 0.022, endA: u === a, endB: e >= b - 0.01, tone: tone * (1 + jit(vary)) });
           else f.plank(kind, [u, m + jit(S.loose * 0.4), 0.018], [e - 0.004, m + jit(S.loose), 0.018], s + 0.035, 0.02, { n: [0, 0.11, 1], face: true, bevel: 0.004, snapB: e < b - 0.1 && r() < S.snap * 0.4 ? 0.3 : 0, snapA: 0, tone: tone * (1 + jit(0.09)) });
         }
         u += l;
@@ -98,7 +111,7 @@ export function courses(f, kind, H, [x0, x1], holes, { step = 0.19, len = 3.4, s
 }
 
 // a pyramid roof of real shingle courses with n sides, r0 wide at its foot
-function steeple(f, r0, h, n, { kind = 'shingle', step = 0.34, flare = 0.25, state = 'normal', tip = 0.02 } = {}) {
+export function steeple(f, r0, h, n, { kind = 'shingle', step = 0.34, flare = 0.25, state = 'normal', tip = 0.02 } = {}) {
   const S = STATES[state];
   const { r, jit } = f;
   const rad = (y) => (r0 * (1 - y / h) + tip) * (1 + flare * Math.max(0, 1 - y / (h * 0.16)) ** 2);
@@ -124,147 +137,6 @@ function steeple(f, r0, h, n, { kind = 'shingle', step = 0.34, flare = 0.25, sta
       return [q * Math.cos(a), t * h * 0.99, -q * Math.sin(a)];
     }), 0.05, 5, { cap: false, tone: 0.8 });
   }
-}
-
-// a wind vane on a rod with a gilded ball
-function vane(f, p, s = 1) {
-  f.within(p, [0, 0.7, 0], () => {
-    f.tube('iron', [[0, -0.3 * s, 0], [0, 1.9 * s, 0]], 0.035 * s, 7);
-    f.stone('rust', [0, 0.35 * s, 0], [0.34 * s, 0.34 * s, 0.34 * s], [0, 0, 0], { round: 1, rough: 0.01, n: 4 });
-    f.plank('iron', [-0.75 * s, 1.35 * s, 0], [0.75 * s, 1.35 * s, 0], 0.05 * s, 0.02 * s, { n: [0, 0, 1] });
-    f.slab('iron', [[0.75 * s, 1.2 * s], [1.05 * s, 1.35 * s], [0.75 * s, 1.5 * s]], 0.02 * s);
-    f.slab('iron', [[-1 * s, 1.15 * s], [-0.6 * s, 1.3 * s], [-0.6 * s, 1.4 * s], [-1 * s, 1.55 * s]], 0.02 * s);
-    for (const a of [0, Math.PI / 2]) f.within([0, 0.85 * s, 0], [0, a, 0], () => f.plank('iron', [-0.35 * s, 0, 0], [0.35 * s, 0, 0], 0.035 * s, 0.02 * s, { n: [0, 0, 1] }));
-  });
-}
-
-// a headstone with a rounded or pointed head, sunk a little and leaning
-function headstone(f, x, z, turn, k) {
-  const { r, jit } = f;
-  f.within([x, 0, z], [jit(0.13), turn, jit(0.1)], () => {
-    const [w, h] = [0.62 + 0.2 * r(), 0.75 + 0.45 * r()];
-    const shape = k % 3 === 0 ? archPts(w, h, 4) : [[-w / 2, 0], [-w / 2, h * 0.72], ...Array.from({ length: 9 }, (_, i) => [-(w / 2) * Math.cos((i / 8) * Math.PI), h * 0.72 + h * 0.28 * Math.sin((i / 8) * Math.PI)]), [w / 2, h * 0.72], [w / 2, 0]];
-    const pts = [...shape].reverse();
-    f.within([0, -0.05, 0.08], [0, 0, 0], () => {
-      f.slab('stone', pts, 0.16, { tone: 0.85 });
-      f.sweep('stone', shape.map(([a, b]) => [a * 0.82, b * 0.9 + 0.03, 0]), 0.04, 0.02, [0, 0, 1], { tone: 0.95 });
-    });
-    f.block('stone', [0, 0.02, 0], [w + 0.2, 0.18, 0.36], [0, 0, 0], { wear: 0.02 });
-    f.mantle([0, h - 0.08, 0], w * 0.8, 0.17, 0.13, [0, 0, 0], { nu: 8, nv: 5, sharp: 2.4, over: 0.03 });
-    drift(f, [0, 0, 0], w + 1, 1.1, 0.3, jit(0.4));
-  });
-}
-
-// the Ridge chapel: a white board church, its nave roof fallen in on one side, a belfry and a shingled spire, lit windows, a churchyard behind iron railings
-export function church(f, g = () => 0) {
-  const { r, jit } = f;
-  const state = 'crooked';
-  const [W, D, EAVE, RIDGE] = [12, 24, 9, 13.6];
-  const zc = -6;
-  // stone footing
-  const foot = (x, z, w, d, turn) => f.block('stone', [x, 0.25, z], [w, 0.8, d], [0, turn, 0], { wear: 0.02, bevel: 0.04 });
-  for (let i = 0; i < 26; i++) for (const k of [-1, 1]) foot(k * 6.02, zc - D / 2 + (i + 0.5) * (D / 26), D / 26 - 0.012, 0.42, Math.PI / 2);
-  for (let i = 0; i < 13; i++) for (const z of [-18, 6]) if (z < 0 || Math.abs((i + 0.5) * (W / 13) - 6) > 3) foot((i + 0.5) * (W / 13) - 6, z, W / 13 - 0.012, 0.42, 0);
-  const win = [[-14, 0], [-10, 1], [-6, 2], [-2, 3]];
-  const hole = (w, h, y) => (m) => archHalf(w + 0.1, h + 0.08, m - y);
-  for (const k of [-1, 1]) {
-    f.block('dark', [k * 5.75, EAVE / 2 + 0.3, zc], [0.3, EAVE - 0.4, D - 0.4], [0, 0, 0], { tone: 1.3 });
-    f.within([k * 6, 0, zc], [0, (k * Math.PI) / 2, 0], () => {
-      courses(f, 'paint', EAVE, [() => -D / 2, () => D / 2], win.map(([z]) => [-k * (z - zc), hole(1.35, 3.7, 3.05)]), { state, y0: 0.62 });
-      for (const [z, i] of win) lancet(f, [-k * (z - zc), 3.05, 0.03], 0, 1.35, 3.7, { kind: 'paint', state: i === 2 && k < 0 ? 'crooked' : 'normal', lit: !(i === 1 && k < 0), deep: 0.12 });
-      for (const s of [-1, 1]) f.plank('paint', [s * (D / 2 - 0.12), 0.6, 0.06], [s * (D / 2 - 0.12), EAVE, 0.06], 0.3, 0.06, { n: [0, 0, 1], tone: 1.06 });
-      f.plank('paint', [-D / 2, EAVE - 0.18, 0.07], [D / 2, EAVE - 0.18, 0.07], 0.42, 0.08, { n: [0, 0, 1], tone: 1.04, seg: 6 });
-      for (let i = 0; i < 38; i++) f.block('paint', [-D / 2 + 0.4 + i * 0.63, EAVE - 0.45, 0.16], [0.14, 0.2, 0.2], [0, 0, 0], { bevel: 0.02 });
-    });
-    drift(f, [k * 7.4, -0.05, zc + jit(2)], 23, 3.6, 0.95 + 0.4 * r(), Math.PI / 2 + jit(0.03));
-  }
-  const gable = [(y) => (y < EAVE ? -W / 2 : (-W / 2) * (1 - (y - EAVE) / (RIDGE - EAVE))), (y) => (y < EAVE ? W / 2 : (W / 2) * (1 - (y - EAVE) / (RIDGE - EAVE)))];
-  const tri = [[-W / 2, 0], [W / 2, 0], [W / 2, EAVE], [0, RIDGE - 0.1], [-W / 2, EAVE]];
-  f.within([0, 0, 5.92], [0, 0, 0], () => f.slab('dark', tri, 0.3, { tone: 1.3 }));
-  f.within([0, 0, -17.92], [0, Math.PI, 0], () => f.slab('dark', tri, 0.3, { tone: 1.3 }));
-  f.within([0, 0, 6], [0, 0, 0], () => {
-    courses(f, 'paint', RIDGE - 0.1, gable, [[0, (m) => (m < 16 ? 3.2 : 0)]], { state, y0: 0.62 });
-    for (const k of [-1, 1]) {
-      lancet(f, [4.6 * k, 3.6, 0.03], 0, 1.05, 3, { kind: 'paint', deep: 0.12 });
-      f.plank('paint', [k * 5.88, 0.6, 0.06], [k * 5.88, EAVE, 0.06], 0.3, 0.06, { n: [0, 0, 1], tone: 1.06 });
-    }
-  });
-  f.within([0, 0, -18], [0, Math.PI, 0], () => {
-    courses(f, 'paint', RIDGE - 0.1, gable, [[0, hole(2.6, 5.6, 3)]], { state, y0: 0.62 });
-    lancet(f, [0, 3, 0.03], 0, 2.6, 5.6, { kind: 'paint', deep: 0.16 });
-    for (const k of [-1, 1]) f.plank('paint', [k * 5.88, 0.6, 0.06], [k * 5.88, EAVE, 0.06], 0.3, 0.06, { n: [0, 0, 1], tone: 1.06 });
-  });
-  f.block('dark', [0, 0.3, zc], [W - 0.6, 0.3, D - 0.6], [0, 0, 0], { tone: 0.9 });
-  // the nave roof, broken open on the west side
-  const a = Math.atan2(RIDGE - EAVE, W / 2);
-  const L = (W / 2 + 0.75) / Math.cos(a);
-  const open = (x, q) => Math.hypot((x - 1.4) / 4.2, (q + 4.4) / 3.1) < 1 + 0.16 * Math.sin(x * 2.7) + 0.1 * Math.sin(q * 5);
-  f.within([0, RIDGE + 0.16, zc], [0, Math.PI / 2, 0], () => {
-    roofDeck(f, D + 1, a, L, state, { hole: open, sag: 0.35, rows: 4 });
-    roofSnow(f, D + 1, a, L, 0.55, { sag: 0.35, over: 0.2, bare: (x, q) => (open(x * 0.96 + 0.05, q * 1.02 + 0.1) ? 0 : Math.hypot(x + 7, q - 6) < 1.7 ? 0 : 1) });
-    for (const k of [-1, 1]) f.icicles([-D / 2, -L * Math.sin(a) - 0.12, k * (L * Math.cos(a) + 0.08)], [D / 2, -L * Math.sin(a) - 0.12, k * (L * Math.cos(a) + 0.08)], 46, 0.8);
-  });
-  // what fell: rafters leaning from the wall's head down into a heap of snow and boards on the floor below
-  for (let i = 0; i < 9; i++) f.plank('dark', [-5.66, 8.5 - 1.6 * r(), -11 + i * 1.05], [-2.4 + jit(1.4), 0.4, -11.4 + i * 1.05 + jit(1)], 0.16, 0.2, { n: [1, 0, 0], snapB: 0.6, tone: 1.2 });
-  f.mantle([-2.6, 0.45, -7.4], 6, 8, 1.7, [0, 0, 0], { sharp: 2 });
-  f.mark('light', [0, 3.5, -4], { colour: 'amber', power: 14, reach: 14 });
-
-  // the tower
-  const TW = 6.5;
-  const TH = 17.2;
-  const tz = 9;
-  f.block('dark', [0, TH / 2, tz], [TW - 0.3, TH, TW - 0.3], [0, 0, 0], { tone: 1.2 });
-  for (let side = 0; side < 4; side++) {
-    f.within([0, 0, tz], [0, (side * Math.PI) / 2, 0], () => f.within([0, 0, TW / 2], [0, 0, 0], () => {
-      const holes = [[0, hole(1.6, 2.9, 13.1)]];
-      if (side === 0) holes.push([0, (m) => (m < 4.4 ? 1.35 : 0)], [0, hole(1.5, 4, 6.4)]);
-      courses(f, 'paint', TH, [() => -TW / 2, () => TW / 2], holes, { state, y0: side === 2 ? 9 : 0.62, len: 2.6 });
-      lancet(f, [0, 13.1, 0.03], 0, 1.6, 2.9, { kind: 'paint', louvre: true, state, deep: 0.12 });
-      for (const k of [-1, 1]) f.plank('paint', [k * (TW / 2 - 0.12), 0.6, 0.06], [k * (TW / 2 - 0.12), TH, 0.06], 0.32, 0.07, { n: [0, 0, 1], tone: 1.06, seg: 3 });
-      for (const y of [5.7, 12.2, TH - 0.1]) {
-        f.plank('paint', [-TW / 2 - 0.12, y, 0.13], [TW / 2 + 0.12, y, 0.13], 0.3, 0.2, { n: [0, 0, 1], tone: 1.05 });
-        f.mantle([0, y + 0.15, 0.13], TW + 0.2, 0.24, 0.16, [0, 0, 0], { nu: 18, nv: 5, sharp: 3, over: 0.03 });
-      }
-      for (let i = 0; i < 12; i++) f.block('paint', [-TW / 2 + 0.3 + i * 0.536, TH - 0.42, 0.14], [0.13, 0.22, 0.2], [0, 0, 0], { bevel: 0.02 });
-      if (side === 0) lancet(f, [0, 6.4, 0.03], 0, 1.5, 4, { kind: 'paint', deep: 0.14 });
-      f.icicles([-TW / 2, TH - 0.2, 0.2], [TW / 2, TH - 0.2, 0.2], 14, 0.9);
-    }));
-  }
-  f.within([0, TH + 0.05, tz], [0, Math.PI / 8, 0], () => steeple(f, 3.55, 10.4, 8, { state: 'normal', flare: 0.42 }));
-  f.mantle([0, TH - 0.02, tz], TW + 0.9, TW + 0.9, 0.34, [0, 0, 0], { sharp: 9, bare: (x, z) => (Math.hypot(x, z) < 3.2 ? 0 : 1), nu: 24, nv: 24 });
-  vane(f, [0, TH + 10.4, tz], 1);
-  // the door under its hood, stone steps, a lantern
-  f.within([0, 0, tz + TW / 2], [0, 0, 0], () => {
-    for (const [i, w] of [[0, 4.4], [1, 3.8], [2, 3.2]]) f.block('stone', [0, 0.08 + i * 0.17, 1.35 - i * 0.42], [w, 0.2, 1.1 + 0.2 * (2 - i)], [0, 0, 0], { wear: 0.015, bevel: 0.035 });
-    f.mantle([0, 0.17, 1.6], 4.2, 0.5, 0.1, [0, 0, 0], { nu: 14, nv: 5 });
-    for (const k of [-1, 1]) door(f, [k * 0.62, 0.5, 0.05], 0, 1.18, 3.7, 'normal', { ajar: k > 0 ? 0.3 : 0, kind: 'red', tone: 0.8 });
-    const hw = 2.1;
-    const ha = 0.72;
-    f.within([0, 5.55, 0.75], [0, Math.PI / 2, 0], () => {
-      roofDeck(f, 1.7, ha, hw / Math.cos(ha), 'normal', { rows: 3 });
-      roofSnow(f, 1.7, ha, hw / Math.cos(ha), 0.34);
-    });
-    for (const k of [-1, 1]) {
-      f.plank('paint', [k * 1.75, 3.1, 0.1], [k * 1.75, 3.1, 0.1 + 0.01], 0.01, 0.01, {});
-      f.sweep('paint', Array.from({ length: 7 }, (_, i) => [0.12 + 1.15 * Math.sin((i / 6) * 1.3), 2.75 + 1.25 * (1 - Math.cos((i / 6) * 1.3)) * 1.05, 0]).map(([z, y]) => [k * 1.72, y, z]), 0.14, 0.14, [k, 0, 0]);
-      f.plank('paint', [k * 1.72, 2.5, 0.08], [k * 1.72, 4.05, 0.08], 0.16, 0.14, { n: [0, 0, 1] });
-    }
-    f.tube('iron', [[1.95, 3.3, 0], [1.95, 3.42, 0.25], [1.95, 3.3, 0.45]], 0.02, 6);
-    f.within([1.95, 2.8, 0.45], [0, 0, 0], () => {
-      for (let i = 0; i < 4; i++) f.within([0, 0, 0], [0, (i * Math.PI) / 2, 0], () => {
-        f.within([0, 0.2, 0.12], [0, 0, 0], () => f.pane('amber', [[-0.11, -0.18], [0.11, -0.18], [0.13, 0.2], [-0.13, 0.2]]));
-        f.tube('iron', [[-0.12, 0.02, 0.12], [-0.14, 0.42, 0.14]], 0.012, 5);
-      });
-      f.block('iron', [0, 0, 0], [0.28, 0.04, 0.28]);
-      f.block('iron', [0, 0.52, 0], [0.38, 0.2, 0.38], [0, 0, 0], { taper: 0.8 });
-    });
-    f.mark('light', [1.6, 3, 1.6], { colour: 'amber', power: 22, reach: 20 });
-  });
-  GRAVES.forEach(([x, z, t], i) => headstone(f, x, z, t, i));
-  for (const q of FENCES.chapel) fence(f, ...q);
-  gateway(f, 0, 22, 0, 'normal', { w: 4.4, h: 2.7 });
-  mast(f, 5, 17, -0.6, 'crooked', { h: 5 });
-  for (const [x, z, s] of HEAPS.chapel) heap(f, [x, z], s, g);
 }
 
 // a big fire of whole logs leaning together over a bed of coals, stones round it, that burns for ever
@@ -298,41 +170,73 @@ export function bonfire(f, x, z) {
   });
 }
 
-// Lantern Row: five small cabins shoulder to shoulder, coloured bulbs strung from eave to eave
-export function lanternRow(f) {
+// the porch along the hall's front: posts, a lean-to roof under the eave, a bench, its name
+function verandah(f, w, z) {
+  const { jit } = f;
+  for (let i = 0; i < 7; i++) f.plank('wood', [-w / 2, 0.0, z + 0.32 + i * 0.2], [w / 2, jit(0.006), z + 0.32 + i * 0.2], 0.19, 0.05, { tone: 0.8 * (1 + jit(0.12)), seg: 2 });
+  for (const x of [-3.7, -1.3, 1.95, 3.7]) {
+    f.plank('dark', [x, -0.3, z + 1.45], [x, 2.14, z + 1.45], 0.15, 0.15, { n: [0, 0, 1], tone: 1.3 });
+    f.block('stone', [x, 0, z + 1.45], [0.34, 0.2, 0.34], [0, 0, 0], { bevel: 0.04 });
+    for (const k of [-1, 1]) if (Math.abs(x + k * 0.42) < w / 2) f.plank('dark', [x, 1.74, z + 1.45], [x + k * 0.36, 2.12, z + 1.45], 0.07, 0.08, { n: [0, 0, 1], tone: 1.3 });
+  }
+  f.plank('dark', [-w / 2 - 0.3, 2.2, z + 1.45], [w / 2 + 0.3, 2.2, z + 1.45], 0.17, 0.15, { n: [0, 0, 1], tone: 1.3, seg: 4 });
+  for (let i = 0; i < 8; i++) f.plank('dark', [-w / 2 - 0.35, 2.52 - i * 0.035, z + 0.18 + i * 0.2], [w / 2 + 0.35, 2.52 - i * 0.035, z + 0.18 + i * 0.2], 0.215, 0.03, { n: [0, 1, 0.17] });
+  f.mantle([0, 2.42, z + 0.9], w + 0.7, 1.55, 0.3, [0.17, 0, 0], { nu: 30, nv: 10, sharp: 5, over: 0.06 });
+  f.icicles([-w / 2 - 0.2, 2.26, z + 1.68], [w / 2 + 0.2, 2.26, z + 1.68], 20, 0.45);
+  f.plank('wood', [-3.3, 0.46, z + 0.5], [-1.7, 0.46, z + 0.5], 0.36, 0.05, { tone: 0.9 });
+  for (const x of [-3.1, -1.9]) f.plank('wood', [x, 0, z + 0.5], [x, 0.44, z + 0.5], 0.3, 0.06, { n: [1, 0, 0], tone: 0.8 });
+  f.within([0.33, 2.0, z + 1.57], [0, 0, 0], () => plaque(f, NAMES.hall, 1.9, 0.56, { thick: 0.05, tone: [0.95, 0.8, 0.58] }));
+  noren(f, [1.05, 2.1, z + 0.22], 1.2, 0.52, { text: '御休処', tone: [0.36, 0.06, 0.05] });
+}
+
+// Lantern Row: small cabins shoulder to shoulder about a bigger hall, two more across the way, coloured bulbs strung from eave to eave
+export function lanternRow(f, g = () => 0) {
   const { r, jit } = f;
   const states = ['crooked', 'normal', 'snowed', 'normal', 'snowed'];
-  const bulbs = ['sodium', 'red', 'ember', 'tube', 'amber', 'violet'];
-  const string = (p, q, sag) => {
-    wire(f, p, q, sag, 0.008);
-    const n = Math.round(Math.hypot(q[0] - p[0], q[2] - p[2]) / 0.42);
-    for (let i = 1; i < n; i++) {
-      const t = i / n;
-      const c = [mix(p[0], q[0], t), mix(p[1], q[1], t) - 4 * sag * t * (1 - t) - 0.07, mix(p[2], q[2], t)];
-      f.tube('iron', [[c[0], c[1] + 0.07, c[2]], [c[0], c[1] + 0.03, c[2]]], 0.016, 5);
-      f.stone(`glow:${bulbs[(i + 60 + Math.floor(p[0])) % bulbs.length]}`, c, [0.07, 0.1, 0.07], [0, 0, 0], { round: 1, rough: 0, n: 2 });
-    }
-  };
+  const string = (p, q, sag) => lanternLine(f, p, q, sag, { gap: 1.05, r: 0.13, from: Math.abs(Math.floor(p[0])), burns: true });
   // how high the strings hang along the cabins' eaves
   const EAVE = 2.25 + 1.65 + 0.14 - ((3.9 / 2 + 0.62) / Math.cos(Math.atan2(1.65, 1.95))) * Math.sin(Math.atan2(1.65, 1.95)) - 0.12;
+  for (const [x, z, t, state] of ACROSS) cabin(f, x, z, t, state, { w: 4.4, d: 3.9, h: 2.25, rise: 1.65, door: -1, paint: 0.8, rest: FALLEN.row[3] });
+  for (const [x, z, t, n] of WOODS.row) woodshed(f, x, z, t, n, 5, g);
+  for (const fir of FIRS_OUT.row) litFir(f, SITES.find((s) => s.id === 'row').yaw, fir, g);
+  for (const [type, x, z, t, look] of PARKED.row) parked(f, type, x, z, t, g, look);
+  logPath(f, [[0, 21], [0.2, 13.5], [0, 6.2]], 1.3, g);
+  for (const [i, end] of [[0, [-3.6, 3.4]], [1, [-2.9, 1]], [3, [3.4, 1.2]], [4, [3.6, 3.6]]]) {
+    const [x, z, t] = ROW[i];
+    logPath(f, [[x + 1.1 * Math.cos(t) + 2.9 * Math.sin(t), z - 1.1 * Math.sin(t) + 2.9 * Math.cos(t)], end], 1.05, g);
+  }
   ROW.forEach(([x, z, t], i) => {
-    const o = { w: 4.4, d: 3.9, h: 2.25, rise: 1.65, stack: i % 2 === 0 };
-    cabin(f, x, z, t, states[i], o);
+    if (i === 2) {
+      cabin(f, x, z, t, 'normal', { ...HALL, door: 3, paint: 0.72, panes: PANES.hall, flue: false });
+      f.within([x, 0, z], [0, t, 0], () => {
+        verandah(f, HALL.w, HALL.d / 2);
+        for (const k of [-1, 0]) string([k * 3.9, 2.12, HALL.d / 2 + 1.72], [(k + 1) * 3.9, 2.12, HALL.d / 2 + 1.72], 0.12);
+        const out = HALL.d / 2 + 1;
+        paperLamp(f, [2.35, 2.22, out], { r: 0.2, h: 0.5, text: '酒', kind: 'glow:porch3' });
+        for (const u of [-2.4, 0.2]) tubes(f, [u, 2.3, HALL.d / 2 + 0.75], [T / 2 + 0.35, 0, 0], 1.25, { colour: 'porchtube', lamp: 3, guard: false, mark: false });
+        f.mark('light', [0.4, 1.7, 4.2], { colour: 'tube', power: 9, reach: 12, door: 3 });
+      });
+      return;
+    }
+    const o = { w: 4.4, d: 3.9, h: 2.25, rise: 1.65, stack: i % 2 === 0, flue: false };
+    cabin(f, x, z, t, states[i], { ...o, door: i + 1, paint: [1, 0.86, 0.72, 1.05, 0.9][i] });
     f.within([x, 0, z], [0, t, 0], () => {
       string([-2.6, EAVE, 2.62], [0, EAVE, 2.62], 0.14);
       string([0, EAVE, 2.62], [2.6, EAVE, 2.62], 0.14);
-      // a porch lamp by the door
-      f.tube('iron', [[1.75, 2, 2.05], [1.75, 2.12, 2.25], [1.75, 2.02, 2.34]], 0.014, 5);
-      f.stone('glow:sodium', [1.75, 1.92, 2.34], [0.13, 0.17, 0.13], [0, 0, 0], { round: 1, rough: 0, n: 3 });
-      f.tube('iron', [[1.75, 1.99, 2.34], [1.75, 2.04, 2.34], [1.75, 2.07, 2.34]], [0.13, 0.08, 0.01], 9);
-      f.mark('light', [1.6, 1.35, 2.95], { colour: 'sodium', power: 6, reach: 9 });
+      // a bare fluorescent tube over the door under its tin shade, a paper lantern unlit beside it
+      f.within([1.1, 2.2, 2.06], [0.5, 0, 0], () => { tubes(f, [0, 0, 0.03], FLAT, 0.95, { colour: 'porchtube', lamp: i + 1, guard: false, mark: false }); f.block('hull', [0, 0.13, 0.06], [1.05, 0.02, 0.24], FLAT, { bevel: 0.006, tone: [0.5, 0.56, 0.54] }); });
+      f.tube('iron', [[1.84, 2.02, 2.0], [1.84, 2.16, 2.2], [1.84, 2.06, 2.36]], 0.014, 5);
+      paperLamp(f, [1.84, 1.96, 2.36], { r: 0.15, h: 0.38, text: ['湯', '酒', null, '麺', '宿'][i], on: false });
+      f.mark('light', [1.4, 1.6, 2.95], { colour: 'tube', power: 6.5, reach: 9, door: i + 1 });
     });
   });
   // posts out front carry the strings across the way, clear of the fire, and from each back to the nearest cabin's eave
   const posts = [[-17, 8.5], [-9.4, 7.2], [-4, 7], [4, 7], [9.4, 7.2], [17, 8.5]];
   for (const [x, z] of posts) {
-    f.tube('bark', [[x, -0.3, z], [x + jit(0.1), 1.6, z], [x + jit(0.12), 3.3, z]], [0.08, 0.07, 0.06], 8, { rough: 0.15 });
-    dab(f, [x, 3.3, z], 0.16, 0.16, 0.1);
+    f.plank('dark', [x, -0.3, z], [x, 3.36, z], 0.13, 0.13, { n: [0, 0, 1], tone: 1.3, snapB: 0 });
+    f.plank('dark', [x - 0.32, 3.2, z], [x + 0.32, 3.2, z], 0.08, 0.08, { n: [0, 0, 1], tone: 1.2 });
+    f.block('stone', [x, 0.02, z], [0.36, 0.24, 0.36], [0, jit(0.2), 0], { bevel: 0.04 });
+    dab(f, [x, 3.37, z], 0.17, 0.17, 0.1);
     drift(f, [x, -0.03, z], 1.1, 1, 0.25, jit(2));
   }
   for (let i = 0; i < posts.length - 1; i++) string([posts[i][0], 3.2, posts[i][1]], [posts[i + 1][0], 3.2, posts[i + 1][1]], 0.5);
@@ -357,8 +261,8 @@ export function lanternRow(f) {
     firewood(f, [-0.56, 0, 0], 0, 6, 7, 0);
     firewood(f, [0.56, 0, 0], 0, 6, 6, 0);
   });
-  signboard(f, 0, 11, 0, 'snowed', { w: 5.4, h: 0.8, y: 3, name: 'row' });
+  signboard(f, 0, 11, 0, 'snowed', { w: 5.4, h: 1.35, y: 3.1, text: NAMES.row, lit: true });
   for (const q of FENCES.row) fence(f, ...q);
-  mast(f, -10, 10.9, 2.9, 'normal', { h: 5 });
-  mast(f, 10, 10.9, -2.9, 'snowed', { h: 5 });
+  mast(f, -10, 10.9, 2.9, 'normal', { h: 5, colour: 'tube' });
+  mast(f, 10, 10.9, -2.9, 'snowed', { h: 5, colour: 'tube' });
 }

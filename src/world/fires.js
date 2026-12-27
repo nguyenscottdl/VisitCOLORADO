@@ -3,6 +3,12 @@
 import { createBrush } from './brush.js';
 
 const PUFFS = 11;
+// how wide and high the flames' card is: as big as the fire burns, but within what holds it (wide: half its width, high: the room under its lid)
+export function flameSize({ size, wide = Infinity, high = Infinity }, level = 1) {
+  const s = size * level ** 0.6;
+  const w = Math.min(1.15 * s, wide / 0.57);
+  return [w, Math.min(1.5 * s, high + 0.06, wide < Infinity ? 2.4 * w : Infinity)];
+}
 
 export function createFires(THREE, { fires, smokes, keep, fogU }) {
   const group = new THREE.Group();
@@ -25,8 +31,10 @@ export function createFires(THREE, { fires, smokes, keep, fogU }) {
   const flames = fires.flatMap((f) => [0, 1, 2].map((k) => ({ fire: f, k })));
   const flameAt = (m, i) => {
     const { fire, k } = flames[i];
-    const s = fire.size * fire.level ** 0.6;
-    return m.makeScale(s, s, k).setPosition(fire.at);
+    const [w, h] = flameSize(fire, fire.level);
+    m.makeScale(fire.wide ? 1 : 0, fire.lean ?? 1, k).setPosition(fire.at);
+    [m.elements[1], m.elements[2]] = [w, h];
+    return m;
   };
   const flame = add(
     flames.length,
@@ -43,15 +51,17 @@ varying float vSeed;
 varying float vFar;
 void main() {
   vec3 at = instanceMatrix[3].xyz;
-  float size = instanceMatrix[0].x;
+  float held = instanceMatrix[0].x;
+  float wide = instanceMatrix[0].y;
+  float high = instanceMatrix[0].z;
   vSeed = at.x * 0.37 + instanceMatrix[2].z * 3.1;
   vP = position.xy;
   vec3 to = normalize(vec3(cameraPosition.x - at.x, 0.0, cameraPosition.z - at.z));
   vec3 right = vec3(to.z, 0.0, -to.x);
-  float turn = (instanceMatrix[2].z - 1.0) * 0.2 * min(1.0, size);
-  vec3 p = at + right * (position.x + turn) * size * 1.15 + vec3(0.0, position.y * size * (1.5 - 0.3 * abs(instanceMatrix[2].z - 1.0)) - 0.08, 0.0) + to * turn;
+  float turn = (instanceMatrix[2].z - 1.0) * mix(0.2, 0.1, held) * min(1.0, wide);
+  vec3 p = at + right * (position.x * wide + turn) + vec3(0.0, position.y * high * (1.0 - 0.2 * abs(instanceMatrix[2].z - 1.0)) - 0.08, 0.0) + to * turn;
   // the wind bends the tongues over
-  p.xz += uGo * 0.07 * size * position.y * position.y;
+  p.xz += uGo * instanceMatrix[1].y * 0.05 * high * position.y * position.y * (1.0 - 0.6 * held);
   vec4 mv = viewMatrix * vec4(p, 1.0);
   vFar = -mv.z;
   gl_Position = projectionMatrix * mv;
@@ -79,11 +89,12 @@ void main() {
 }`,
     }),
   );
-  const sources = [...smokes.map((s) => ({ at: s.at, k: s.k ?? 1, dark: s.dark ?? 0 })), ...fires.map((fire) => ({ fire, at: new THREE.Vector3(), k: 0.75 }))];
+  // a flue draws from its fire: k may be a function that says how much; what goes up one does not also hang over the fire
+  const sources = [...smokes.map((s) => ({ of: s, at: s.at, dark: s.dark ?? 0 })), ...fires.filter((f) => !f.flued).map((fire) => ({ fire, at: new THREE.Vector3(), k: 0.75 }))];
   const puffAt = (m, i) => {
     const s = sources[Math.floor(i / PUFFS)];
     if (s.fire) s.at.copy(s.fire.at).y += 0.9;
-    return m.makeScale(s.k * (s.fire ? s.fire.level * (s.fire.decor ? 0.6 : 1) : 1), 1 + (s.dark ?? 0), (i % PUFFS) / PUFFS + 0.013 * Math.floor(i / PUFFS)).setPosition(s.at);
+    return m.makeScale(s.of ? (typeof s.of.k === 'function' ? s.of.k() : s.of.k ?? 1) : s.k * (s.fire.smoke ?? s.fire.level) * (s.fire.decor ? 0.6 : 1), 1 + (s.dark ?? 0), (i % PUFFS) / PUFFS + 0.013 * Math.floor(i / PUFFS)).setPosition(s.at);
   };
   const puff = add(
     sources.length * PUFFS,
@@ -134,7 +145,9 @@ void main() {
   if (a < 0.01) discard;
   vec3 c = mix(uFogCol * 1.15 + 0.03, uFogCol, vAge) * (0.9 + 0.25 * n);
   // oil smoke: black, lit from below by its fire while young
-  c = mix(c, uFogCol * (0.16 + 0.5 * vAge) * (0.6 + 0.8 * n) + vec3(0.5, 0.16, 0.03) * smoothstep(0.16, 0.0, vAge), vDark);
+  c = mix(c, uFogCol * (0.16 + 0.5 * vAge) * (0.6 + 0.8 * n) + vec3(0.5, 0.16, 0.03) * smoothstep(0.16, 0.0, vAge), max(0.0, vDark));
+  // steam over hot water: pale and thin
+  if (vDark < 0.0) c = vec3(0.6, 0.68, 0.7) * (0.8 + 0.3 * n);
   gl_FragColor = vec4(c, a * exp(-uHaze * vFar * 0.6));
 }`,
     }),

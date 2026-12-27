@@ -1,7 +1,11 @@
 // Copper 9's land drawn as 256 m chunks whose detail falls off with distance, in snow that gives way to rock on the steeps
+import { POOLED } from './glow.js';
 import { PACK } from './snowpack.js';
 import { behind } from './behind.js';
+import { createMirror, MIRROR } from './mirror.js';
 import { SITES, SHAFT, CELLAR, shaftNear, siteToWorld } from './sites.js';
+import { CROSSINGS } from './cityplan.js';
+import { waysOf, paves } from './ways.js';
 
 const CHUNK = 64;
 const LEVELS = [300, 700, 1500];
@@ -9,6 +13,15 @@ const HOLD = 24;
 const SKIRT = 40;
 const RIDGE_H = 0.06;
 const DRIFT_H = 0.55;
+// which roads are paved, how thick the snow lies on them, how much more on the trails, and how much less in the wheel tracks
+const ROAD = { lies: '0.2', trail: '0.16', track: '0.3' };
+// the crossings as lines for the shader, each in the world's metres
+const ZEBRA = CROSSINGS.map(([x, z, turn, w]) => {
+  const s = SITES.find((q) => q.id === 'stacks');
+  const [a, b] = siteToWorld(s, x, z);
+  const [c, n] = [Math.cos(s.yaw + turn), Math.sin(s.yaw + turn)].map((v) => v.toFixed(5));
+  return `  { vec2 d = p - vec2(${a.toFixed(2)}, ${b.toFixed(2)}); vec2 q = vec2(${c} * d.x - (${n}) * d.y, (${n}) * d.x + ${c} * d.y); float on = step(abs(q.x), ${(w / 2).toFixed(2)}) * step(abs(q.y), 1.6); k = max(k, vec2(on * smoothstep(0.235, 0.21, abs(fract(q.x / 0.9) - 0.5) * 0.9), on)); }`;
+}).join('\n');
 const SNOW_TILE = 2.5;
 const ROCK_TILE = 6;
 
@@ -43,8 +56,15 @@ function noiseData(n, seed, rgb) {
 // how much p is asphalt or ice, which no foot dents
 const FIRM = /* glsl */ `
 float tFirm(vec2 p) {
-  vec4 w = textureLod(uWays, 0.5 + p * uLandK, 0.0);
+  vec4 w = textureLod(uWays, vec3(0.5 + p * uLandK, 0.0), 0.0);
   return max(w.a > 0.004 ? smoothstep(0.35, 0.7, w.r * (1.0 - w.g)) : 0.0, smoothstep(0.1, 0.4, w.g));
+}`;
+// how far the ground at p has melted open round a fire, 0..1, along the same ragged edge as its colour
+const MELTED = /* glsl */ `
+float tMelted(vec2 p) {
+  float w = 0.0;
+  for (int i = 0; i < 6; i++) if (uThaw[i].w > 0.0) w = max(w, 1.0 - distance(p, uThaw[i].xy) / (uThaw[i].z * (0.35 + 0.65 * uThaw[i].w)));
+  return w <= 0.0 ? 0.0 : smoothstep(0.0, 0.07, w + 0.55 * (textureLod(uRelief, p / 2.6 + 0.3, 0.0).r - 0.5));
 }`;
 const VERT_HEAD = /* glsl */ `
 varying vec3 vWorldT;
@@ -54,9 +74,12 @@ uniform float uLandSize;
 uniform float uLandRes;
 uniform sampler2D uPack;
 uniform vec4 uPackO;
-uniform sampler2D uWays;
+uniform sampler2DArray uWays;
 uniform float uLandK;
+uniform sampler2D uRelief;
+uniform vec4 uThaw[6];
 ${FIRM}
+${MELTED}
 float tTexel(ivec2 c) { return texelFetch(uHeight, clamp(c, ivec2(0), ivec2(int(uLandRes) - 1)), 0).r; }
 // the land's height at p across the same triangles as the chunks
 float tLandH(vec2 p) {
@@ -76,6 +99,7 @@ const VERT_BODY = /* glsl */ `
 {
   vec2 tW = (modelMatrix * vec4(position, 1.0)).xz;
   vec2 tPk = max(abs(tW.x - uPackO.x), abs(tW.y - uPackO.y)) > 0.47 * uPackO.z ? vec2(0.0) : textureLod(uPack, tW / uPackO.z, 0.0).rg * uPackO.w;
+  tPk *= 1.0 - tMelted(tW);
   transformed.y = tLandH(tW) - tPk.r * (1.0 - tFirm(tW)) * ${PACK.deep.toFixed(3)} + tPk.g * ${PACK.berm.toFixed(3)};
 }
 #endif
@@ -91,10 +115,46 @@ uniform sampler2D uRockMap;
 uniform sampler2D uRockNor;
 uniform float uFresh;
 uniform float uBaked;
+uniform sampler2D uMirror;
+uniform vec3 uMirrorO;
 uniform sampler2D uRelief;
-uniform sampler2D uWays;
+uniform sampler2DArray uWays;
 uniform sampler2D uPack;
 uniform vec4 uPackO;
+uniform int uLineN;
+// point j of the painted lines, and whether a line goes on from it
+vec3 tPoint(int j) {
+  int w = textureSize(uWays, 0).x;
+  vec4 a = floor(texelFetch(uWays, ivec3((2 * j) % w, (2 * j) / w, 2), 0) * 255.0 + 0.5);
+  vec4 b = floor(texelFetch(uWays, ivec3((2 * j + 1) % w, (2 * j + 1) / w, 2), 0) * 255.0 + 0.5);
+  return vec3((vec2(a.r * 65536.0 + a.g * 256.0 + a.b, b.r * 65536.0 + b.g * 256.0 + b.b) / 16777215.0 - 0.5) * float(w - 1) / (float(w) * uLandK), a.a);
+}
+// metres from the middle of the nearest painted road, along its own curve
+// the white stripes where people cross in the town: how much of a stripe is at p, and whether p is in a crossing at all
+vec2 tZebra(vec2 p) {
+  vec2 k = vec2(0.0);
+${ZEBRA}
+  return k;
+}
+float tMiddle(vec2 p) {
+  int w = textureSize(uWays, 0).x;
+  vec2 n = floor(texelFetch(uWays, ivec3(clamp(ivec2(floor((0.5 + p * uLandK) * float(w))), 0, w - 1), 1), 0).rg * 255.0 + 0.5);
+  int k = int(n.x * 256.0 + n.y) - 1;
+  float best = 99.0;
+  if (k < 0) return best;
+  for (int j = max(k - 1, 0); j <= min(k + 1, uLineN - 2); j++) {
+    vec3 a = tPoint(j);
+    if (a.z < 0.5) continue;
+    vec3 b = tPoint(j + 1);
+    vec2 l = b.xy - a.xy;
+    float t = dot(p - a.xy, l) / dot(l, l);
+    // a line ends square
+    if (t > 1.0 && b.z < 0.5) continue;
+    if (t < 0.0 && (j == 0 || tPoint(j - 1).z < 0.5)) continue;
+    best = min(best, distance(p, a.xy + l * clamp(t, 0.0, 1.0)));
+  }
+  return best;
+}
 uniform vec2 uLee;
 uniform vec3 uFrom;
 uniform float uRun;
@@ -127,11 +187,12 @@ vec3 tDy;
 #define tLay(s, uv, k) textureGrad(s, uv, tDx.xz * (k), tDy.xz * (k))
 #define tLayLee(s, uv, k) textureGrad(s, uv, tLee(tDx.xz) * (k), tLee(tDy.xz) * (k))
 #define tFace(s, p, ax, size, b) textureGrad(s, (p).ax / (size), tDx.ax * (tSoft(b) / (size)), tDy.ax * (tSoft(b) / (size)))
-// the deep snow's trench and berm at p, as parts of their full depth and height; none outside the walker's window
+${MELTED}
+// the deep snow's trench and berm at p, as parts of their full depth and height; none outside the walker's window or where it has melted
 vec2 tPackAt(vec2 p) {
   vec2 q = abs(p - uPackO.xy);
   if (uPackO.w <= 0.0 || max(q.x, q.y) > 0.47 * uPackO.z) return vec2(0.0);
-  return textureLod(uPack, p / uPackO.z, 0.0).rg * uPackO.w;
+  return textureLod(uPack, p / uPackO.z, 0.0).rg * uPackO.w * (1.0 - tMelted(p));
 }
 #ifdef PAINT
 // painted like the clouds: at p metres across a face the banks rolling over it, and how lit each is on its side toward the light to, in three soft tones
@@ -158,6 +219,11 @@ ${FIRM}
 float tSwept(vec2 p) {
   vec2 k = tPackAt(p);
   return 0.9 * smoothstep(0.06, 0.24, k.g) - 1.2 * smoothstep(0.066, 0.118, k.r);
+}
+// how much of the sun or the big body the lake's ice at p sees past the mountains
+float tMirror(vec2 p) {
+  vec2 q = (p - uMirrorO.xy) / max(uMirrorO.z, 1.0);
+  return uMirrorO.z <= 0.0 || max(abs(q.x), abs(q.y)) > 1.0 ? 1.0 : textureLod(uMirror, (0.5 * q + 0.5) * ${((MIRROR - 1) / MIRROR).toFixed(5)} + ${(0.5 / MIRROR).toFixed(5)}, 0.0).r;
 }
 // whether p lies on trodden snow: dug or banked up
 bool tTrod(vec2 p) {
@@ -218,7 +284,7 @@ float tDrift = texture2D(uSnowMap, tP.xz / 83.0 + 0.67).b;
 float tNear = 1.0 - smoothstep(0.15, 0.6, length(abs(tDx.xz) + abs(tDy.xz)));
 float tH0 = tReliefAt(tP.xz, tNear);
 vec3 tSnow = vec3(0.86, 0.89, 0.93) * (0.78 + 0.3 * dot(tSnowTex, vec3(0.3333))) * (0.92 + 0.12 * tDrift) * (0.97 + 0.06 * tH0 / ${(RIDGE_H + DRIFT_H).toFixed(3)});
-vec4 tWays = texture2D(uWays, tUv);
+vec4 tWays = texture(uWays, vec3(tUv, 0.0));
 // packed snow on the road beds, and the lake's ice bare between blown snow streaked along the wind, with pale cracks
 float tRoad = tWays.r * (1.0 - tWays.g);
 float tRock_ = (1.0 - smoothstep(0.66, 0.73, tNW.y + 0.1 * (tBreak - 0.5) + 0.06 * dot(tNW.xz, uFrom.xy) * uFrom.z)) * (1.0 - 0.5 * tMask.r) * (1.0 - 0.4 * uFresh) * (1.0 - max(tRoad, tWays.g));
@@ -277,7 +343,7 @@ if (tRock_ > 0.0) {
 #ifdef PAINT
 tSnow *= mix(vec3(1.0), mix(vec3(0.6, 0.7, 0.82), vec3(1.08), tBank.y), 0.8 * tFace_);
 #endif
-// the main road: wheel tracks and wind-swept patches show first as the snow thins, the crown and the edges last
+// the roads: wheel tracks and wind-swept patches show first as the snow thins, the crown and the edges last; the main ones paved, the trails frozen earth
 float tTar = 0.0;
 if (tWays.a > 0.004 && tRoad > 0.02) {
   float tX = (tWays.a * 255.0 - 128.0) / 127.0 * 13.0;
@@ -285,7 +351,9 @@ if (tWays.a > 0.004 && tRoad > 0.02) {
   float tW2 = tLay(uRelief, tP.xz / 5.3 + 0.2, 1.0 / 5.3).g;
   float tTrk = exp(-pow((abs(tX + 0.5 * (tW1 - 0.5)) - 1.15) / 0.42, 2.0));
   float tW3 = tLay(uRelief, tP.xz / 13.0 + 0.33, 1.0 / 13.0).r;
-  float tLies = 0.34 + 0.45 * tW1 + 0.7 * (tW3 - 0.5) + 0.3 * (tW2 - 0.5) - 0.24 * tTrk + 0.5 * smoothstep(3.0, 4.8, abs(tX)) + tSwept(tP.xz);
+  float tPaved = smoothstep(0.25, 0.6, tWays.b);
+  vec2 tCross = tZebra(tP.xz);
+  float tLies = ${ROAD.lies} + ${ROAD.trail} * (1.0 - tPaved) + 0.4 * tW1 + 0.5 * (tW3 - 0.5) + 0.3 * (tW2 - 0.5) - ${ROAD.track} * tTrk + 0.5 * smoothstep(3.0, 4.8, abs(tX)) + tSwept(tP.xz) - 0.22 * tCross.y;
   tTar = smoothstep(0.07, -0.02, tLies - 0.92 * (1.0 - smoothstep(0.0, 0.93, uFresh)) + 0.12) * smoothstep(0.35, 0.7, tRoad);
   if (tTar > 0.0) {
     float tGrit = tLay(uSnowMap, tP.xz * 3.7, 3.7).r;
@@ -300,10 +368,37 @@ if (tWays.a > 0.004 && tRoad > 0.02) {
     float tSplit = smoothstep(0.011, 0.002, tCrackN) * smoothstep(0.42, 0.6, tLay(uRelief, tP.xz / 23.0 + 0.2, 1.0 / 23.0).g);
     tRoadCol = mix(tRoadCol, mix(vec3(0.012), vec3(0.2, 0.225, 0.25), smoothstep(0.4, 0.75, uFresh + 0.6 * tFine)), 0.75 * tSplit);
     float tPaintK = smoothstep(0.2, 0.5, 0.5 * tFine + 0.75 * tLay(uRelief, tP.xz / 2.7, 1.0 / 2.7).r - 0.24);
-    float tMid = smoothstep(0.06, 0.045, abs(abs(tX) - 0.12));
-    float tSide = smoothstep(0.08, 0.05, abs(abs(tX) - 3.55));
-    tRoadCol = mix(tRoadCol, vec3(0.42, 0.29, 0.07), 0.8 * tMid * tPaintK);
-    tRoadCol = mix(tRoadCol, vec3(0.4, 0.41, 0.42), 0.7 * tSide * tPaintK);
+    float tM = tMiddle(tP.xz);
+    float tMid = smoothstep(0.1, 0.08, tM);
+    // the edge lines stop short of a fork
+    float tSide = smoothstep(0.08, 0.05, abs(tM - 3.55)) * smoothstep(0.85, 0.95, tWays.b);
+    // rust from the pipes that wash the snow off, down the middle and out to both sides in tongues
+    tRoadCol = mix(tRoadCol, vec3(0.115, 0.066, 0.04) * (0.4 + 1.1 * tGrit), 0.62 * exp(-pow(tM / (0.5 + 1.9 * smoothstep(0.35, 0.7, tFine * 0.4 + tW2 * 0.6)), 2.0)) * smoothstep(0.2, 0.6, tW3 + 0.3 * tAge));
+    // frozen earth, stony, darker down its ruts, trodden snow and frost caught in its grain
+    // read twice, the second time turned and at another size, one giving way to the other in ragged patches, so that no pattern comes back
+    vec2 tQ = mat2(0.788, 0.616, -0.616, 0.788) * tP.xz + 3.1 * (vec2(tW1, tW3) - 0.5);
+    float tWide = tLay(uRelief, tQ / 47.0 + 0.21, 1.0 / 47.0).g;
+    float tSwap = smoothstep(0.42, 0.58, tLay(uRelief, tQ / 8.3 + 0.13, 1.0 / 8.3).r + 0.3 * (tW2 - 0.5));
+    float tClod = mix(tLay(uSnowMap, tP.xz * 0.43 + 0.7, 0.43).r, tLay(uSnowMap, tQ * 0.29 + 0.11, 0.29).r, tSwap);
+    float tStone = mix(tLay(uRelief, tP.xz * 0.31 + 0.3, 0.31).r, tLay(uRelief, tQ * 0.21 + 0.6, 0.21).r, tSwap);
+    float tPebble = mix(tLay(uRelief, tP.xz * 1.9 + 0.3, 1.9).r, tLay(uRelief, tQ * 1.37 + 0.5, 1.37).r, tSwap);
+    tStone = mix(tPebble, tStone, 0.3 + 0.7 * smoothstep(5.0, 13.0, distance(cameraPosition, vWorldT)));
+    // wheels have pressed the ruts smooth and dark; stones and dead grass gather along the crown and the edges
+    float tCrown = exp(-pow((tX + 0.7 * (tW1 - 0.5)) / 0.5, 2.0)) + smoothstep(1.9, 2.7, abs(tX));
+    tClod = mix(tClod, 0.5, 0.65 * tTrk);
+    vec3 tEarth = mix(vec3(0.2, 0.165, 0.135), vec3(0.36, 0.275, 0.185), smoothstep(0.3, 0.7, tWide + 0.5 * (tW3 - 0.5)));
+    tEarth *= (0.3 + 1.0 * tGrit) * (0.55 + 0.75 * tAge) * (0.45 + 1.1 * tClod) * (1.0 - 0.42 * tTrk) * (0.72 + 0.56 * tW1);
+    tEarth *= mix(0.62, 1.35, smoothstep(0.44, 0.58, tStone + 0.05 * tCrown - 0.07 * tTrk));
+    tEarth = mix(tEarth, vec3(0.3, 0.26, 0.15) * (0.4 + 0.9 * tGrit), 0.6 * tCrown * smoothstep(0.5, 0.64, 0.6 * tPebble + 0.4 * tW2) * smoothstep(0.35, 0.6, tW3));
+    float tFrost = 0.4 * tFine + 0.35 * tClod + 0.25 * mix(tLay(uRelief, tP.xz / 1.3, 1.0 / 1.3).g, tLay(uRelief, tQ / 1.9, 1.0 / 1.9).g, tSwap) + 0.1 * (tGrit - 0.5) + 0.16 * (1.0 - tTar) + 0.16 * (tWide - 0.5) + 0.05 * tCrown - 0.05 * tTrk;
+    tEarth = mix(tEarth, vec3(0.45, 0.5, 0.53), 0.8 * smoothstep(0.5, 0.58, tFrost));
+    // here and there a rut has frozen over, white where the ice lifted off its water
+    float tPool = tTrk * smoothstep(0.5, 0.75, tTrk) * smoothstep(0.57, 0.66, tLay(uRelief, tQ / 14.7 + 0.4, 1.0 / 14.7).g + 0.14 * (tW2 - 0.5));
+    tEarth = mix(tEarth, mix(vec3(0.1, 0.125, 0.14), vec3(0.42, 0.47, 0.5), smoothstep(0.45, 0.62, tStone + 0.35 * (1.0 - tPool))), tPool);
+    tRoadCol = mix(tEarth, tRoadCol, tPaved);
+    tRoadCol = mix(tRoadCol, vec3(0.52, 0.27, 0.05), 0.85 * tMid * (1.0 - tCross.y) * tPaintK);
+    tRoadCol = mix(tRoadCol, vec3(0.56, 0.57, 0.56), 0.9 * tCross.x * (0.35 + 0.65 * tPaintK));
+    tRoadCol = mix(tRoadCol, vec3(0.5, 0.51, 0.51), 0.8 * tSide * tPaintK * (1.0 - tCross.y));
     // slush where the snow has only just gone
     tRoadCol = mix(vec3(0.13, 0.15, 0.17), tRoadCol, smoothstep(0.25, 1.0, tTar));
     tSnow = mix(tSnow, tRoadCol, tTar);
@@ -379,7 +474,7 @@ if (tWarm > 0.0) {
   vec3 tMud = vec3(0.052, 0.046, 0.042) * (0.25 + 1.3 * tGr) * mix(1.0, 0.45, smoothstep(0.5, 0.6, tLu));
   vec3 tGlaze = vec3(0.13, 0.2, 0.235) * (0.6 + 0.6 * tGr);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(tGlaze, tMud, smoothstep(0.12, 0.26, tMelt)), tOpen);
-  tBare_ = max(tBare_, tOpen * (0.92 - 0.45 * smoothstep(0.12, 0.3, tMelt) * smoothstep(0.62, 0.5, tLu)));
+  tBare_ = max(tBare_, tOpen * (0.62 - 0.35 * smoothstep(0.12, 0.3, tMelt) * smoothstep(0.62, 0.5, tLu)));
 }
 // loose snow smoking over the ground: torn, curling veils of powder that swell with the gusts and never line up
 if (uStream > 0.0) {
@@ -422,9 +517,15 @@ export const sunBy = (THREE, by) => `${THREE.ShaderChunk.lights_fragment_begin.r
   irradiance *= mix(vec3(0.75, 0.8, 0.86), vec3(1.0), ${by});
 #endif
 `;
+// the sun or the big body as the mountains let it through; its shine is kept apart from the lamps', so the lake can lose it
+const LIT_BY = (lights) => `float tGets = tMirror(vWorldT.xz);
+float tSun = mix(1.0, tMask.a, uBaked) * mix(1.0, tGets, tBare_);
+vec3 tLampShine = vec3(0.0);
+${lights.replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', 'tLampShine = reflectedLight.directSpecular;\n$&')}`;
 // sky light less in hollows
 const FRAG_LIGHT = /* glsl */ `
 {
+  reflectedLight.directSpecular = mix(tLampShine, reflectedLight.directSpecular, tGets);
   float tSky = 0.35 + 0.65 * tMask.g;
   tSky *= 1.0 - 0.35 * tDug;
   reflectedLight.indirectDiffuse *= tSky;
@@ -442,6 +543,63 @@ function normalInto(land, i, j, out) {
   out[0] = nx / l;
   out[1] = ny / l;
   out[2] = nz / l;
+  return out;
+}
+// the paved roads' middles as they are painted: the longest first, each later one from where it is clear of those before
+export function roadLines(land) {
+  const roads = waysOf(land).filter((r) => paves(r)).sort((a, b) => b.points.length - a.points.length);
+  const lines = [];
+  const clear = ([x, z], d) => lines.every((q) => q.every((p) => Math.hypot(p[0] - x, p[1] - z) > d));
+  for (const { points } of roads) {
+    const own = [];
+    for (const p of points) {
+      if (clear(p, 6)) (own.at(-1)?.length && own.at(-1).at(-1) === points[points.indexOf(p) - 1] ? own.at(-1) : (own.push([]), own.at(-1))).push(p);
+    }
+    lines.push(...own.filter((q) => q.length > 2));
+  }
+  return lines;
+}
+// for the shader: the points of all lines in a row (x, z, whether the next belongs to it), and for each sample near a road which stretch it is nearest to
+export function lineData(land) {
+  const { res, size } = land;
+  const cell = size / (res - 1);
+  const pts = roadLines(land).flatMap((q) => q.map(([x, z], i) => [x, z, i < q.length - 1 ? 1 : 0, 0]));
+  const at = new Uint8Array(res * res * 2);
+  const near = new Float32Array(res * res).fill(12);
+  pts.forEach(([ax, az, on], i) => {
+    if (!on) return;
+    const [bx, bz] = pts[i + 1];
+    const l = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+    const lo = (v) => Math.max(0, Math.floor((v + size / 2 - 12) / cell));
+    const hi = (v) => Math.min(res - 1, Math.ceil((v + size / 2 + 12) / cell));
+    for (let j = lo(Math.min(az, bz)); j <= hi(Math.max(az, bz)); j++)
+      for (let k = lo(Math.min(ax, bx)); k <= hi(Math.max(ax, bx)); k++) {
+        const [x, z] = [-size / 2 + k * cell - ax, -size / 2 + j * cell - az];
+        const t = Math.min(1, Math.max(0, (x * (bx - ax) + z * (bz - az)) / l));
+        const d = Math.hypot(x - t * (bx - ax), z - t * (bz - az));
+        const n = j * res + k;
+        if (d >= near[n]) continue;
+        near[n] = d;
+        [at[n * 2], at[n * 2 + 1]] = [(i + 1) >> 8, (i + 1) & 255];
+      }
+  });
+  return { points: Float32Array.from(pts.flat()), at };
+}
+// the ways, the nearest line of each sample and the lines' points in one, a sheet each; a point takes two texels, 24 bits for x and for z
+export function wayLayers(ways, { points, at }, res, size) {
+  const sheet = res * res * 4;
+  const out = new Uint8Array(sheet * 3);
+  out.set(ways);
+  for (let i = 0; i < res * res; i++) (out[sheet + i * 4] = at[i * 2]), (out[sheet + i * 4 + 1] = at[i * 2 + 1]);
+  for (let i = 0; i < points.length / 4; i++)
+    for (const q of [0, 1]) {
+      const v = Math.round((points[i * 4 + q] / size + 0.5) * 16777215);
+      const k = sheet * 2 + (i * 2 + q) * 4;
+      out[k] = v >> 16;
+      out[k + 1] = (v >> 8) & 255;
+      out[k + 2] = v & 255;
+      out[k + 3] = q === 0 && points[i * 4 + 2] ? 255 : 0;
+    }
   return out;
 }
 // the terrain's textures as plain bytes: its normals, its ways (road beds in red, the lake's ice in green), one texel per sample, and three tiling noises
@@ -465,7 +623,7 @@ export function terrainData(land) {
         const d = Math.hypot(-size / 2 + i * cell - lake.x, -size / 2 + j * cell - lake.z);
         ways[(j * res + i) * 4 + 1] = Math.round(255 * Math.min(1, Math.max(0, (lake.r + 1 - d) / 3)));
       }
-  for (const road of land.roads ?? [])
+  for (const road of waysOf(land))
     for (const [x, z] of road.points)
       for (let j = Math.floor((z + size / 2 - 7) / cell); j <= Math.ceil((z + size / 2 + 7) / cell); j++)
         for (let i = Math.floor((x + size / 2 - 7) / cell); i <= Math.ceil((x + size / 2 + 7) / cell); i++) {
@@ -474,10 +632,17 @@ export function terrainData(land) {
           const k = (j * res + i) * 4;
           if (v > ways[k]) ways[k] = v;
         }
-  // how far across the main road each sample lies, 1..255 for 13 m either side; 0 off it
-  const main = land.roads?.find((r) => r.to === 'gate')?.points ?? [];
+  // the paved ones in blue
+  for (const road of waysOf(land).filter((r) => paves(r)))
+    for (const [x, z] of road.points)
+      for (let j = Math.max(0, Math.floor((z + size / 2 - 7) / cell)); j <= Math.min(res - 1, Math.ceil((z + size / 2 + 7) / cell)); j++)
+        for (let i = Math.max(0, Math.floor((x + size / 2 - 7) / cell)); i <= Math.min(res - 1, Math.ceil((x + size / 2 + 7) / cell)); i++) {
+          const k = (j * res + i) * 4 + 2;
+          ways[k] = Math.max(ways[k], Math.round(255 * Math.min(1, Math.max(0, (6.5 - Math.hypot(-size / 2 + i * cell - x, -size / 2 + j * cell - z)) / 3))));
+        }
+  // how far across the nearest road each sample lies, 1..255 for 13 m either side; 0 off it
   const near = new Float32Array(res * res).fill(1e9);
-  for (let q = 1; q < main.length; q++) {
+  for (const { points: main } of waysOf(land)) for (let q = 1; q < main.length; q++) {
     const [[ax, az], [bx, bz]] = [main[q - 1], main[q]];
     const l = Math.hypot(bx - ax, bz - az) || 1;
     const [dx, dz] = [(bx - ax) / l, (bz - az) / l];
@@ -493,9 +658,18 @@ export function terrainData(land) {
         ways[k * 4 + 3] = Math.round(128 + (127 * Math.sign(pz * dx - px * dz) * d) / 13);
       }
   }
+  // no paint where two of them part
+  const paved = waysOf(land).filter((r) => paves(r)).map((r) => r.points);
+  for (let k = 0; k < res * res; k++) {
+    if (ways[k * 4 + 2] < 170) continue;
+    const [x, z] = [-size / 2 + (k % res) * cell, -size / 2 + Math.floor(k / res) * cell];
+    const at = paved.map((pts) => pts.reduce((m, p) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(m[0] - x, m[1] - z) ? p : m))).filter((p) => Math.hypot(p[0] - x, p[1] - z) < 11);
+    if (at.some((p) => Math.hypot(p[0] - at[0][0], p[1] - at[0][1]) > 0.7)) ways[k * 4 + 2] = 165;
+  }
   return {
     normals,
     ways,
+    lines: lineData(land),
     snow: noiseData(128, 11, [[0.78, 0.22], [0.8, 0.2], [0.84, 0.16]]),
     rock: noiseData(128, 29, [[0.1, 0.28], [0.09, 0.26], [0.08, 0.22]]),
     relief: noiseData(256, 41, [[0, 1.07], [0, 1.07], [0, 1.07]]),
@@ -543,8 +717,19 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
   const snowNoise = tex(bytes.snow, 128, true);
   const rockNoise = tex(bytes.rock, 128, true);
   const relief = tex(bytes.relief, 256, false);
-  const waysTex = tex(bytes.ways, res, false);
-  waysTex.wrapS = waysTex.wrapT = THREE.ClampToEdgeWrapping;
+  // the ways, which painted stretch is nearest, and the stretches' points, as three sheets of one texture: the graphics card allows sixteen
+  const waysTex = keep(new THREE.DataArrayTexture(wayLayers(bytes.ways, bytes.lines, res, size), res, res, 3));
+  waysTex.format = THREE.RGBAFormat;
+  waysTex.magFilter = THREE.LinearFilter;
+  waysTex.minFilter = THREE.LinearMipmapLinearFilter;
+  waysTex.generateMipmaps = true;
+  waysTex.needsUpdate = true;
+
+  const mirror = land.lake ? createMirror(land) : null;
+  const mirrorTex = new THREE.DataTexture(mirror?.data ?? new Uint8Array([255]), mirror ? MIRROR : 1, mirror ? MIRROR : 1, THREE.RedFormat);
+  mirrorTex.magFilter = mirrorTex.minFilter = THREE.LinearFilter;
+  mirrorTex.needsUpdate = true;
+  owned.push(mirrorTex);
 
   const U = {
     uNorm: { value: normTex },
@@ -560,14 +745,19 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
     uRun: { value: 0 },
     uStream: { value: 0 },
     uBaked: { value: 1 },
+    uMirror: { value: mirrorTex },
+    uMirrorO: { value: new THREE.Vector3(...(mirror?.at ?? [0, 0, 0])) },
     uRelief: { value: relief },
     uWays: { value: waysTex },
+    uLineN: { value: bytes.lines.points.length / 4 },
+    uPools: { value: null },
+    uPoolsO: { value: new THREE.Vector3(0, 0, 1e-3) },
     uPack: { value: flat },
     uPackO: { value: new THREE.Vector4(0, 0, 1, 0) },
     uWell: { value: new THREE.Vector4(...wellAt(SHAFT).well) },
     uWide: { value: new THREE.Vector2(...wellAt(SHAFT).wide) },
     uLampTo: { value: new THREE.Vector3(0.5, 0.6, 0.6) },
-    uThaw: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+    uThaw: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uHeight: { value: heightTexture },
     uLandSize: { value: size },
     uLandRes: { value: res },
@@ -584,8 +774,9 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
         .replace('#include <map_fragment>', FRAG_COLOUR)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.8, 0.93, tRock_), 0.09, tBare_);')
         .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
-        .replace('#include <lights_fragment_begin>', sunBy(THREE, 'mix(1.0, tMask.a, uBaked)'))
+        .replace('#include <lights_fragment_begin>', LIT_BY(sunBy(THREE, 'tSun')))
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${FRAG_LIGHT}`);
+      if (fogged) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uPools;\nuniform vec3 uPoolsO;').replace('#include <colorspace_fragment>', `#include <colorspace_fragment>${POOLED()}`);
     };
     m.customProgramCacheKey = () => `terrain${variant}`;
     return fogged ? fogged(m, `terrain${variant}`) : m;
@@ -660,9 +851,48 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
       mesh.matrixAutoUpdate = false;
       mesh.renderOrder = 0.5;
       group.add(mesh);
-      chunks.push({ ci, cj, level: LEVELS.length, mesh, x0: -size / 2 + ci * CHUNK * cell, z0: -size / 2 + cj * CHUNK * cell });
+      chunks.push({ ci, cj, level: LEVELS.length, mesh, seen: true, x0: -size / 2 + ci * CHUNK * cell, z0: -size / 2 + cj * CHUNK * cell });
     }
   const span = CHUNK * cell;
+  // two by two pieces that are all some way off are drawn as one
+  const fours = [];
+  for (const c of chunks) if (!(c.ci % 2) && !(c.cj % 2)) fours.push({ of: chunks.filter((q) => q.ci >> 1 === c.ci >> 1 && q.cj >> 1 === c.cj >> 1), mesh: null, x: c.x0 + span, z: c.z0 + span });
+  function fourOf(q) {
+    const parts = q.of.map((c) => c.mesh.geometry);
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal']) {
+      const all = new Float32Array(parts.reduce((n, p) => n + p.getAttribute(name).array.length, 0));
+      parts.reduce((at, p) => (all.set(p.getAttribute(name).array, at), at + p.getAttribute(name).array.length), 0);
+      g.setAttribute(name, new THREE.BufferAttribute(all, 3));
+    }
+    const idx = [];
+    parts.reduce((at, p) => (p.index.array.forEach((i) => idx.push(i + at)), at + p.getAttribute('position').count), 0);
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, material);
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+  }
+  function gather() {
+    for (const q of fours) {
+      const whole = q.of.every((c) => c.level > 0 && c.mesh.material === material);
+      const seen = q.of.some((c) => c.seen);
+      if (whole) {
+        const levels = q.of.reduce((n, c) => 4 * n + c.level, 0);
+        if (q.levels !== levels) {
+          if (q.mesh) (q.mesh.geometry.dispose(), group.remove(q.mesh));
+          q.mesh = fourOf(q);
+          q.levels = levels;
+        }
+        if (!q.mesh.parent) group.add(q.mesh);
+        q.mesh.visible = seen;
+        q.mesh.renderOrder = q.of.reduce((m, c) => Math.min(m, c.mesh.renderOrder), Infinity);
+      } else if (q.mesh?.parent) group.remove(q.mesh);
+      for (const c of q.of) c.mesh.visible = !whole && c.seen;
+    }
+  }
+  gather();
   const pieceAt = (x, z) => {
     const ci = Math.min(per - 1, Math.max(0, Math.floor((x + size / 2) / span)));
     const cj = Math.min(per - 1, Math.max(0, Math.floor((z + size / 2) / span)));
@@ -696,7 +926,7 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
     looked.at = [x, z];
     for (let n = all ? chunks.length : 4; n > 0; n--) {
       const c = chunks[looked.turn++ % chunks.length];
-      c.mesh.visible = !behind(land.height, [x, y, z], { x: c.x0 + span / 2, z: c.z0 + span / 2, r: span * 0.71, top: c.top }, { lift: 5, gap: 14 });
+      c.seen = !behind(land.height, [x, y, z], { x: c.x0 + span / 2, z: c.z0 + span / 2, r: span * 0.71, top: c.top }, { lift: 5, gap: 14 });
     }
   }
   // finer chunks near pos, coarser far off; a chunk keeps its finer level until it is HOLD metres past the line
@@ -718,6 +948,7 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
       c.level = want;
       drawn.levels[c.cj * per + c.ci] = want;
     }
+    gather();
   }
 
   // fresh snow plasters the rock while it falls
@@ -728,7 +959,10 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
       U.uLee.value.set(-Math.sin(w.prevail), Math.cos(w.prevail));
       U.uFrom.value.set(Math.sin(w.prevail), -Math.cos(w.prevail), 1);
     }
-    if (w?.lamp) U.uLampTo.value.copy(w.lamp);
+    if (w?.lamp) {
+      U.uLampTo.value.copy(w.lamp);
+      if (mirror?.turn(w.lamp.toArray(), w.disc)) mirrorTex.needsUpdate = true;
+    }
     U.uRun.value = w?.run ?? 0;
     U.uStream.value = w?.stream ?? 0;
   }
@@ -803,6 +1037,7 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
     if (!moved) return;
     const near = (a, b) => a < b + w / 2 && a + span > b - w / 2;
     for (const c of chunks) c.mesh.material = near(c.x0, cx) && near(c.z0, cz) ? hole : material;
+    gather();
   }
 
   return {
@@ -813,7 +1048,7 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
     },
     group,
     // where the bake saw the sun, for whatever else stands on the land
-    shade: { uSunMask: U.uMask, uBaked: U.uBaked, uLandK: U.uLandK, uPack: U.uPack, uPackO: U.uPackO },
+    shade: { uSunMask: U.uMask, uBaked: U.uBaked, uLandK: U.uLandK, uPack: U.uPack, uPackO: U.uPackO, uPools: U.uPools, uPoolsO: U.uPoolsO },
     heightTexture,
     update,
     setLook,
@@ -826,6 +1061,18 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
     },
     get wide() {
       return U.uWide.value;
+    },
+    // how far the ground at (x, z) has melted open round a fire, 0..1, as the shader draws it
+    melted(x, z) {
+      let w = 0;
+      for (const q of U.uThaw.value) if (q.w > 0) w = Math.max(w, 1 - Math.hypot(x - q.x, z - q.y) / (q.z * (0.35 + 0.65 * q.w)));
+      if (w <= 0) return 0;
+      const [a, b] = [(x / 2.6 + 0.3) * 256 - 0.5, (z / 2.6 + 0.3) * 256 - 0.5];
+      const [i, j] = [Math.floor(a), Math.floor(b)];
+      const at = (k, l) => bytes.relief[((l & 255) * 256 + (k & 255)) * 4] / 255;
+      const lump = (at(i, j) * (1 - a + i) + at(i + 1, j) * (a - i)) * (1 - b + j) + (at(i, j + 1) * (1 - a + i) + at(i + 1, j + 1) * (a - i)) * (b - j);
+      const t = Math.min(1, Math.max(0, (w + 0.55 * (lump - 0.5)) / 0.07));
+      return t * t * (3 - 2 * t);
     },
     // how much of the main road's asphalt or the lake's ice is under (x, z), snow on it or not, 0..1
     firm(x, z) {
@@ -855,7 +1102,8 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
       const w3 = read(bytes.relief, 256, x / 13 + 0.33, z / 13 + 0.33, 0);
       const track = Math.exp(-(((Math.abs(far + 0.5 * (w1 - 0.5)) - 1.15) / 0.42) ** 2));
       const w2 = read(bytes.relief, 256, x / 5.3 + 0.2, z / 5.3 + 0.2, 1);
-      const lies = 0.34 + 0.45 * w1 + 0.7 * (w3 - 0.5) + 0.3 * (w2 - 0.5) - 0.24 * track + 0.5 * sm(3, 4.8, Math.abs(far));
+      const paved = sm(0.25, 0.6, read(bytes.ways, res, u, v, 2));
+      const lies = +ROAD.lies + ROAD.trail * (1 - paved) + 0.4 * w1 + 0.5 * (w3 - 0.5) + 0.3 * (w2 - 0.5) - ROAD.track * track + 0.5 * sm(3, 4.8, Math.abs(far));
       return (1 - sm(-0.02, 0.07, lies - 0.92 * (1 - sm(0, 0.93, fresh)) + 0.12)) * sm(0.35, 0.7, road);
     },
     get stats() {
@@ -865,6 +1113,7 @@ export function createTerrain(THREE, land, { fogged = null, kit = null, ready = 
     },
     dispose() {
       for (const c of chunks) (c.mesh.geometry.dispose(), group.remove(c.mesh));
+      for (const q of fours) if (q.mesh) (q.mesh.geometry.dispose(), group.remove(q.mesh));
       material.dispose();
       hole?.dispose();
       if (pack) (pack.children.forEach((m) => m.geometry.dispose()), pack.material.dispose(), group.remove(pack));

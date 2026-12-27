@@ -9,7 +9,33 @@ export const TAPES = {
   planet: 'planet-background.mp3',
   blizzard: 'blizzard.mp3',
   steps: 'snow-steps.mp3',
+  door: 'door.mp3',
 };
+
+// longer recordings, fetched when they are first wanted: the file, the seconds of it that are kept, the seconds its end is blended into its beginning so that it can go round, and whether both sides are kept
+export const LATER = {
+  church: ['cathedral-ambience.mp3', 96, 5, true],
+  servers: ['cathedral-servers.mp3', 54, 4, false],
+  caveWind: ['cave-wind.mp3', 11.5, 2, true],
+  buzz: ['tube-buzz.mp3', 24, 2, false],
+  tubeStart: ['tube-start.mp3', 10, 0, false],
+  stoneSteps: ['stone-steps.mp3', 70, 0, false],
+  woodSteps: ['wood-steps.mp3', 5, 0, false],
+};
+
+// the first seconds of a recording, its tail faded into its head
+export function trimmed(AC, buf, secs, blend = 0, wide = false) {
+  const sr = buf.sampleRate;
+  const f = Math.floor(blend * sr);
+  const n = Math.min(Math.floor(secs * sr), buf.length - f);
+  const out = AC.createBuffer(wide ? Math.min(2, buf.numberOfChannels) : 1, n, sr);
+  for (let c = 0; c < out.numberOfChannels; c++) {
+    const [from, to] = [buf.getChannelData(c), out.getChannelData(c)];
+    to.set(from.subarray(0, n));
+    for (let i = 0; i < f; i++) to[i] = from[i] * Math.sqrt(i / f) + from[n + i] * Math.sqrt(1 - i / f);
+  }
+  return out;
+}
 
 // gains per tape (measured RMS: loop 0.015, start-up 0.019; click peak 0.22)
 const LEVEL = { loop: 2, startUp: 2, click: 1.5 };
@@ -29,8 +55,22 @@ export function prefetchTapes(base = 'Assets/Sounds/', get = fetch) {
 }
 
 // Decodes the fetched tapes; a failed one is null
-export function decodeTapes(AC, bytes) {
+export function decodeTapes(AC, bytes, { base = 'Assets/Sounds/', get = (url) => fetch(url) } = {}) {
   const got = new Map();
+  const asked = new Set();
+  // null until it has come
+  const later = (k) => {
+    if (LATER[k] && !asked.has(k)) {
+      asked.add(k);
+      const [file, ...how] = LATER[k];
+      get(base + file)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((b) => AC.decodeAudioData(b))
+        .then((b) => got.set(k, trimmed(AC, b, ...how)))
+        .catch(() => {});
+    }
+    return got.get(k) ?? null;
+  };
   const ready = Promise.resolve(bytes)
     .then((m) =>
       Promise.all(
@@ -46,7 +86,7 @@ export function decodeTapes(AC, bytes) {
     )
     .catch(() => {})
     .then(() => {});
-  return { get: (k) => got.get(k) ?? null, ready };
+  return { get: (k) => got.get(k) ?? null, later, ready };
 }
 
 // Start-up, background loop and clicks; the old hum if the loop is missing

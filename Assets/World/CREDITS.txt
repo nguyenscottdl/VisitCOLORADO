@@ -15,3 +15,14 @@ sky/       snow_field_2_puresky (1k HDRI)
 models/hand/hand.json   the right hand you hold things with, and the shape of the boot print. Taken from a Blender
            character file supplied by the site's owner (Uzi.zip). It is a fan-made model; the file names no
            author and no licence, so ask its maker before publishing the site with it.
+
+flag.png   an image supplied by the site's owner, no longer shown anywhere in the game.
+
+kanji.webp the characters on the valley's signs (and src/terminal/dotkanji.js, those of the names in the view), drawn from Noto Sans JP and Noto Serif JP (Google and Adobe), SIL Open Font License 1.1.
+
+Music      supplied by the site's owner, in Assets/Music. All four are commercial recordings; get a licence for each before
+           publishing the site with them.
+           ambience/calm-after-the-storm.mp3   Calm After The Storm, Chris Remo (Firewatch)
+           event/dapper-cadaver.mp3            Dapper Cadaver, Valve Studio Orchestra (Team Fortress 2)
+           event/darkness-falls.mp3            Darkness Falls, Cris Velasco and Sascha Dikiciyan
+           event/being-x.mp3                   Being X, Shuji Katayama

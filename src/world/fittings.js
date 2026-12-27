@@ -40,7 +40,7 @@ export function mineFittings(THREE) {
       const place = new M().compose(new V(p.x + side * Math.cos(p.yaw), wayFloor({ t, s }) + up, p.z - side * Math.sin(p.yaw)), new Q().setFromEuler(new Euler(0, p.yaw, 0)), new V(1, 1, 1));
       list.push({ model, piece, id: t.id, s, m: place.multiply(new M().compose(new V(), new Q().setFromEuler(new Euler(...turn, 'YXZ')), new V(size, size, size))).multiply(new M().makeTranslation(-pivot[0], -pivot[1], -pivot[2])) });
     };
-    for (const [s, side, turn, model, , , size] of STANDS[t.id]) if (model !== 'cart') put(model, null, s, side, 0.03, [0, turn, 0], size, PIVOT[model]);
+    for (const [s, side, turn, model, , , size] of STANDS[t.id]) if (size) put(model, null, s, side, 0.03, [0, turn, 0], size, PIVOT[model]);
     // a piece on the way from p to q, down by drop; a duct lies along its own z, a pipe along its y with its handle to the room
     const lay = (model, piece, s, p, q, size, drop = 0) => {
       const d = new V(...q).sub(new V(...p)).normalize();

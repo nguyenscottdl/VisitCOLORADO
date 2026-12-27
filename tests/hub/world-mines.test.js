@@ -3,8 +3,9 @@ import { loadLand } from '../../src/world/land.js';
 import { createWalker, WALK } from '../../src/world/walk.js';
 
 const THREE = await import('three');
-const { deepThing } = await import('../../src/world/make.js');
-const { TUNNELS, at, near, size } = await import('../../src/world/drifts.js');
+const { deepThing, pack } = await import('../../src/world/make.js');
+const { createForge } = await import('../../src/world/forge.js');
+const { DOORS, CHAMBER, STOPS, TUNNELS, WAY, at, near, size } = await import('../../src/world/drifts.js');
 const { caveLand, caveSolids, caveDeck, FEET } = await import('../../src/world/cave.js');
 const { SHAFTS, SITES, siteToWorld, worldToSite, siteSolids, deckAt, shaftNear } = await import('../../src/world/sites.js');
 
@@ -63,14 +64,16 @@ for (const t of TUNNELS)
     for (let s = 1.5; s < t.long - 2.2; s += 2.7) {
       const p = spot(t, s, 0.15, 1.1);
       const yaw = at(t, s).yaw;
+      // in a doorway of the lab way the opening itself is the room there is
+      const door = t.id === 'lab' && DOORS.some((d) => Math.abs(d.s - s) < 0.5);
       const say = (w, h) => bad.push(`${s.toFixed(1)}: ${w} ${h ? `${h.d.toFixed(2)} ${h.kind}` : 'open'}`);
       const up = cast(p, [0.01, 1, 0.02]);
-      if (!up || up.d < 1.35 || up.d > 16) say('up', up);
+      if (!up || up.d < (door ? WAY.h - 1.1 : 1.35) || up.d > 16) say('up', up);
       const down = cast(p, [0.01, -1, 0.02]);
       if (!down || down.d < 0.85 || (down.d > 1.35 && size(t, s).walk > 1.3)) say('down', down);
       for (const k of [-1, 1]) {
         const w = cast(p, [k * Math.cos(yaw), 0.02, -k * Math.sin(yaw)]);
-        if (!w || w.d < 1) say(k > 0 ? 'left' : 'right', w);
+        if (!w || w.d < (door ? WAY.w / 2 - 0.16 : 1)) say(k > 0 ? 'left' : 'right', w);
       }
       for (const side of [-0.6, 0, 0.6]) for (const h of [0.5, 1.1, 1.5]) {
         const [a, b] = [spot(t, s, side, h), spot(t, s + 2.7, side, h)];
@@ -96,7 +99,8 @@ test('mines: you run from the cave to each lift without a jolt, and the walls ho
       }
     };
     // round the stop at the end of the rails
-    for (let s = 0; s <= t.long; s += 3) go(...[0, 2].map((k) => spot(t, s, s > t.long - 8 && s < t.long - 2.5 ? 1.7 : 0)[k]), 120);
+    const by = (s) => (STOPS[t.id].some(([q, side]) => !side && s > q - 3.4 && s < q + 2) ? 1.7 : 0);
+    for (let s = 0; s <= t.long; s += 1.5) go(...[0, 2].map((k) => spot(t, s, by(s))[k]), 120);
     const foot = FEET.find((q) => q.id === t.id);
     go(foot.x, foot.z, 200);
     ok(Math.hypot(foot.x - p.pos[0], foot.z - p.pos[2]) < 0.7, `${t.id}: got to ${near(p.pos[0], p.pos[2])?.s.toFixed(1)} of ${t.long.toFixed(1)}`);
@@ -113,7 +117,6 @@ test('mines: you run from the cave to each lift without a jolt, and the walls ho
 });
 
 test('mines: the stops at the ends of the rails hold you, with room to walk round them', async () => {
-  const { STOPS } = await import('../../src/world/drifts.js');
   ok(TUNNELS.every((t) => STOPS[t.id].length), 'one in every tunnel');
   for (const t of TUNNELS) for (const [s, side] of STOPS[t.id]) {
     const { x, z, yaw } = at(t, s);
@@ -126,6 +129,127 @@ test('mines: the stops at the ends of the rails hold you, with room to walk roun
   }
 });
 
+// the lab's way in: white walls and doors that slide, with nothing of a mine left past the first of them
+test('lab way: contamination doors stand across it, a chamber between the first two, and you can walk through', async () => {
+  const t = TUNNELS.find((q) => q.id === 'lab');
+  ok(DOORS.length >= 3 && DOORS[0].s < 20 && CHAMBER[1] - CHAMBER[0] > 3.5, 'doors and a chamber by the cave');
+  for (const { s } of DOORS) {
+    const { x, z, yaw } = at(t, s - 2);
+    const w = createWalker({ land, plan: { solids: caveSolids() }, deck: caveDeck, x, z, yaw: yaw + Math.PI });
+    let p = w.pose;
+    for (let i = 0; i < 90; i++) p = w.step(1 / 60, { fwd: 1, run: true });
+    ok(near(p.pos[0], p.pos[2]).s > s + 0.8, `through the doors at ${s}`);
+    // beside the way the wall stops you
+    const [ax, , az] = spot(t, s - 1.6, WAY.w / 2 + 0.45);
+    w.place(ax, az, yaw + Math.PI);
+    for (let i = 0; i < 90; i++) p = w.step(1 / 60, { fwd: 1, run: true });
+    ok(near(p.pos[0], p.pos[2]).s < s, `the wall beside the doors at ${s} holds`);
+  }
+  const kinds = new Set(thing('mine-lab').parts.map((q) => q.kind));
+  ok(kinds.has('hull') && kinds.has('leafplastic') && kinds.has('glasspane'), 'white boards, a clean floor and glass');
+});
+
+// drawn square on from its middle to both sides, up and down, not one dot of the bare background may show
+test('lab way: no gap anywhere in its walls, floor or ceiling', async () => {
+  const t = TUNNELS.find((q) => q.id === 'lab');
+  const scene = new THREE.Scene();
+  const plain = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+  for (const q of thing('mine-lab').parts.filter((q) => q.kind !== 'glasspane')) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(q.position, 3));
+    g.setIndex(new THREE.BufferAttribute(q.index, 1));
+    scene.add(new THREE.Mesh(g, plain));
+  }
+  const N = 192;
+  const r = new THREE.WebGLRenderer();
+  r.setSize(N, N);
+  r.setClearColor(0xffffff, 1);
+  const to = new THREE.WebGLRenderTarget(N, N);
+  const cam = new THREE.PerspectiveCamera(80, 1, 0.05, 60);
+  const px = new Uint8Array(4 * N * N);
+  const bad = [];
+  r.setRenderTarget(to);
+  for (let s = DOORS[0].s + 2; s < t.long - 2.6; s += 1.4) {
+    const yaw = at(t, s).yaw;
+    cam.position.set(...spot(t, s, 0, 1.5));
+    for (const [name, x, y] of [['left', 1, 0], ['right', -1, 0], ['up', 0, 1], ['down', 0, -1]]) {
+      cam.up.set(y ? Math.sin(yaw) : 0, y ? 0 : 1, y ? Math.cos(yaw) : 0);
+      cam.lookAt(cam.position.x + x * Math.cos(yaw), cam.position.y + y, cam.position.z - x * Math.sin(yaw));
+      r.render(scene, cam);
+      r.readRenderTargetPixels(to, 0, 0, N, N, px);
+      let [n, u, v] = [0, 0, 0];
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 40) (n++, (u += (i / 4) % N), (v += Math.floor(i / 4 / N)));
+      if (n) bad.push(`${s.toFixed(1)} ${name} ${n} about ${(u / n / N).toFixed(2)},${(v / n / N).toFixed(2)}`);
+    }
+  }
+  r.dispose();
+  r.forceContextLoss();
+  ok(!bad.length, `${bad.length}: ${bad.slice(0, 10).join(', ')}`);
+});
+
+// how many dots of the bare background show from p towards q among parts, the dots across a picture N
+function leaks(groups, views, N = 256, fov = 80) {
+  const scene = new THREE.Scene();
+  const plain = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+  for (const [f, at = [0, 0, 0], ry = 0] of groups) for (const q of pack(f).parts.filter((k) => k.kind !== 'glasspane')) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(q.position, 3));
+    g.setIndex(new THREE.BufferAttribute(q.index, 1));
+    const m = new THREE.Mesh(g, plain);
+    m.position.set(...at);
+    m.rotation.y = ry;
+    scene.add(m);
+  }
+  const r = new THREE.WebGLRenderer();
+  r.setSize(N, N);
+  r.setClearColor(0xffffff, 1);
+  const to = new THREE.WebGLRenderTarget(N, N);
+  r.setRenderTarget(to);
+  const cam = new THREE.PerspectiveCamera(fov, 1, 0.02, 60);
+  const px = new Uint8Array(4 * N * N);
+  const out = views.map(([p, q]) => {
+    cam.position.set(...p);
+    cam.lookAt(...q);
+    r.render(scene, cam);
+    r.readRenderTargetPixels(to, 0, 0, N, N, px);
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) n += px[i] > 40;
+    return n;
+  });
+  r.dispose();
+  r.forceContextLoss();
+  return out;
+}
+
+test('lab lift: shut, its doors let no light through; open, no slot shows between the cabin and its landing', async () => {
+  const { cabin, cabinDoor, liftFront } = await import('../../src/world/cabin.js');
+  const { panes } = await import('../../src/world/levers.js');
+  const of = (fn) => { const f = createForge(THREE, 3, { dry: true }); fn(f); return f; };
+  const doors = (gate) => panes(gate).map(([x, z, k, inner]) => [of((f) => { cabinDoor(f, inner); if (inner) f.block('void', [0, 1.33, 0], [0.12, 0.9, 0.01]); }), [x, 0, z], k > 0 ? Math.PI : 0]);
+  const spots = [[0, 1.1, 0], [0.7, 1.1, 0.3], [-0.7, 1.1, 0.3], [0.9, 1.5, 0.9], [-0.9, 0.6, 0.9], [0, 0.4, 0.7]];
+  const shut = leaks([[of((f) => cabin(f, 0.3))], ...doors(1)], spots.flatMap((p) => [[p, [0, 1.1, 1.1]], [p, [0.6, 0.1, 1.1]], [p, [-0.6, 2.1, 1.1]]]));
+  ok(shut.every((n) => !n), `shut, dots of daylight: ${shut}`);
+  // open: the landing's white front goes on where the cabin ends, all round the way out
+  const wall = of((f) => { liftFront(f, { x: 0, z: 0, w: 2.6, floor: 0 }, { top: 3.1 }); f.block('void', [0, 1.5, 6], [30, 30, 0.1]); f.block('void', [0, -0.1, 3.9], [30, 0.1, 5]); });
+  const meshes = [];
+  for (const [f, at = [0, 0, 0], ry = 0] of [[of((f) => cabin(f, 0.3))], ...doors(0), [wall]]) for (const q of pack(f).parts) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(q.position, 3));
+    g.setIndex(new THREE.BufferAttribute(q.index, 1));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    m.position.set(...at);
+    m.rotation.y = ry;
+    m.updateMatrixWorld();
+    meshes.push(m);
+  }
+  const ray = new THREE.Raycaster();
+  const bad = [];
+  const look = (p, q, most) => { ray.set(new THREE.Vector3(...p), new THREE.Vector3(...q).sub(new THREE.Vector3(...p)).normalize()); const d = ray.intersectObjects(meshes)[0]?.distance ?? 99; if (d > most) bad.push(`${q.map((v) => v.toFixed(2))}: ${d.toFixed(1)}`); };
+  for (const k of [-1, 1]) for (const z of [1.15, 1.19, 1.23, 1.27]) for (const y of [0.3, 1, 1.8]) look([-k * 0.5, y, 0.6], [k * 0.86, y, z], 1.75);
+  for (const x of [-0.6, 0, 0.6]) for (const z of [1.15, 1.18, 1.21, 1.25, 1.28]) (look([x, 1.1, 0.7], [x, -0.02, z], 1.4), look([x, 1.1, 0.7], [x, 2.16, z], 1.45));
+  ok(!bad.length, `into the shaft at ${bad.slice(0, 6).join('; ')}`);
+});
+
 test('mines: lamps burn far apart with the dark between them, one always in sight', () => {
   for (const t of TUNNELS) {
     const lit = thing(`mine-${t.id}`).marks.filter((m) => m.name === 'lamp').map((m) => m.at.slice(12, 15));
@@ -136,7 +260,7 @@ test('mines: lamps burn far apart with the dark between them, one always in sigh
       ok(d < 30, `${t.id} at ${s}: ${d.toFixed(1)} m to the nearest`);
       if (d > 7.5) dark++;
     }
-    ok(dark > (t.id === 'tarn' ? 3 : 8), `${t.id}: ${2 * dark} m of dark`);
+    if (t.id !== 'lab') ok(dark > (t.id === 'tarn' ? 3 : 8), `${t.id}: ${2 * dark} m of dark`);
   }
 });
 
@@ -292,11 +416,11 @@ test('mines: the cellar is small and broken, and its lift stands in the wall', a
   ok(p[1] > CELLAR.z0, `held by the wall beside it: ${p.map((v) => v.toFixed(2))}`);
 });
 
-test('mines: at the lab, the gate and the Stacks the shaft is open and the cage has room', async () => {
+test('mines: at the lab and the Stacks the shaft is open and the cage has room', async () => {
   const { createForge } = await import('../../src/world/forge.js');
   const relics = await import('../../src/world/relics.js');
   const { lakehouse } = await import('../../src/world/lakehouse.js');
-  for (const id of ['lab', 'gate', 'stacks', 'tarn']) {
+  for (const id of ['lab', 'stacks', 'tarn']) {
     const f = createForge(THREE, 11);
     (relics[id] ?? lakehouse)(f, () => 0);
     // the lake house's is down in its cellar
@@ -325,7 +449,7 @@ test('mines: no daylight gets in round a shaft', async () => {
   const { createForge } = await import('../../src/world/forge.js');
   const relics = await import('../../src/world/relics.js');
   const { lakehouse } = await import('../../src/world/lakehouse.js');
-  for (const id of ['lab', 'gate', 'stacks', 'tarn']) {
+  for (const id of ['lab', 'stacks', 'tarn']) {
     const f = createForge(THREE, 11);
     (relics[id] ?? lakehouse)(f, () => 0);
     const s = SHAFTS.find((q) => q.site === id);
@@ -348,13 +472,34 @@ test('mines: no daylight gets in round a shaft', async () => {
   }
 });
 
+test('mines: what lines the top of a shaft runs on far below where the cave takes over, then thins out to rock, but for the lab', async () => {
+  const { SEAM } = await import('../../src/terminal/mine.js');
+  for (const q of FEET) {
+    const cast = caster(thing(`mine-${q.id}`).parts.filter((p) => p.layer === 'main'));
+    const kind = ['tarn', 'gate'].includes(q.id) ? ['lining'] : ['steel', 'armour'];
+    const share = (a, b) => {
+      let [hit, all] = [0, 0];
+      for (let d = a; d < b; d += 0.37) for (let s = 0; s < 4; s++) for (const off of [-0.7, 0.5]) {
+        const t = q.yaw + (s * Math.PI) / 2;
+        const h = cast([q.x + off * Math.cos(t), q.y + q.deep - d, q.z - off * Math.sin(t)], [Math.sin(t), 0, Math.cos(t)], 5);
+        all++;
+        if (h && kind.includes(h.kind) && Math.abs(h.d - 1.38) < 0.1) hit++;
+      }
+      return hit / all;
+    };
+    const [top, mid, low] = [share(SEAM - 1.5, 24), share(27, 38), share(48, 70)];
+    // the lab's is steel to the foot
+    ok(top > 0.9 && (q.id === 'lab' ? mid > 0.9 && low > 0.9 : mid > 0.15 && mid < 0.85 && low === 0), `${q.id}: ${[top, mid, low].map((v) => v.toFixed(2))}`);
+  }
+});
+
 test('mines: each lift takes you up into its place, out of the cage, and back down', async () => {
   const { createMine } = await import('../../src/terminal/mine.js');
   const valley = await loadLand('/Assets/World/land/');
   const top = createWalker({ land: valley, plan: { solids: siteSolids() }, deck: (x, z) => deckAt(x, z, valley.height), x: 0, z: 0 });
   const mine = createMine({ land: valley, top });
   // the lake house's own ride is in world-below
-  for (const id of ['lab', 'gate', 'stacks']) {
+  for (const id of ['lab', 'stacks']) {
     const foot = FEET.find((q) => q.id === id);
     const s = SHAFTS.find((q) => q.site === id);
     const site = SITES.find((q) => q.id === id);
@@ -406,12 +551,15 @@ test('mines: the ground is opened over the nearest shaft', async () => {
 
 test('mines: deep in a tunnel only what is near is drawn, and its own lights are lit', async () => {
   const { createBelow } = await import('../../src/world/below.js');
-  const deep = Object.fromEntries(['cavern', 'cathedral', 'cage', 'lamp', ...TUNNELS.map((t) => `mine-${t.id}`)].map((id) => [id, thing(id)]));
+  const deep = Object.fromEntries(['cavern', 'cathedral', 'cage', 'lamp', 'lever', 'cabin', 'cabindoor', 'cabinpane', 'key-up', 'key-down', ...TUNNELS.map((t) => `mine-${t.id}`)].map((id) => [id, thing(id)]));
   const b = createBelow(THREE, { deep, paint: { head: '', grade: '' }, brush: { value: null } });
   const t = TUNNELS[0];
   const [mouth, mid] = [spot(t, 3, 0, 1.1), spot(t, 70, 0, 1.1)];
   b.update({ s: 0, still: true, pos: [0, 1.1, 4] });
   ok(b.shown.cave && b.shown.pieces > 0, 'from the cave: the cave and the mouths');
+  let hides = 0;
+  b.scene.traverse((m) => m.material?.transparent && m.children.some((c) => c.renderOrder === -1) && hides++);
+  eq(hides, 0, 'clear glass that hides what is behind it');
   const all = b.shown.of;
   b.update({ s: 0, still: true, pos: mouth });
   ok(b.shown.cave, 'from the mouth: the cave');

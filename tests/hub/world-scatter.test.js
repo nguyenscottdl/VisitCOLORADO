@@ -24,7 +24,7 @@ test('scatter: clear of roads, places and ice', async () => {
     for (const r of land.roads) for (const p of r.points) if (Math.abs(p[0] - x) < 4 && Math.abs(p[1] - z) < 4 && Math.hypot(p[0] - x, p[1] - z) < 4) onRoad++;
     if (SITES.some((q) => Math.hypot(q.x - x, q.z - z) < q.r) || Math.hypot(x, z) < 26) inPlace++;
     if (Math.hypot(x - land.lake.x, z - land.lake.z) < land.lake.r - 0.5) onIce++;
-    if (Math.abs(y - land.height(x, z)) > 0.05 + 0.4 * size) floating++;
+    if (y - land.height(x, z) > 0.05 + 0.4 * size) floating++;
   });
   ok(!onRoad && !inPlace && !onIce && !floating, `road ${onRoad}, places ${inPlace}, ice ${onIce}, floating ${floating}`);
 });
@@ -131,4 +131,36 @@ test('scatter: snow heaped round the twigs matches the snow it lies on', async (
   off.sort((a, b) => a - b);
   const mid = off[off.length >> 1];
   ok(off.length > 6 && kit > 0 && mid > 0.96 && mid < 1.04, `${off.length} mounds, ${mid.toFixed(2)} of the ground's brightness (${off.map((v) => v.toFixed(2))})`);
+});
+
+test('scatter: no rock hangs over the slope it lies on', async () => {
+  const { KINDS, planScatter, scatterShape } = await import('../../src/world/scatter.js');
+  const { loadLand } = await import('../../src/world/land.js');
+  const { pack } = await import('../../src/world/make.js');
+  const tiny = await import('../../src/world/tiny.js');
+  const land = await loadLand('/Assets/World/land/');
+  // the lowest point of each shape in every eighth of the way round, some way out
+  const feet = new Map();
+  for (const kind of ['crag', 'ledge']) feet.set(kind, scatterShape(tiny, KINDS.indexOf(kind), 3050).filter((s) => s.lod).map((s) => {
+    const low = Array.from({ length: 8 }, () => [0, 9, 0]);
+    for (const { kind: of, position: p } of pack(s.forge).parts) if (of === 'rock') for (let i = 0; i < p.length; i += 3) {
+      const d = Math.hypot(p[i], p[i + 2]);
+      const at = low[Math.floor(((Math.atan2(p[i + 2], p[i]) / (2 * Math.PI) + 1) % 1) * 8)];
+      if (d > 0.3 && p[i + 1] + 0.12 / d < at[1] + 0.12 / (Math.hypot(at[0], at[2]) || 1)) (at[0] = p[i]), (at[1] = p[i + 1]), (at[2] = p[i + 2]);
+    }
+    return low;
+  }));
+  const { data } = planScatter(land);
+  const bad = [];
+  let n = 0;
+  for (let i = 0; i < data.length; i += 7) {
+    const [x, y, z, yaw, s, kind, shape] = data.subarray(i, i + 7);
+    const low = feet.get(KINDS[kind])?.[shape % 3];
+    if (!low || s < 0.5) continue;
+    n++;
+    const [c, q] = [Math.cos(yaw), Math.sin(yaw)];
+    const up = Math.max(...low.filter((p) => p[1] < 9).map(([a, b, d]) => y + s * b - land.height(x + s * (a * c + d * q), z + s * (d * c - a * q))));
+    if (up > 0.02) bad.push(`${KINDS[kind]} ${s.toFixed(1)} at ${x.toFixed(0)},${z.toFixed(0)} ${up.toFixed(2)} up`);
+  }
+  ok(n > 300 && !bad.length, `${bad.length} of ${n}: ${bad.slice(0, 8).join(' | ')}`);
 });
