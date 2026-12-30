@@ -16,7 +16,6 @@ import { REGION, PLACES } from './hub/geo.js';
 import { initRadio } from './hub/radio.js';
 import { initDoors } from './hub/doors.js';
 import { initUnder } from './hub/under.js';
-import { initTermDoor } from './hub/term.js';
 import { C } from './ascii/palettes.js';
 
 initUnits();
@@ -45,7 +44,6 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const map = createMap(ground);
 const life = createLife(map, ground, air, { reduced, perches: () => places?.perches() ?? [] });
 const doors = initDoors(document.querySelector('.vc-doors__list'), map);
-initTermDoor(document.querySelector('.vc-term__pc'), { reduced });
 const under = initUnder(document.querySelector('.vc-under'), document.querySelector('.vc-band__art'), map);
 const look = () => ({ theme: root.dataset.theme, season: root.dataset.season });
 
